@@ -96,15 +96,15 @@ class IsharahDataset(Dataset):
             
             if not self.random_split:
                 self.train_sentences = all_sentences[:400]
-                self.val_sentences = all_sentences[400:451]
-                self.test_sentences = all_sentences[451:]
+                self.val_sentences = all_sentences[400:450]
+                self.test_sentences = all_sentences[450:]
             else:
                 random.seed(self.seed)
                 shuffled_sentences = all_sentences.copy()
                 random.shuffle(shuffled_sentences)
                 self.train_sentences = shuffled_sentences[:400]
-                self.val_sentences = shuffled_sentences[400:451]
-                self.test_sentences = shuffled_sentences[451:]
+                self.val_sentences = shuffled_sentences[400:450]
+                self.test_sentences = shuffled_sentences[450:]
 
         elif self.test_type == 'general':
             # TODO
