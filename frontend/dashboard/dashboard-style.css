@@ -1,0 +1,273 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background-color: #151616;
+  color: #fafafa;
+  font-family: "Poppins", sans-serif;
+}
+
+.app-container {
+  display: grid;
+  min-height: 100vh;
+  grid-template-columns: 305px 1fr;
+  padding: 80px;
+}
+
+.sidebar-nav {
+  color: #d4d8df;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #dcdada;
+  padding: 16px;
+}
+
+ul {
+  list-style: none;
+}
+
+.logo {
+  margin-bottom: 40px;
+  align-items: center;
+  padding-left: 9px;
+}
+.logo img {
+  width: 120px;
+  height: 175px;
+  /* width: 60px;
+  height: 125px; */
+  /* 
+  width: 150px;
+  height: 75px; */
+
+  /* width: 80px;
+  height: 75px; */
+}
+
+.nav-item {
+  margin-bottom: 25px;
+  width: 100%;
+}
+
+.nav-item a {
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+  text-decoration: none;
+  color: #d4d8df;
+  background-color: transparent;
+  padding: 9px;
+  border-radius: 8px;
+  align-items: center;
+}
+
+svg {
+  vertical-align: middle;
+}
+
+.nav-item a span {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.nav-item a:hover {
+  background-color: #4d5159;
+}
+
+.main-content {
+  display: flex;
+  flex-direction: column;
+  padding: 40px;
+  flex: 1;
+}
+
+.main-content h1 {
+  font-size: 24px;
+  color: #fafafa;
+  font-weight: 600;
+  font-family: "Poppins", sans-serif;
+  margin-bottom: 40px;
+}
+
+.main-header {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin-bottom: 40px;
+}
+
+.btn--primary {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0.5px;
+  padding: 9px 16px 9px 8px;
+  border-radius: 8px;
+  background-color: #4f46e5;
+  border: none;
+  color: #fafbfc;
+  gap: 8px;
+  height: 42px;
+  padding-right: 28px;
+  transition: transform 0.3s ease;
+}
+
+.btn--primary:hover {
+  background-color: #4841d1;
+  cursor: pointer;
+  box-shadow: 0px 8px 15px rgba(0, 0, 0, 0.15);
+  transform: translateY(-2px);
+}
+
+.btn--primary span {
+  margin: 0;
+  padding: 0;
+  font-family: "Poppins";
+  color: #fafbfc;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.search-bar {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  border: 1px solid #646973;
+  border-radius: 8px;
+  height: 42px;
+  padding: 8px;
+  width: 260px;
+  gap: 8px;
+}
+
+.search-bar:focus-within {
+  box-shadow: 0px 8px 15px rgba(253, 255, 255, 0.05);
+  border: 1px solid #4841d1;
+}
+.keyboard-icon {
+  height: 100%;
+  align-items: center;
+  color: #646973;
+}
+.input-field {
+  background-color: transparent;
+  border: none;
+  height: 100%;
+  color: #fafbfc;
+}
+.input-field:focus {
+  border: none;
+  outline: none;
+}
+
+.input-field::placeholder {
+  color: #646973;
+  font-family: "Poppins";
+}
+
+.btn--secondary {
+  background-color: transparent;
+  font-family: "Poppins";
+  color: #646973;
+  font-size: 16px;
+  font-weight: 500;
+  border: none;
+  padding: 4px 12px;
+  border-radius: 8px;
+}
+
+.btn--secondary.active {
+  background-color: #4841d1;
+  cursor: pointer;
+  color: #fafbfc;
+  transition: transform 0.3 ease;
+  box-shadow: 0px 8px 15px rgba(253, 255, 255, 0.07);
+}
+
+.btn--secondary.active:hover {
+  background-color: #4c45dd;
+  transform: translateY(-1px);
+  box-shadow: 0px 8px 15px rgba(253, 255, 255, 0.1);
+}
+
+.section-meetings h2 {
+  font-size: 24px;
+  padding-bottom: 16px;
+  font-weight: 500;
+}
+
+.meeting-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #27282b;
+  border-radius: 16px;
+  margin-bottom: 16px;
+  padding: 16px;
+}
+
+.meeting-card-info {
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+}
+
+.meeting-details {
+  gap: 4px;
+}
+
+.meeting-details h3 {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.meeting-details span {
+  font-size: 14px;
+  font-weight: 300;
+}
+
+.calendar-icon {
+  background-color: #151616;
+  align-items: center;
+  padding: 12px;
+  border-radius: 10px;
+}
+
+.meeting-card .btn--secondary {
+  background-color: #6f7580;
+  color: #fafbfc;
+  padding: 6px 28px;
+  font-size: 16px;
+  font-weight: 300;
+  border: none;
+  font-family: "Poppins";
+}
+
+.meeting-card .btn--secondary.available {
+  background-color: #4841d1;
+  cursor: pointer;
+  color: #fafbfc;
+  transition: transform 0.3 ease;
+  box-shadow: 0px 8px 15px rgba(253, 255, 255, 0.07);
+}
+
+.meeting-card .btn--secondary.available:hover {
+  background-color: #4c45dd;
+  transform: translateY(-1px);
+  box-shadow: 0px 8px 15px rgba(253, 255, 255, 0.1);
+}
