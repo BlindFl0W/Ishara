@@ -71,7 +71,7 @@
           }
         });
 
-        meetings_list = document.querySelectorAll(".meeting-card");
+        const meetings_list = document.querySelectorAll(".meeting-card");
         for (const meeting of meetings_list) {
           const meeting_date_text =
             meeting.querySelector(".meeting-date").textContent;
@@ -82,6 +82,12 @@
             cardBtn.classList.add("available");
             cardBtn.textContent = "Join Now";
           }
+
+          cardBtn.addEventListener("click", function (e) {
+            if (!cardBtn.classList.contains("available")) {
+              e.preventDefault(); // Stops the link if meeting ended
+            }
+          });
         }
       }; //End of onload
     </script>
@@ -90,7 +96,7 @@
     <div class="app-container">
       <aside class="sidebar-nav">
         <div class="logo">
-          <img src="assets/2_0.png" />
+          <img src="assets/3_0.png" />
         </div>
         <ul class="nav-list">
           <li class="nav-item">
@@ -213,7 +219,7 @@
       <main class="main-content">
         <h1 class="welcome-title">Welcome back, Ziad Mohamed</h1>
         <div class="main-header">
-          <button class="btn btn--primary">
+          <a class="btn btn--primary" href="#">
             <svg
               width="24"
               height="24"
@@ -231,7 +237,7 @@
               />
             </svg>
             <span>Create New Meeting</span>
-          </button>
+          </a>
           <div class="search-bar">
             <div class="keyboard-icon">
               <svg
@@ -265,7 +271,7 @@
               placeholder="Enter a code or link"
             />
           </div>
-          <button class="action-link btn--secondary">Join</button>
+          <a class="action-link btn--secondary" href="#">Join</a>
         </div>
         <div class="section-meetings">
           <h2 class="section-title">Upcoming Meetings</h2>
@@ -327,7 +333,7 @@
                   <span class="meeting-date">Today at 10:00 AM</span>
                 </div>
               </div>
-              <button class="btn btn--secondary">Join</button>
+              <a class="btn btn--secondary" href="#">Join</a>
             </li>
 
             <li class="meeting-card">
@@ -387,7 +393,7 @@
                   <span class="meeting-date">Wednesday at 2:00 PM</span>
                 </div>
               </div>
-              <button class="btn btn--secondary">Join</button>
+              <a class="btn btn--secondary" href="#">Join</a>
             </li>
 
             <li class="meeting-card">
@@ -447,7 +453,7 @@
                   <span class="meeting-date">Thursday at 1:00 PM</span>
                 </div>
               </div>
-              <button class="btn btn--secondary">Join</button>
+              <a class="btn btn--secondary" href="#">Join</a>
             </li>
 
             <li class="meeting-card">
@@ -507,7 +513,7 @@
                   <span class="meeting-date">Friday at 3:00 PM</span>
                 </div>
               </div>
-              <button class="btn btn--secondary">Join</button>
+              <a class="btn btn--secondary" href="#">Join</a>
             </li>
 
             <li class="meeting-card">
@@ -567,7 +573,7 @@
                   <span class="meeting-date">Tuesday at 11:00 AM</span>
                 </div>
               </div>
-              <button class="btn btn--secondary">Join</button>
+              <a class="btn btn--secondary" href="#">Join</a>
             </li>
           </ul>
         </div>

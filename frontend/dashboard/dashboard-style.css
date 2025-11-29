@@ -16,6 +16,19 @@ body {
   font-family: "Poppins", sans-serif;
 }
 
+a {
+  text-decoration: none;
+  background-color: transparent;
+  border: none;
+  display: inline-flex;
+}
+
+a:visited {
+  text-decoration: none;
+  background-color: transparent;
+  border: none;
+}
+
 .app-container {
   display: grid;
   min-height: 100vh;
@@ -41,10 +54,12 @@ ul {
   padding-left: 9px;
 }
 .logo img {
-  width: 120px;
-  height: 175px;
-  /* width: 60px;
-  height: 125px; */
+  /* width: 120px;
+  height: 175px; */
+
+  width: 60px;
+  height: 125px;
+
   /* 
   width: 150px;
   height: 75px; */
@@ -122,6 +137,7 @@ svg {
   gap: 8px;
   height: 42px;
   padding-right: 28px;
+  user-select: none;
   transition: transform 0.3s ease;
 }
 
@@ -159,6 +175,8 @@ svg {
   border: 1px solid #4841d1;
 }
 .keyboard-icon {
+  display: flex;
+  justify-content: center;
   height: 100%;
   align-items: center;
   color: #646973;
@@ -179,7 +197,7 @@ svg {
   font-family: "Poppins";
 }
 
-.btn--secondary {
+.main-header .btn--secondary {
   background-color: transparent;
   font-family: "Poppins";
   color: #646973;
@@ -188,9 +206,16 @@ svg {
   border: none;
   padding: 4px 12px;
   border-radius: 8px;
+  user-select: none;
+  transition: transform 0.3s ease;
 }
 
-.btn--secondary.active {
+.main-header .btn--secondary:hover {
+  transform: translateY(-2px);
+  background-color: #212121;
+}
+
+.main-header .btn--secondary.active {
   background-color: #4841d1;
   cursor: pointer;
   color: #fafbfc;
@@ -198,7 +223,7 @@ svg {
   box-shadow: 0px 8px 15px rgba(253, 255, 255, 0.07);
 }
 
-.btn--secondary.active:hover {
+.main-header .btn--secondary.active:hover {
   background-color: #4c45dd;
   transform: translateY(-1px);
   box-shadow: 0px 8px 15px rgba(253, 255, 255, 0.1);
@@ -254,8 +279,15 @@ svg {
   padding: 6px 28px;
   font-size: 16px;
   font-weight: 300;
+  border-radius: 8px;
   border: none;
   font-family: "Poppins";
+  transition: transform 0.3s ease;
+}
+
+.meeting-card .btn--secondary:hover {
+  background-color: #777c86;
+  transform: translateY(-2px);
 }
 
 .meeting-card .btn--secondary.available {
