@@ -36,6 +36,13 @@ a:visited {
   padding: 80px;
 }
 
+@media (max-width: 1024px) {
+  .app-container {
+    padding: 20px; /* Reduce padding from 80px to prevent squishing */
+    grid-template-columns: 240px 1fr; /* Shrink sidebar slightly */
+  }
+}
+
 .sidebar-nav {
   color: #d4d8df;
   display: flex;
@@ -139,6 +146,9 @@ svg {
   padding-right: 28px;
   user-select: none;
   transition: transform 0.3s ease;
+
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .btn--primary:hover {
@@ -166,7 +176,10 @@ svg {
   border-radius: 8px;
   height: 42px;
   padding: 8px;
-  width: 260px;
+  /* width: 260px; */
+  flex-grow: 1;
+  max-width: 300px;
+
   gap: 8px;
 }
 
@@ -186,6 +199,7 @@ svg {
   border: none;
   height: 100%;
   color: #fafbfc;
+  width: 100%;
 }
 .input-field:focus {
   border: none;
