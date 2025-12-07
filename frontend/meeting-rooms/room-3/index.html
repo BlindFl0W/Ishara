@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Video Conference UI</title>
-    <link rel="stylesheet" href="style.css">
+    <title>Meeting UI</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
@@ -16,56 +16,63 @@
         
         <main class="main-content">
             
-            <div class="main-stage">
-            
-                <div class="video-container">
-                    <img src="https://images.unsplash.com/photo-1599566150163-29194dcaad36?q=80&w=2574&auto=format&fit=crop" alt="Video Feed" class="video-feed">
-                    
+            <div class="video-captions">
+
+                <div class="video-section">
                     <div class="badge-signing">
-                        <i data-lucide="hand" class="icon-signing"></i>
-                        <span>Signing</span>
+                        <i class="fa-solid fa-hands-asl-interpreting"></i> Signing
                     </div>
-
-                    <div class="name-tag">
-                        <span>Ahmed Badrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr</span>
-                        <i data-lucide="mic" class="icon-mic-active"></i>
-                    </div>
-                </div>
-
-                <div class="transcript-area">
                     
-                    <div class="transcript-row incoming">
-                        <div class="text-content">
-                            <span class="sender-name">Ahmed Omar</span>
-                            <p>Lorem ipsum dolor, sit amet consectetur adipisicing elit. Quidem veritatis enim minima quibusdam corporis assumenda non ab vitae, eos illum obcaecati mollitia rerum quos odio harum omnis nemo blanditiis dolorem.</p>
-                        </div>
-                        <div class="avatar">A</div>
-                    </div>
+                    <img src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=2576&auto=format&fit=crop" class="video-feed" alt="Video Feed">
 
-                    <div class="transcript-row incoming">
-                        <div class="text-content">
-                            <span class="sender-name">Ahmed Omar</span>
-                            <p>Lorem ipsum dolor sit amet consectetur adipisicing elit. Praesentium nostrum, nulla laboriosam quasi voluptatum quod, mollitia excepturi officia quis, voluptate nihil! Nesciunt aperiam itaque aut quos consequatur rerum labore voluptatibus.</p>
-                        </div>
-                        <div class="avatar">A</div>
-                    </div>
-
-                    <div class="transcript-row outgoing">
-                        <div class="avatar">A</div>
-                        <div class="text-content">
-                            <span class="sender-name">You</span>
-                            <p>Lorem ipsum dolor sit amet consectetur, adipisicing elit. Quam beatae fugiat corporis ipsam magni impedit amet, doloribus, eveniet molestias enim nulla assumenda repellat, pariatur blanditiis. Minus odit iusto ut mollitia!</p>
-                        </div>
+                    <div class="participant-label">
+                        <span>Ahmed Badrrrrrrrrrrrrrrrrrrrrrrrrrr</span>
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M10 15.833V18.333" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M15.8332 8.33301V9.99967C15.8332 11.5468 15.2186 13.0305 14.1246 14.1245C13.0307 15.2184 11.5469 15.833 9.99984 15.833C8.45274 15.833 6.96901 15.2184 5.87505 14.1245C4.78109 13.0305 4.1665 11.5468 4.1665 9.99967V8.33301" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M12.5 4.16699C12.5 2.78628 11.3807 1.66699 10 1.66699C8.61929 1.66699 7.5 2.78628 7.5 4.16699V10.0003C7.5 11.381 8.61929 12.5003 10 12.5003C11.3807 12.5003 12.5 11.381 12.5 10.0003V4.16699Z" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
                     </div>
                 </div>
 
+                <div class="captions-section">
+                    <div class="message-row remote">
+                        <div class="avatar">A</div>
+                        <div class="message-content">
+                            <span class="sender-name">Ahmed Omar</span>
+                            <div class="message-text">shdbvk lsndkgn sdfbjbk sdb sdkjb sdjkb njdsgkb</div>
+                        </div>
+                    </div>
+
+                    <div class="message-row remote">
+                        <div class="avatar">A</div>
+                        <div class="message-content">
+                            <span class="sender-name">Ahmed Omar</span>
+                            <div class="message-text">shdbvk lsndkgn sdfbjbk sdb sdkjb sdjkb njdsgkb</div>
+                        </div>
+                    </div>
+
+                    <div class="message-row local">
+                        <div class="avatar local-avatar">Y</div>
+                        <div class="message-content">
+                            <span class="sender-name">You</span>
+                            <div class="message-text">sdljbf sd nsdklng sdg nskdlgn ksdlg sdkl ngsdl ngds</div>
+                        </div>
+                    </div>
+                </div>
+                
             </div>
 
             <aside class="sidebar" id="chatSidebar">
 
                 <div class="sidebar-header">
                     <h2>In-call Messages</h2>
-                    <button class="btn-icon"><i data-lucide="x"></i></button>
+                    <button class="btn-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M15 5L5 15" stroke="#9F9FA9" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M5 5L15 15" stroke="#9F9FA9" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
                 </div>
 
                 <div class="messages-list" id="messagesList">
@@ -144,7 +151,10 @@
                     <div class="input-wrapper">
                         <input type="text" placeholder="Type message here..." id="chatInput">
                         <button class="btn-send" onclick="sendMessage()" id="sendBtn" disabled>
-                            <i data-lucide="send" class="icon-send"></i>
+                            <svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M13.035 19.8279C11.9533 19.8279 10.4225 19.067 9.21247 15.4279L8.55247 13.4479L6.57247 12.7879C2.94247 11.5779 2.18164 10.047 2.18164 8.96537C2.18164 7.89287 2.94247 6.35287 6.57247 5.1337L14.355 2.53954C16.2983 1.8887 17.9208 2.0812 18.92 3.0712C19.9191 4.0612 20.1116 5.69287 19.4608 7.6362L16.8666 15.4187C15.6475 19.067 14.1166 19.8279 13.035 19.8279ZM7.00331 6.44454C4.45497 7.29704 3.54747 8.30537 3.54747 8.96537C3.54747 9.62537 4.45497 10.6337 7.00331 11.477L9.31331 12.247C9.51497 12.3112 9.67997 12.4762 9.74414 12.6779L10.5141 14.9879C11.3575 17.5362 12.375 18.4437 13.035 18.4437C13.695 18.4437 14.7033 17.5362 15.5558 14.9879L18.15 7.20537C18.6175 5.7937 18.535 4.6387 17.9391 4.04287C17.3433 3.44704 16.1883 3.3737 14.7858 3.8412L7.00331 6.44454Z" fill="currentColor"/>
+                            <path d="M9.26773 13.1997C9.09356 13.1997 8.91939 13.1355 8.78189 12.998C8.51606 12.7322 8.51606 12.2922 8.78189 12.0263L12.0636 8.73551C12.3294 8.46967 12.7694 8.46967 13.0352 8.73551C13.3011 9.00134 13.3011 9.44134 13.0352 9.70717L9.75356 12.998C9.62523 13.1355 9.44189 13.1997 9.26773 13.1997Z" fill="currentColor"/>
+                            </svg>
                         </button>
                     </div>
                 </div>

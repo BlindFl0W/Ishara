@@ -1,5 +1,31 @@
-// Initialize Icons
-lucide.createIcons();
+// Simple Timer Logic for the Meeting
+function initTimer() {
+    let seconds = 0;
+    const clockElement = document.getElementById('clock');
+
+    function updateTimer() {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        
+        // Format to MM:SS
+        const formattedM = String(m).padStart(2, '0');
+        const formattedS = String(s).padStart(2, '0');
+        
+        if(clockElement) {
+            clockElement.textContent = `${formattedM}:${formattedS}`;
+        }
+        seconds++;
+    }
+
+    // Update immediately then every second
+    updateTimer();
+    setInterval(updateTimer, 1000);
+}
+
+// Initialize when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    initTimer();
+});
 
 // Select DOM elements
 const chatInput = document.getElementById('chatInput');
@@ -62,20 +88,31 @@ chatInput.addEventListener('keypress', function (e) {
     }
 });
 
-// Function to update the clock
-function updateClock() {
-    const now = new Date();
-    // Get hours and minutes
-    const hours = now.getHours().toString().padStart(2, '0');
-    const minutes = now.getMinutes().toString().padStart(2, '0');
-    
-    // Update the HTML element
+// Simple Timer Logic for the Meeting
+function initTimer() {
+    let seconds = 0;
     const clockElement = document.getElementById('clock');
-    if (clockElement) {
-        clockElement.innerText = `${hours}:${minutes}`;
+
+    function updateTimer() {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        
+        // Format to MM:SS
+        const formattedM = String(m).padStart(2, '0');
+        const formattedS = String(s).padStart(2, '0');
+        
+        if(clockElement) {
+            clockElement.textContent = `${formattedM}:${formattedS}`;
+        }
+        seconds++;
     }
+
+    // Update immediately then every second
+    updateTimer();
+    setInterval(updateTimer, 1000);
 }
 
-// Run immediately, then update every second
-updateClock();
-setInterval(updateClock, 1000);
+// Initialize when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    initTimer();
+});
