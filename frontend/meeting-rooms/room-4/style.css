@@ -194,12 +194,9 @@ body {
 /* --- Control Bar --- */
 .control-bar {
     height: var(--control-bar-h);
-    /* background-color: var(--g-800); */
-    /* border-radius: 40px; Pill shape */
     display: flex;
     align-items: center;
     justify-content: space-between;
-    /* padding: 0 8px; 8px left and right padding */
     flex-shrink: 0;
 }
 
