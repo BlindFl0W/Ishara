@@ -1,78 +1,103 @@
 <!DOCTYPE html>
 <html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <title>Create Account</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="css_files/registration.css">
-    <script src="js_files\registration.js"></script>
-</head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="css_files/registration.css" />
+    <script src="js_files/registration.js"></script>
+  </head>
 
-<body>
-    <div class=app-logo>
-        <h1>APP LOGO</h1>
+  <body>
+    <div class="app-logo">
+      <h1 class="logo">APP LOGO</h1>
     </div>
 
-    <div class="container" align="center">
+    <div class="container">
+      <form class="login" onsubmit="return validate()">
+        <h2>Create Account</h2>
 
-        <form class="login" onsubmit="return validate()">
-            <h2>Create Account</h2>
-            <label for="user_name">Full Name</label>
-            <input type="text" id="user_name" name="username" placeholder="Enter Your Full Name" required>
+        <label for="user_name">Full Name</label>
+        <input
+          type="text"
+          id="user_name"
+          name="username"
+          placeholder="Enter Your Full Name"
+          required
+        />
 
-            <label for="email">E-mail</label>
-            <input type="email" id="email" name="email" placeholder="Enter Your E-mail" required>
+        <label for="email">E-mail</label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          placeholder="Enter Your E-mail"
+          required
+        />
 
-            <label for="password">Password</label>
-            <div class="password-container">
-                <input type="password" id="password" name="pass" placeholder="Enter Your Password" required>
+        <label for="password">Password</label>
+        <div class="password-container">
+          <input
+            type="password"
+            id="password"
+            name="pass"
+            placeholder="Enter Your Password"
+            required
+          />
+          <svg
+            class="toggle-password"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M11.9999 16.33C9.60992 16.33 7.66992 14.39 7.66992 12C7.66992 9.61001 9.60992 7.67001 11.9999 7.67001C14.3899 7.67001 16.3299 9.61001 16.3299 12C16.3299 14.39 14.3899 16.33 11.9999 16.33ZM11.9999 9.17001C10.4399 9.17001 9.16992 10.44 9.16992 12C9.16992 13.56 10.4399 14.83 11.9999 14.83C13.5599 14.83 14.8299 13.56 14.8299 12C14.8299 10.44 13.5599 9.17001 11.9999 9.17001Z"
+              fill="#D4D8DF"
+            />
+            <path
+              d="M12.0001 21.02C8.24008 21.02 4.69008 18.82 2.25008 15C1.19008 13.35 1.19008 10.66 2.25008 8.99998C4.70008 5.17998 8.25008 2.97998 12.0001 2.97998C15.7501 2.97998 19.3001 5.17998 21.7401 8.99998C22.8001 10.65 22.8001 13.34 21.7401 15C19.3001 18.82 15.7501 21.02 12.0001 21.02ZM12.0001 4.47998C8.77008 4.47998 5.68008 6.41998 3.52008 9.80998C2.77008 10.98 2.77008 13.02 3.52008 14.19C5.68008 17.58 8.77008 19.52 12.0001 19.52C15.2301 19.52 18.3201 17.58 20.4801 14.19C21.2301 13.02 21.2301 10.98 20.4801 9.80998C18.3201 6.41998 15.2301 4.47998 12.0001 4.47998Z"
+              fill="#D4D8DF"
+            />
+          </svg>
+        </div>
 
-                <!-- Eye icon inline SVG -->
-                <span class="toggle-password" id="pass_show" onclick="togglePassword()">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path
-                            d="M11.9999 16.33C9.60992 16.33 7.66992 14.39 7.66992 12C7.66992 9.61001 9.60992 7.67001 11.9999 7.67001C14.3899 7.67001 16.3299 9.61001 16.3299 12C16.3299 14.39 14.3899 16.33 11.9999 16.33ZM11.9999 9.17001C10.4399 9.17001 9.16992 10.44 9.16992 12C9.16992 13.56 10.4399 14.83 11.9999 14.83C13.5599 14.83 14.8299 13.56 14.8299 12C14.8299 10.44 13.5599 9.17001 11.9999 9.17001Z"
-                            fill="#D4D8DF" />
-                        <path
-                            d="M12.0001 21.02C8.24008 21.02 4.69008 18.82 2.25008 15C1.19008 13.35 1.19008 10.66 2.25008 9.00001C4.70008 5.18001 8.25008 2.98001 12.0001 2.98001C15.7501 2.98001 19.3001 5.18001 21.7401 9.00001C22.8001 10.65 22.8001 13.34 21.7401 15C19.3001 18.82 15.7501 21.02 12.0001 21.02ZM12.0001 4.48001C8.77008 4.48001 5.68008 6.42001 3.52008 9.81001C2.77008 10.98 2.77008 13.02 3.52008 14.19C5.68008 17.58 8.77008 19.52 12.0001 19.52C15.2301 19.52 18.3201 17.58 20.4801 14.19C21.2301 13.02 21.2301 10.98 20.4801 9.81001C18.3201 6.42001 15.2301 4.48001 12.0001 4.48001Z"
-                            fill="#D4D8DF" />
-                    </svg>
-                </span>
-            </div>
+        <label for="language">Preferred Language</label>
+        <div class="custom-select">
+          <select id="language" name="language" class="select-wrapper">
+            <option value="English" selected>English</option>
+            <option value="Arabic">Arabic</option>
+            <option value="German">German</option>
+          </select>
+        </div>
 
+        <label for="sign_language">Sign Language</label>
+        <div class="custom-select">
+          <select id="sign_language" name="sign_language">
+            <option value="asl" selected>ASL (American Sign Language)</option>
+            <option value="arsl">ARSL (Arabic Sign Language)</option>
+            <option value="gsl">GSL (German Sign Language)</option>
+          </select>
+        </div>
 
-            <label for="language">Preferred Language</label>
-            <select id="language" name="language" class="select-wrapper">
-                <option value="English" selected>English</option>
-                <option value="Arabic">Arabic</option>
-                <option value="German">German</option>
-            </select>
+        <label for="font_size">Font Size</label>
+        <div class="custom-select">
+          <select id="font_size" name="font_size">
+            <option value="medium" selected>Medium</option>
+            <option value="regular">Regular</option>
+            <option value="bold">Bold</option>
+          </select>
+        </div>
 
-            <label for="sign_language">Sign Language</label>
-            <select id="sign_language" name="sign_language" style="padding-right: 25px;">
-                <option value="asl" selected>ASL (American Sign Language)</option>
-                <option value="arsl">ARSL (Arabic Sign Language)</option>
-                <option value="gsl">GSL (German Sign Language)</option>
-            </select>
+        <input type="submit" value="Sign Up" id="su_b" />
 
-            <label for="font_size">Font Size</label>
-            <select id="font_size" name="font_size">
-                <option value="medium" selected>Medium</option>
-                <option value="regular">Regular</option>
-                <option value="bold">Bold</option>
-            </select>
-
-            <input type="submit" value="Sign Up" id="su_b">
-            <p class="account">
-                Already have an account?
-                <a href="login.page" class="link">Login</a>
-            </p>
-        </form>
-
+        <p class="account">
+          Already have an account?
+          <a href="login.html" class="link">Login</a>
+        </p>
+      </form>
     </div>
-
-</body>
-
+  </body>
 </html>
