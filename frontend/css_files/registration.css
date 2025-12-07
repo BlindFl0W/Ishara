@@ -1,51 +1,78 @@
    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 
    body {
-       background-color: rgb(18, 18, 18);
+       background-color: #151616;
        color: white;
        font-family: poppins;
        display: flex;
        flex-direction: column;
        align-items: center;
        justify-content: center;
-       height: 120vh;
+       width: 1440px;
+       height: 1534px;
+
+   }
+
+   .app-logo {
+       margin-left: 611px;
+       width: 219px;
+       height: 94;
+       margin-right: 610px;
+       margin-top: 134px;
+       text-align: center;
+   }
+
+   .login h2 {
+       text-align: center;
+       margin-bottom: 40px;
+   }
+
+   .login {
+       width: 428px;
+       height: 833px;
+
+
    }
 
    .container {
-       background-color: #1e1e1e;
+       background-color: #27282B;
        padding: 30px;
-       width: 450px;
+       width: 760px;
+       height: 1038px;
+       margin-left: 340px;
+       margin-right: 340px;
+       margin-bottom: 242px;
+       margin-top: 40px;
        border-radius: 10px;
+       align-items: center;
    }
 
-   h1,
-   h2 {
-       text-align: center;
-       margin-bottom: 20px;
-   }
 
    label {
        display: block;
        margin-top: 15px;
-       margin-bottom: 5px;
+       margin-bottom: 15px;
+       text-align: left;
    }
 
    input[type="text"],
    input[type="email"],
    input[type="password"] {
-       width: 90%;
+       width: 100%;
        padding: 10px;
        border: none;
        border-radius: 5px;
-       background-color: #2c2c2c;
+       margin-bottom: 16px;
+       background-color: #151616;
        color: white;
    }
 
    #su_b {
        margin-top: 20px;
-       width: 95%;
+       width: 105%;
        padding: 10px;
-       background-color: #007bff;
+       margin-bottom: 24px;
+       background-color: #4f46e5;
        color: white;
        border: none;
        border-radius: 5px;
@@ -59,20 +86,23 @@
    }
 
    .link {
-       color: #00aaff;
+       color: #818cf8;
        text-decoration: none;
    }
 
    #sign_language,
    #language {
-       width: 95%;
+       width: 105%;
        height: 36px;
+       margin-bottom: 16px;
+       background-color: #151616;
    }
 
    #font_size {
-       width: 95%;
+       width: 105%;
        height: 36px;
-       margin-bottom: 20px;
+       margin-bottom: 40px;
+       background-color: #151616;
    }
 
    select {
@@ -88,7 +118,8 @@
 
    .password-container {
        position: relative;
-       width: 90%;
+       width: 100%;
+
    }
 
    .password-container input {
@@ -97,14 +128,28 @@
        /* space for the icon */
        border: none;
        border-radius: 5px;
-       background-color: #2c2c2c;
+
+       background-color: #151616;
        color: white;
    }
+
+   input[type="email"],
+   input [type="text"],
+   input [type="password"]::placeholder {
+       color: #6F7580;
+       /* Change to your desired color */
+   }
+
+
+
+
+
+
 
    .toggle-password {
        position: absolute;
        right: -10px;
-       top: 50%;
+       top: 32%;
        transform: translateY(-50%);
        cursor: pointer;
        width: 20px;
