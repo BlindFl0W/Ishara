@@ -149,6 +149,10 @@ select:focus {
   border-color: #4f46e5;
 }
 
+select option {
+  font-size: 16px;
+}
+
 /* Submit Button Styles */
 input[type="submit"] {
   width: 100%; /* Fixed the 105% width issue */
