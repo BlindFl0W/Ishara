@@ -222,25 +222,27 @@ svg {
   border-radius: 8px;
   user-select: none;
   transition: transform 0.3s ease;
+
+  cursor: default;
 }
 
-.main-header .btn--secondary:hover {
+/* .main-header .btn--secondary:hover {
   transform: translateY(-2px);
   background-color: #212121;
-}
+} */
 
 .main-header .btn--secondary.active {
-  background-color: #4841d1;
+  background-color: transparent;
   cursor: pointer;
-  color: #fafbfc;
+  color: #4841d1;
   transition: transform 0.3 ease;
-  box-shadow: 0px 8px 15px rgba(253, 255, 255, 0.07);
+  box-shadow: 0px 8px 15px rgba(253, 255, 255, 0.01);
 }
 
 .main-header .btn--secondary.active:hover {
-  background-color: #4c45dd;
-  transform: translateY(-1px);
-  box-shadow: 0px 8px 15px rgba(253, 255, 255, 0.1);
+  background-color: #212121;
+  transform: translateY(-0.5px);
+  /* box-shadow: 0px 8px 15px rgba(253, 255, 255, 0.01); */
 }
 
 .section-meetings h2 {
