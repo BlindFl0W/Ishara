@@ -222,7 +222,8 @@
         startBtn.disabled = false;
       }
 
-      function resetFileState() {
+      function resetFileState(e) {
+        if (e) e.stopPropagation(); // avoid triggering dropzone click
         fileInput.value = "";
         dropzoneInner.innerHTML = `
           <div class="dropzone-icon">
@@ -255,7 +256,9 @@
       }
 
       // Only open picker if no file is currently set
-      dropzone.addEventListener("click", () => {
+      dropzone.addEventListener("click", (e) => {
+        // avoid bubbling clicks from clear/remove buttons
+        if (e.target.closest(".remove") || e.target.id === "clear-btn") return;
         if (!fileInput.files || fileInput.files.length === 0) {
           fileInput.click();
         }
