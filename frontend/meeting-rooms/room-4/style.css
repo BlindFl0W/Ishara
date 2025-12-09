@@ -42,6 +42,7 @@ body {
     color: var(--text-main);
     height: 100vh;
     overflow: hidden;
+    /* margin: 24px; */
 }
 
 /* --- Main Layout Wrapper --- */
@@ -49,7 +50,7 @@ body {
     height: 100%;
     display: flex;
     flex-direction: column;
-    padding: 24px; /* Space on edges */
+    padding: 24px;
     gap: 16px;
 }
 
@@ -58,17 +59,20 @@ body {
     flex: 1; /* Takes remaining height */
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 16px;
     min-height: 0; /* Prevents overflow issues in flex children */
 }
 
 /* 1. Video Section (65% of content area) */
 .video-section {
+    width: 100%;
     height: 65%;
     background-color: var(--g-800);
     border-radius: 8px;
     position: relative;
     overflow: hidden;
+    /* min-width: 300px; */
     /* border: 1px solid var(--g-800); */
 }
 
@@ -86,8 +90,8 @@ body {
     left: 16px;
     background-color: var(--i-600);
     color: var(--g-100);
-    padding: 9px 16px;
-    border-radius: 6px;
+    padding: 8px;
+    border-radius: 8px;
     font-size: 14px;
     font-weight: 400;
     display: flex;
@@ -99,10 +103,12 @@ body {
     position: absolute;
     bottom: 16px;
     left: 16px;
-    background-color: rgba(0, 0, 0, 0.7);
+    background-color: var(--g-900);
+    color: var(--g-100);
     padding: 8px;
     border-radius: 8px;
     font-size: 14px;
+    font-weight: 400;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -130,23 +136,25 @@ body {
 
 /* 2. Captions/Chat Section (Remaining height) */
 .captions-section {
+    width: 100%;
     flex-grow: 1;
-    /* background-color: var(--g-800); */
-    /* border-radius: 12px; */
-    /* padding: 20px; */
-    margin: 0px 240px;
+    padding-left: 16px;
+    padding-right: 16px;
+    /* margin: 0px 240px; */
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 16px; /* Gap between messages */
-    scrollbar-width: auto;
+    scrollbar-width: thin;
     scrollbar-color: var(--g-700) var(--g-800);
+    min-width: 300px;
+    max-width: 750px;
 }
 
 .message-row {
     display: flex;
     gap: 8px;
-    max-width: 85%;
+    max-width: 80%;
 }
 
 .message-row.remote {
@@ -193,7 +201,7 @@ body {
 
 /* --- Control Bar --- */
 .control-bar {
-    height: var(--control-bar-h);
+    /* height: var(--control-bar-h); */
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -201,7 +209,7 @@ body {
 }
 
 .meeting-info {
-    padding-left: 20px;
+    /* padding-left: 20px; */
     font-size: 14px;
     color: var(--g-100);
     font-weight: 500;
@@ -219,15 +227,16 @@ body {
     background-color: var(--g-800);
     display: flex;
     align-items: center;
-    padding: 10px;
-    border-radius: 64px;
-    gap: 16px; /* Gap between buttons */
+    padding: 8px;
+    border-radius: 16px;
+    gap: 8px; /* Gap between buttons */
+    /* min-width: 498px; */
 }
 
 .btn-icon {
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: 16px;
     border: none;
     background-color: var(--g-900);
     color: var(--g-100);
@@ -239,13 +248,39 @@ body {
     justify-content: center;
 }
 
-.btn-icon i {
-    width: 20px;
-    height: 20px;
-}
-
 .btn-icon:hover {
     background-color: var(--g-700);
+}
+
+[data-tooltip] {
+    position: relative;
+}
+
+[data-tooltip]:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: var(--g-900);
+    color: var(--g-100);
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    z-index: 1000;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.btn-icon[data-tooltip]:hover::after {
+    background-color: var(--g-800);
+    animation: tooltipFadeIn 0.2s ease-in-out;
+}
+
+.btn-icon.share-screen {
+    width: 60px;
 }
 
 .btn-icon.active-purple {
@@ -255,9 +290,30 @@ body {
     background-color: var(--i-700);
 }
 
+.desktop-only {
+    display: flex;
+}
+
+.more-options-wrapper {
+    position: relative;
+}
+
+.more-options {
+    width: 32px;
+}
+
+.width-900,
+.width-600 {
+    display: none;
+}
+
+.more-menu-popup {
+    display: none; /* Hide it for now */
+}
+
 .btn-icon.btn-end {
     background-color: var(--red);
-    /* width: 60px; slightly wider/larger */
+    width: 60px; 
 }
 .btn-icon.btn-end:hover {
     background-color: #c40009;
@@ -274,30 +330,68 @@ body {
     background-color: var(--g-800);
     display: flex;
     justify-content: center;
-    padding: 10px;
-    border-radius: 64px;
-    gap: 16px; /* Gap between buttons */
+    padding: 8px;
+    border-radius: 16px;
+    gap: 8px; /* Gap between buttons */
     /* min-width: 180px; */
 }
 
-/* Responsive adjustments */
-@media (max-width: 768px) {
-    .meeting-info, .controls-right {
-        min-width: auto;
-        font-size: 12px;
+/* --- Responsive Behavior (< 900px) --- */
+@media (max-width: 900px) {
+
+    .app-container {
+        padding: 16px;
     }
-    .meeting-info {
-        padding-left: 12px;
-    }
+
+    .meeting-info,
     .controls-right {
-        padding-right: 12px;
+        display: none;
     }
-    .btn-icon {
-        width: 40px;
-        height: 40px;
-        font-size: 16px;
+
+    .width-900 {
+        display: flex;
     }
+
+    .control-bar {
+        justify-content: center;
+        position: relative;
+    }
+
+    /* Animation for smooth popup */
+    @keyframes popUp {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+}
+
+@media (max-width: 600px) {
+    
     .controls-center {
-        gap: 8px;
+        background-color: transparent; /* Remove pill bg on mobile if tight */
+        /* gap: 4px; */
+    }
+    
+    /* Hide less important buttons on mobile to fit screen */
+    .desktop-only { 
+        display: none;
+    }
+
+    .width-600 {
+        display: flex;
+    }
+
+    .btn-icon {
+        background-color: var(--g-800);
+    }
+}
+
+@keyframes tooltipFadeIn {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
     }
 }
