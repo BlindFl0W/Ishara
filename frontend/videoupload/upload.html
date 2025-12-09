@@ -254,7 +254,12 @@
         setFileState(file);
       }
 
-      dropzone.addEventListener("click", () => fileInput.click());
+      // Only open picker if no file is currently set
+      dropzone.addEventListener("click", () => {
+        if (!fileInput.files || fileInput.files.length === 0) {
+          fileInput.click();
+        }
+      });
 
       dropzone.addEventListener("dragover", (e) => {
         e.preventDefault();
