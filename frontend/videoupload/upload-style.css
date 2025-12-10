@@ -13,6 +13,7 @@ body {
   background-color: #151616;
   color: #fafafa;
   font-family: "Poppins", sans-serif;
+  overflow: hidden;
 }
 
 a {
@@ -88,7 +89,7 @@ ul {
 .main-content {
   display: flex;
   flex-direction: column;
-  padding: 40px;
+  padding: 16px;
   gap: 24px;
 }
 
