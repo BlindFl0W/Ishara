@@ -29,7 +29,8 @@ class IsharahDataset(Dataset):
         test_type: Literal['general', 'SI', 'US'] = 'SI',
         random_split: bool = False,
         seed: int = 0,
-        transform: Optional[Callable] = None
+        transform: Optional[Callable] = None,
+        load_video: bool = True
     ):
         """
         Args:
@@ -39,6 +40,7 @@ class IsharahDataset(Dataset):
             random_split: Whether to shuffle signers/sentences.
             seed: Seed used when random_split is True.
             transform: Transform applied per frame. Defaults to ToTensor.
+            load_video: Whether to load the video frames into memory. Defaults to True.
         """
         self.path = path
         self.mode = mode
@@ -52,7 +54,7 @@ class IsharahDataset(Dataset):
         # Transform to apply to each frame (default: ToTensor)
         # If None, defaults to ToTensor. If provided, should include ToTensor if needed.
         self.transform = transform if transform is not None else transforms.ToTensor()
-
+        self.load_video = load_video
         self._load_annotations()
         self._set_signers_and_sentences()
         self._set_target_records()
@@ -156,5 +158,8 @@ class IsharahDataset(Dataset):
         record = self.target_records[idx]
         signer_id, sentence_id, gloss, text = record
         video_path = os.path.join(self.path, signer_id, signer_id, signer_id + '_' + sentence_id)
-        frames = self._load_video(video_path)
+        if self.load_video:
+            frames = self._load_video(video_path)
+        else:
+            frames = None
         return frames, gloss, text
