@@ -317,21 +317,20 @@ body {
   border-radius: 8px;
   display: flex;
   flex-direction: column;
-  box-shadow: -5px 0 15px rgba(0,0,0,0.1);
+  box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
   height: 100%;
   overflow: hidden;
 
   /* Prevent it from shrinking if window gets small */
   flex-shrink: 0;
-  
+
   /* Start hidden off-screen to the right so we can animate it in */
   width: 0;
   transform: translateX(100%);
   opacity: 0;
   pointer-events: none;
 
-  transition: 
-    width 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+  transition: width 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94),
     margin-left 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94),
     opacity 0.3s ease-in-out;
 }
@@ -358,18 +357,22 @@ body {
   font-weight: 500;
 }
 
-.sidebar-header .btn-icon {
-  width: 20px;
-  height: 20px;
+.btn-close-sidebar {
+  width: 32px; /* Good touch target size */
+  height: 32px;
   background: transparent;
   border: none;
   color: var(--g-500);
   cursor: pointer;
-  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all 0.2s;
 }
 
-.sidebar-header .btn-icon:hover {
-  background: transparent;
+.btn-close-sidebar:hover {
+  background-color: var(--g-700);
   color: var(--g-100);
 }
 
@@ -736,7 +739,8 @@ body {
 }
 
 @keyframes waveHand {
-  0%, 100% {
+  0%,
+  100% {
     transform: rotate(0deg);
   }
   25% {

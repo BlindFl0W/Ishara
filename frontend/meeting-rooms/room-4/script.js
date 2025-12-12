@@ -238,34 +238,37 @@ function toggleRaiseHand(btn) {
   }
 }
 
-const chatInput = document.getElementById('chatInput');
-const messagesList = document.getElementById('messagesList');
-const sendBtn = document.getElementById('sendBtn'); // Make sure you added id="sendBtn" to HTML
+const chatInput = document.getElementById("chatInput");
+const messagesList = document.getElementById("messagesList");
+const sendBtn = document.getElementById("sendBtn"); // Make sure you added id="sendBtn" to HTML
 
 // 1. Listen for typing to enable/disable button
-chatInput.addEventListener('input', function() {
-    const text = chatInput.value.trim();
-    
-    if (text.length > 0) {
-        sendBtn.disabled = false; // Enable if there is text
-    } else {
-        sendBtn.disabled = true;  // Disable if empty
-    }
+chatInput.addEventListener("input", function () {
+  const text = chatInput.value.trim();
+
+  if (text.length > 0) {
+    sendBtn.disabled = false; // Enable if there is text
+  } else {
+    sendBtn.disabled = true; // Disable if empty
+  }
 });
 
 // 2. Updated Send Function
 function sendMessage() {
-    const text = chatInput.value.trim();
-    
-    if (text !== "") {
-        // ... (Your existing code to create message HTML) ...
-        const messageGroup = document.createElement('div');
-        messageGroup.className = 'message-group';
-        const now = new Date();
-        const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        
-        // Note: Using the updated structure from previous steps
-        messageGroup.innerHTML = `
+  const text = chatInput.value.trim();
+
+  if (text !== "") {
+    // ... (Your existing code to create message HTML) ...
+    const messageGroup = document.createElement("div");
+    messageGroup.className = "message-group";
+    const now = new Date();
+    const timeString = now.toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    // Note: Using the updated structure from previous steps
+    messageGroup.innerHTML = `
             <div class="msg-meta">
                 <span>You</span>
                 <span class="time">${timeString}</span>
@@ -275,53 +278,59 @@ function sendMessage() {
             </div>
         `;
 
-        messagesList.appendChild(messageGroup);
-        
-        // Clear input
-        chatInput.value = '';
+    messagesList.appendChild(messageGroup);
 
-        // IMPORTANT: Disable button again after sending
-        sendBtn.disabled = true; 
+    // Clear input
+    chatInput.value = "";
 
-        // Scroll to bottom
-        messagesList.scrollTop = messagesList.scrollHeight;
-    }
+    // IMPORTANT: Disable button again after sending
+    sendBtn.disabled = true;
+
+    // Scroll to bottom
+    messagesList.scrollTop = messagesList.scrollHeight;
+  }
 }
 
 // Allow sending with "Enter" key
-chatInput.addEventListener('keypress', function (e) {
-    if (e.key === 'Enter') {
-        // Only send if the button is not disabled
-        if (!sendBtn.disabled) {
-            sendMessage();
-        }
+chatInput.addEventListener("keypress", function (e) {
+  if (e.key === "Enter") {
+    // Only send if the button is not disabled
+    if (!sendBtn.disabled) {
+      sendMessage();
     }
+  }
 });
 
 function toggleChat(btn) {
   const sidebar = document.getElementById("chatSidebar");
 
+  // 1. Toggle the visual state of the button that was clicked
+  // (This handles the bottom bar button OR the menu item)
   toggleBtn(btn);
 
+  // 2. Check the state of the button *after* toggling
   const isOpened = btn.classList.contains("clicked");
 
   if (isOpened) {
     sidebar.classList.add("open");
+    // Ensure the main bottom button is visually active (useful if opened via More Menu)
+    document.getElementById("chatBtn").classList.add("clicked");
   } else {
     sidebar.classList.remove("open");
+    // Ensure the main bottom button is inactive
+    document.getElementById("chatBtn").classList.remove("clicked");
   }
 }
 
-function closeChat(btn) {
+function closeChat() {
   const sidebar = document.getElementById("chatSidebar");
   const chatBtn = document.getElementById("chatBtn");
 
-  toggleBtn(btn);
-  const isClicked = btn.classList.contains("clicked");
+  // 1. Close the sidebar
+  sidebar.classList.remove("open");
 
-  if (isClicked) {
-    sidebar.classList.remove("open");
-    btn.classList.remove("Clicked");
-    chatBtn.classList.remove("Clicked");
+  // 2. Visually un-toggle the main Chat button in the control bar
+  if (chatBtn) {
+    chatBtn.classList.remove("clicked");
   }
 }
