@@ -84,6 +84,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function toggleMic(btn) {
   const isEnabled = btn.classList.contains("enabled");
+  const participantLabelIcon = document.getElementById("mic-icon");
 
   if (isEnabled) {
     // Disable (Mute)
@@ -101,6 +102,16 @@ function toggleMic(btn) {
         <path d="M2 2L22 22" stroke="#FAFBFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M9 9V12C9.00052 12.593 9.17675 13.1725 9.50643 13.6653C9.83611 14.1582 10.3045 14.5423 10.8523 14.7691C11.4002 14.996 12.0029 15.0554 12.5845 14.9399C13.1661 14.8243 13.7005 14.539 14.12 14.12" stroke="#FAFBFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>`;
+
+    participantLabelIcon.innerHTML = `
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8.5 12.6665V14.6665" stroke="#EF4444" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M10.6249 6.2265V3.33317C10.622 2.88408 10.4586 2.44897 10.1611 2.09791C9.86347 1.74685 9.44901 1.50028 8.98441 1.39789C8.51981 1.2955 8.03212 1.34326 7.59987 1.53348C7.16763 1.7237 6.81598 2.0453 6.60156 2.4465" stroke="#EF4444" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M12.0061 11.2998C11.3127 11.9526 10.4291 12.3971 9.46726 12.5772C8.50539 12.7572 7.50838 12.6648 6.60232 12.3116C5.69626 11.9584 4.92184 11.3602 4.37702 10.5927C3.8322 9.82518 3.54143 8.92287 3.5415 7.99984V6.6665" stroke="#EF4444" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M13.3804 8.81984C13.432 8.5492 13.458 8.2748 13.4583 7.99984V6.6665" stroke="#EF4444" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M1.4165 1.3335L15.5832 14.6668" stroke="#EF4444" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M6.375 6V8C6.37537 8.39531 6.5002 8.78164 6.73372 9.11022C6.96724 9.43879 7.29899 9.69487 7.68705 9.8461C8.07511 9.99733 8.50209 10.0369 8.91405 9.95991C9.32602 9.88288 9.70449 9.69268 10.0017 9.41333" stroke="#EF4444" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
   } else {
     // Enable (Unmute)
     btn.classList.remove("disabled");
@@ -113,6 +124,37 @@ function toggleMic(btn) {
         <path d="M10 15.833V18.333" stroke="#FAFBFC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M15.8332 8.33301V9.99967C15.8332 11.5468 15.2186 13.0305 14.1246 14.1245C13.0307 15.2184 11.5469 15.833 9.99984 15.833C8.45274 15.833 6.96901 15.2184 5.87505 14.1245C4.78109 13.0305 4.1665 11.5468 4.1665 9.99967V8.33301" stroke="#FAFBFC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M12.5 4.16699C12.5 2.78628 11.3807 1.66699 10 1.66699C8.61929 1.66699 7.5 2.78628 7.5 4.16699V10.0003C7.5 11.381 8.61929 12.5003 10 12.5003C11.3807 12.5003 12.5 11.381 12.5 10.0003V4.16699Z" stroke="#FAFBFC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+
+    participantLabelIcon.innerHTML = `
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 20 20"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M10 15.833V18.333"
+          stroke="#22C55E"
+          stroke-width="1.33333"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M15.8332 8.33301V9.99967C15.8332 11.5468 15.2186 13.0305 14.1246 14.1245C13.0307 15.2184 11.5469 15.833 9.99984 15.833C8.45274 15.833 6.96901 15.2184 5.87505 14.1245C4.78109 13.0305 4.1665 11.5468 4.1665 9.99967V8.33301"
+          stroke="#22C55E"
+          stroke-width="1.33333"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M12.5 4.16699C12.5 2.78628 11.3807 1.66699 10 1.66699C8.61929 1.66699 7.5 2.78628 7.5 4.16699V10.0003C7.5 11.381 8.61929 12.5003 10 12.5003C11.3807 12.5003 12.5 11.381 12.5 10.0003V4.16699Z"
+          stroke="#22C55E"
+          stroke-width="1.33333"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
       </svg>`;
   }
 }
@@ -179,5 +221,19 @@ function toggleCaptions(btn) {
     panel.classList.add("active");
   } else {
     panel.classList.remove("active");
+  }
+}
+
+function toggleRaiseHand(btn) {
+  const badge = document.getElementById("handRaisedBadge");
+
+  toggleBtn(btn);
+
+  const isRaised = btn.classList.contains("clicked");
+
+  if (isRaised) {
+    badge.classList.add("visible");
+  } else {
+    badge.classList.remove("visible");
   }
 }

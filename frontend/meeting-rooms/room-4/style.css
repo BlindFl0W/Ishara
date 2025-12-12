@@ -43,6 +43,7 @@
   --green-hover: #16a34a;
   --red: #e7000b;
   --red-hover: #c40009;
+  --blue: #0a50b8;
 
   /* Hover States */
   --btn-hover: var(--g-900-hover);
@@ -53,7 +54,6 @@
   --bg-panel: var(--g-800);
   --text-main: var(--g-100);
   --text-muted: var(--g-500);
-  --control-bar-h: 80px; /* Fixed height for control bar */
 }
 
 * {
@@ -95,7 +95,7 @@ body {
 
   flex: 1;
 
-  max-height: calc(100vh - 160px);
+  /* max-height: calc(100vh - 200px); */
   min-height: 200px; /* Prevent video from getting too small */
 
   background-color: var(--g-800);
@@ -119,6 +119,21 @@ body {
   position: absolute;
   top: 16px;
   left: 16px;
+  background-color: var(--blue);
+  color: var(--g-100);
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge-hand-raised {
+  position: absolute;
+  top: 16px;
+  right: 16px;
   background-color: var(--i-600);
   color: var(--g-100);
   padding: 8px;
@@ -128,6 +143,21 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  opacity: 0;
+  transform: scale(0.8) translateY(-10px);
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.badge-hand-raised.visible {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  pointer-events: auto;
+}
+
+.badge-hand-raised.visible svg {
+  animation: waveHand 0.6s ease-in-out 2;
+  transform-origin: bottom center;
 }
 
 .participant-label {
@@ -162,12 +192,15 @@ body {
 }
 
 .mic-icon {
-  color: var(--green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* 2. Captions/Chat Section (Remaining height) */
 .captions-section {
   width: 100%;
+  /* max-width: 900px; */
 
   /* Default Closed State */
   max-height: 0;
@@ -190,7 +223,7 @@ body {
 /* The Active State */
 .captions-section.active {
   /* Set a fixed height or comfortable percentage when open */
-  max-height: 30%;
+  max-height: 35%;
   opacity: 1;
 
   /* Restore Scroll logic */
@@ -504,5 +537,20 @@ body {
   to {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
+  }
+}
+
+@keyframes waveHand {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(25deg);
+  }
+  50% {
+    transform: rotate(0deg);
+  }
+  75% {
+    transform: rotate(-15deg);
   }
 }
