@@ -515,6 +515,69 @@ body {
   color: var(--g-600);
 }
 
+/* Participants Panel Specifics */
+.participants-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.participant-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.participant-item:hover {
+  background-color: var(--g-700);
+}
+
+.participant-item .avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.p-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.p-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--g-100);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p-status {
+  font-size: 11px;
+  color: var(--g-500);
+}
+
+.p-icons {
+  display: flex;
+  gap: 10px;
+  color: var(--g-500);
+  font-size: 14px;
+}
+
+.text-red {
+  color: var(--red);
+}
+
 .controls-center {
   background-color: var(--g-800);
   display: flex;

@@ -347,3 +347,29 @@ function closeChat() {
     chatBtn.classList.remove("clicked");
   }
 }
+
+function toggleParticipants(btn) {
+  const sidebar = document.getElementById("participantsSidebar");
+
+  // 1. Toggle Visual State of Button
+  toggleBtn(btn);
+
+  // 2. Toggle Panel
+  const isNowActive = btn.classList.contains("clicked");
+
+  if (isNowActive) {
+    sidebar.classList.add("open");
+  } else {
+    sidebar.classList.remove("open");
+  }
+}
+
+function closeParticipants() {
+  const sidebar = document.getElementById("participantsSidebar");
+  const btn = document.getElementById("btnParticipants"); // Make sure your HTML button has this ID
+
+  sidebar.classList.remove("open");
+  if (btn) {
+    btn.classList.remove("clicked");
+  }
+}

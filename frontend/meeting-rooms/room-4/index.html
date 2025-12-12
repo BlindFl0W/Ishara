@@ -199,7 +199,87 @@
             </div>
           </div>
         </div>
+        <!-- Participants Sidebar -->
+        <aside class="sidebar" id="participantsSidebar">
+          <div class="sidebar-header">
+            <h2>Participants (4)</h2>
+            <button class="btn-close-sidebar" onclick="closeParticipants()">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M15 5L5 15"
+                  stroke="currentColor"
+                  stroke-width="1.66667"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M5 5L15 15"
+                  stroke="currentColor"
+                  stroke-width="1.66667"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
 
+          <div class="participants-list">
+            <!-- Participant 1 -->
+            <div class="participant-item">
+              <div class="avatar">A</div>
+              <div class="p-info">
+                <span class="p-name">Ahmed Badr (Host)</span>
+                <span class="p-status">Meeting Host</span>
+              </div>
+              <div class="p-icons">
+                <i class="fa-solid fa-microphone"></i>
+                <i class="fa-solid fa-video"></i>
+              </div>
+            </div>
+
+            <!-- Participant 2 -->
+            <div class="participant-item">
+              <div class="avatar" style="background-color: #eab308">S</div>
+              <div class="p-info">
+                <span class="p-name">Sarah Doe</span>
+              </div>
+              <div class="p-icons">
+                <i class="fa-solid fa-microphone-slash text-red"></i>
+                <i class="fa-solid fa-video"></i>
+              </div>
+            </div>
+
+            <!-- Participant 3 -->
+            <div class="participant-item">
+              <div class="avatar">A</div>
+              <div class="p-info">
+                <span class="p-name">Ahmed Omar</span>
+              </div>
+              <div class="p-icons">
+                <i class="fa-solid fa-microphone"></i>
+                <i class="fa-solid fa-video-slash text-red"></i>
+              </div>
+            </div>
+
+            <!-- Participant 4 (You) -->
+            <div class="participant-item">
+              <div class="avatar local-avatar">Y</div>
+              <div class="p-info">
+                <span class="p-name">You</span>
+              </div>
+              <div class="p-icons">
+                <i class="fa-solid fa-microphone"></i>
+                <i class="fa-solid fa-video"></i>
+              </div>
+            </div>
+          </div>
+        </aside>
         <aside class="sidebar" id="chatSidebar">
           <div class="sidebar-header">
             <h2>In-call Messages</h2>
@@ -888,8 +968,9 @@
         <div class="controls-right">
           <button
             class="btn-icon"
+            id="btnParticipants"
             data-tooltip="Participants"
-            onclick="toggleBtn(this)"
+            onclick="toggleParticipants(this)"
           >
             <svg
               width="20"
