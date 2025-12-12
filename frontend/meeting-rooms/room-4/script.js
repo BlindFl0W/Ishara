@@ -237,3 +237,91 @@ function toggleRaiseHand(btn) {
     badge.classList.remove("visible");
   }
 }
+
+const chatInput = document.getElementById('chatInput');
+const messagesList = document.getElementById('messagesList');
+const sendBtn = document.getElementById('sendBtn'); // Make sure you added id="sendBtn" to HTML
+
+// 1. Listen for typing to enable/disable button
+chatInput.addEventListener('input', function() {
+    const text = chatInput.value.trim();
+    
+    if (text.length > 0) {
+        sendBtn.disabled = false; // Enable if there is text
+    } else {
+        sendBtn.disabled = true;  // Disable if empty
+    }
+});
+
+// 2. Updated Send Function
+function sendMessage() {
+    const text = chatInput.value.trim();
+    
+    if (text !== "") {
+        // ... (Your existing code to create message HTML) ...
+        const messageGroup = document.createElement('div');
+        messageGroup.className = 'message-group';
+        const now = new Date();
+        const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        
+        // Note: Using the updated structure from previous steps
+        messageGroup.innerHTML = `
+            <div class="msg-meta">
+                <span>You</span>
+                <span class="time">${timeString}</span>
+            </div>
+            <div class="msg-bubble outgoing">
+                ${text}
+            </div>
+        `;
+
+        messagesList.appendChild(messageGroup);
+        
+        // Clear input
+        chatInput.value = '';
+
+        // IMPORTANT: Disable button again after sending
+        sendBtn.disabled = true; 
+
+        // Scroll to bottom
+        messagesList.scrollTop = messagesList.scrollHeight;
+    }
+}
+
+// Allow sending with "Enter" key
+chatInput.addEventListener('keypress', function (e) {
+    if (e.key === 'Enter') {
+        // Only send if the button is not disabled
+        if (!sendBtn.disabled) {
+            sendMessage();
+        }
+    }
+});
+
+function toggleChat(btn) {
+  const sidebar = document.getElementById("chatSidebar");
+
+  toggleBtn(btn);
+
+  const isOpened = btn.classList.contains("clicked");
+
+  if (isOpened) {
+    sidebar.classList.add("open");
+  } else {
+    sidebar.classList.remove("open");
+  }
+}
+
+function closeChat(btn) {
+  const sidebar = document.getElementById("chatSidebar");
+  const chatBtn = document.getElementById("chatBtn");
+
+  toggleBtn(btn);
+  const isClicked = btn.classList.contains("clicked");
+
+  if (isClicked) {
+    sidebar.classList.remove("open");
+    btn.classList.remove("Clicked");
+    chatBtn.classList.remove("Clicked");
+  }
+}
