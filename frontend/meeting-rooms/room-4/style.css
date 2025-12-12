@@ -1,452 +1,464 @@
 :root {
-    --g-900: #151616;
-    --g-900-hover: #242526;
-    --g-800: #27282B;
-    --g-800-hover: #3A3C42;
-    --g-700: #4D5159;
-    --g-700-hover: #626A73;
-    --g-600: #6F7580;
-    --g-600-hover: #8A9199;
-    --g-500: #D4D8DF;
-    --g-500-hover: #E5E9F0;
-    --g-400: #EDEFF7;
-    --g-400-hover: #F5F7FC;
-    --g-300: #F7F7F7;
-    --g-300-hover: #FFFFFF;
-    --g-200: #FAFBFC;
-    --g-200-hover: #FFFFFF;
-    --g-100: #FFFFFF;
-    --g-100-hover: #F2F2F2;
-    --bg-surface: #F2F2F2;
-    --bg-surface-hover: #E8E8E8;
-    --i-50:  #EEF2FF;
-    --i-50-hover: #E5EBFF;
-    --i-100: #E0E7FF;
-    --i-100-hover: #D4DEFF;
-    --i-200: #C7D2FE;
-    --i-200-hover: #B8C5FD;
-    --i-300: #A5B4FC;
-    --i-300-hover: #96A5FB;
-    --i-400: #818CF8;
-    --i-400-hover: #7279F7;
-    --i-500: #6366F1;
-    --i-500-hover: #5558E3;
-    --i-600: #4F46E5;
-    --i-600-hover: #4338CA;
-    --i-700: #4338CA;
-    --i-700-hover: #3730A3;
-    --i-800: #3730A3;
-    --i-800-hover: #2D2582;
-    --i-900: #312E81;
-    --i-900-hover: #251D60;
-    --green: #22C55E;
-    --green-hover: #16A34A;
-    --red: #E7000B;
-    --red-hover: #c40009;
+  --g-900: #151616;
+  --g-900-hover: #242526;
+  --g-800: #27282b;
+  --g-800-hover: #3a3c42;
+  --g-700: #4d5159;
+  --g-700-hover: #626a73;
+  --g-600: #6f7580;
+  --g-600-hover: #8a9199;
+  --g-500: #d4d8df;
+  --g-500-hover: #e5e9f0;
+  --g-400: #edeff7;
+  --g-400-hover: #f5f7fc;
+  --g-300: #f7f7f7;
+  --g-300-hover: #ffffff;
+  --g-200: #fafbfc;
+  --g-200-hover: #ffffff;
+  --g-100: #ffffff;
+  --g-100-hover: #f2f2f2;
+  --bg-surface: #f2f2f2;
+  --bg-surface-hover: #e8e8e8;
+  --i-50: #eef2ff;
+  --i-50-hover: #e5ebff;
+  --i-100: #e0e7ff;
+  --i-100-hover: #d4deff;
+  --i-200: #c7d2fe;
+  --i-200-hover: #b8c5fd;
+  --i-300: #a5b4fc;
+  --i-300-hover: #96a5fb;
+  --i-400: #818cf8;
+  --i-400-hover: #7279f7;
+  --i-500: #6366f1;
+  --i-500-hover: #5558e3;
+  --i-600: #4f46e5;
+  --i-600-hover: #4338ca;
+  --i-700: #4338ca;
+  --i-700-hover: #3730a3;
+  --i-800: #3730a3;
+  --i-800-hover: #2d2582;
+  --i-900: #312e81;
+  --i-900-hover: #251d60;
+  --green: #22c55e;
+  --green-hover: #16a34a;
+  --red: #e7000b;
+  --red-hover: #c40009;
 
-    /* Hover States */
-    --btn-hover: var(--g-900-hover);
-    --accent-hover: var(--i-500-hover);
+  /* Hover States */
+  --btn-hover: var(--g-900-hover);
+  --accent-hover: var(--i-500-hover);
 
-    /* Semantic Mappings */
-    --bg-app: var(--g-900);
-    --bg-panel: var(--g-800);
-    --text-main: var(--g-100);
-    --text-muted: var(--g-500);
-    --control-bar-h: 80px; /* Fixed height for control bar */
+  /* Semantic Mappings */
+  --bg-app: var(--g-900);
+  --bg-panel: var(--g-800);
+  --text-main: var(--g-100);
+  --text-muted: var(--g-500);
+  --control-bar-h: 80px; /* Fixed height for control bar */
 }
 
 * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: 'Poppins', sans-serif;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Poppins", sans-serif;
 }
 
 body {
-    background-color: var(--bg-app);
-    color: var(--text-main);
-    height: 100vh;
-    overflow: hidden;
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  height: 100vh;
+  overflow: hidden;
 }
 
 /* --- Main Layout Wrapper --- */
 .app-container {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    padding: 24px;
-    gap: 16px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  gap: 16px;
 }
 
 /* --- Content Area (Video + Captions) --- */
 .main-content {
-    flex: 1; /* Takes remaining height */
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    min-height: 0; /* Prevents overflow issues in flex children */
+  flex: 1; /* Takes remaining height */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-height: 0; /* Prevents overflow issues in flex children */
 }
 
 /* 1. Video Section (65% of content area) */
 .video-section {
-    width: 100%;
-    height: 65%;
-    background-color: var(--g-800);
-    border-radius: 8px;
-    position: relative;
-    overflow: hidden;
+  width: 100%;
+  height: 65%;
+  background-color: var(--g-800);
+  border-radius: 8px;
+  position: relative;
+  overflow: hidden;
 }
 
 .video-feed {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    opacity: 0.9;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.9;
 }
 
 /* Video Overlays */
 .badge-signing {
-    position: absolute;
-    top: 16px;
-    left: 16px;
-    background-color: var(--i-600);
-    color: var(--g-100);
-    padding: 8px;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 400;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  background-color: var(--i-600);
+  color: var(--g-100);
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .participant-label {
-    position: absolute;
-    bottom: 16px;
-    left: 16px;
-    background-color: var(--g-900);
-    color: var(--g-100);
-    padding: 8px;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 400;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  background-color: var(--g-900);
+  color: var(--g-100);
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .participant-label span {
-    /* 1. Force text to stay on one line */
-    white-space: nowrap;
-    
-    /* 2. Hide text that goes outside the box */
-    overflow: hidden;
-    
-    /* 3. Add "..." at the end */
-    text-overflow: ellipsis;
-    
-    /* 4. Set the maximum length allowed */
-    max-width: 150px;  /* Change this number to make it wider or shorter */
-    
-    display: block;
+  /* 1. Force text to stay on one line */
+  white-space: nowrap;
+
+  /* 2. Hide text that goes outside the box */
+  overflow: hidden;
+
+  /* 3. Add "..." at the end */
+  text-overflow: ellipsis;
+
+  /* 4. Set the maximum length allowed */
+  max-width: 150px; /* Change this number to make it wider or shorter */
+
+  display: block;
 }
 
 .mic-icon {
-    color: var(--green);
+  color: var(--green);
 }
 
 /* 2. Captions/Chat Section (Remaining height) */
 .captions-section {
-    width: 100%;
-    flex-grow: 1;
-    padding-left: 16px;
-    padding-right: 16px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 16px; /* Gap between messages */
-    scrollbar-width: thin;
-    scrollbar-color: var(--g-700) var(--g-800);
-    min-width: 300px;
-    max-width: 750px;
+  width: 100%;
+  flex-grow: 1;
+  padding-left: 16px;
+  padding-right: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px; /* Gap between messages */
+  scrollbar-width: thin;
+  scrollbar-color: var(--g-700) var(--g-800);
+  min-width: 300px;
+  max-width: 750px;
 }
 
 .message-row {
-    display: flex;
-    gap: 8px;
-    max-width: 80%;
+  display: flex;
+  gap: 8px;
+  max-width: 80%;
 }
 
 .message-row.remote {
-    align-self: flex-end;
-    flex-direction: row-reverse;
-    text-align: right;
+  align-self: flex-end;
+  flex-direction: row-reverse;
+  text-align: right;
 }
 
 .message-row.local {
-    align-self: flex-start;
-    text-align: left;
+  align-self: flex-start;
+  text-align: left;
 }
 
 .avatar {
-    width: 48px;
-    height: 48px;
-    background-color: var(--g-600);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--g-100);
-    flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  background-color: var(--g-600);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--g-100);
+  flex-shrink: 0;
 }
 
 .local-avatar {
-    background-color: var(--g-700);
+  background-color: var(--g-700);
 }
 
 .sender-name {
-    font-size: 11px;
-    color: var(--text-muted);
-    margin-bottom: 4px;
-    display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  display: block;
 }
 
 .message-text {
-    font-size: 14px;
-    line-height: 1.5;
-    color: var(--g-200);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--g-200);
 }
 
 /* --- Control Bar --- */
 .control-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
 }
 
 .meeting-info {
-    font-size: 14px;
-    color: var(--g-100);
-    font-weight: 500;
-    min-width: 180px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  font-size: 14px;
+  color: var(--g-100);
+  font-weight: 500;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .meeting-info .divider {
-    color: var(--g-600);
+  color: var(--g-600);
 }
 
 .controls-center {
-    background-color: var(--g-800);
-    display: flex;
-    align-items: center;
-    padding: 8px;
-    border-radius: 16px;
-    gap: 8px;
+  background-color: var(--g-800);
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border-radius: 16px;
+  gap: 8px;
 }
 
 .btn-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 16px;
-    border: none;
-    background-color: var(--g-900);
-    color: var(--g-100);
-    font-size: 18px;
-    cursor: pointer;
-    transition: background 0.2s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  border: none;
+  background-color: var(--g-900);
+  color: var(--g-100);
+  font-size: 18px;
+  cursor: pointer;
+  transition: background 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .btn-icon:hover {
-    background-color: var(--g-800-hover);
+  background-color: var(--g-800-hover);
+}
+
+.btn-icon.disabled {
+  background-color: var(--red);
+}
+
+.btn-icon.disabled:hover {
+  background-color: var(--red-hover);
 }
 
 [data-tooltip] {
-    position: relative;
+  position: relative;
 }
 
 [data-tooltip]:hover::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    bottom: calc(100% + 8px);
-    left: 50%;
-    transform: translateX(-50%);
-    background-color: var(--g-900);
-    color: var(--g-100);
-    padding: 4px 8px;
-    border-radius: 4px;
-    font-size: 12px;
-    font-weight: 500;
-    white-space: nowrap;
-    z-index: 1000;
-    pointer-events: none;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: var(--g-900);
+  color: var(--g-100);
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .btn-icon[data-tooltip]:hover::after {
-    background-color: var(--g-800);
-    animation: tooltipFadeIn 0.2s ease-in-out;
+  background-color: var(--g-800);
+  animation: tooltipFadeIn 0.2s ease-in-out;
 }
 
 .btn-icon.share-screen {
-    width: 60px;
+  width: 60px;
 }
 
-.btn-icon.active-purple {
-    background-color: var(--i-600);
+.btn-icon.clicked {
+  background-color: var(--i-600);
 }
-.btn-icon.active-purple:hover {
-    background-color: var(--i-600-hover);
+.btn-icon.clicked:hover {
+  background-color: var(--i-600-hover);
 }
 
 .desktop-only {
-    display: flex;
+  display: flex;
 }
 
 .more-options-wrapper {
-    position: relative;
+  position: relative;
 }
 
 .more-options {
-    width: 32px;
+  width: 32px;
 }
 
 .more-menu-popup {
-    position: absolute;
-    display: flex;
-    flex-direction: column;
-    padding: 8px 0;
-    width: 220px;
-    bottom: 60px;
-    right: 0;
-    background-color: var(--g-800);
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    overflow: hidden;
-    z-index: 1000;
-    animation: popUp 0.2s ease-out;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+  width: 220px;
+  bottom: 60px;
+  right: 0;
+  background-color: var(--g-800);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  z-index: 1000;
+  animation: popUp 0.2s ease-out;
 }
 
 .more-menu-popup.hidden {
-    display: none;
+  display: none;
 }
 
 .menu-item {
-    padding: 12px 16px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .menu-item:hover {
-    background-color: var(--g-700);
+  background-color: var(--g-700);
 }
 
 .menu-item span {
-    font-size: 14px;
-    font-weight: 500;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .hr-separator {
-    height: 1px;
-    background-color: var(--g-700);
-    margin: 8px 0;
+  height: 1px;
+  background-color: var(--g-700);
+  margin: 8px 0;
 }
 
 .width-900,
 .width-600 {
-    display: none;
+  display: none;
 }
 
 .btn-icon.btn-end {
-    background-color: var(--red);
-    width: 60px; 
+  background-color: var(--red);
+  width: 60px;
 }
 .btn-icon.btn-end:hover {
-    background-color: var(--red-hover);
+  background-color: var(--red-hover);
 }
 
 .separator {
-    width: 1px;
-    height: 32px;
-    background-color: var(--g-700);
+  width: 1px;
+  height: 32px;
+  background-color: var(--g-700);
 }
 
 .controls-right {
-    background-color: var(--g-800);
-    display: flex;
-    justify-content: center;
-    padding: 8px;
-    border-radius: 16px;
-    gap: 8px;
+  background-color: var(--g-800);
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 16px;
+  gap: 8px;
 }
 
 /* --- Responsive Behavior (< 900px) --- */
 @media (max-width: 900px) {
+  .app-container {
+    padding: 16px;
+  }
 
-    .app-container {
-        padding: 16px;
-    }
+  .meeting-info,
+  .controls-right {
+    display: none;
+  }
 
-    .meeting-info,
-    .controls-right {
-        display: none;
-    }
+  .width-900 {
+    display: flex;
+  }
 
-    .width-900 {
-        display: flex;
-    }
+  .control-bar {
+    justify-content: center;
+    position: relative;
+  }
 
-    .control-bar {
-        justify-content: center;
-        position: relative;
+  /* Animation for smooth popup */
+  @keyframes popUp {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
     }
-
-    /* Animation for smooth popup */
-    @keyframes popUp {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
+    to {
+      opacity: 1;
+      transform: translateY(0);
     }
+  }
 }
 
 @media (max-width: 600px) {
-    
-    .controls-center {
-        background-color: transparent;
-    }
-    
-    /* Hide less important buttons on mobile to fit screen */
-    .desktop-only { 
-        display: none;
-    }
+  .controls-center {
+    background-color: transparent;
+  }
 
-    .width-600 {
-        display: flex;
-    }
+  /* Hide less important buttons on mobile to fit screen */
+  .desktop-only {
+    display: none;
+  }
 
-    .btn-icon {
-        background-color: var(--g-800);
-    }
+  .width-600 {
+    display: flex;
+  }
+
+  .btn-icon {
+    background-color: var(--g-800);
+  }
 }
 
 @keyframes tooltipFadeIn {
-    from {
-        opacity: 0;
-        transform: translateX(-50%) translateY(4px);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(-50%) translateY(0);
-    }
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
 }
