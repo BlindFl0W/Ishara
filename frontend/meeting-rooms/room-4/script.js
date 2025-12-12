@@ -208,22 +208,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
-function toggleCaptions(btn) {
-  const panel = document.getElementById("captionsPanel");
-
-  // 1. Toggle Button Visuals
-  toggleBtn(btn); // Uses your existing helper function to swap .clicked class
-
-  // 2. Logic: Open/Close Panel
-  const isNowActive = btn.classList.contains("clicked");
-
-  if (isNowActive) {
-    panel.classList.add("active");
-  } else {
-    panel.classList.remove("active");
-  }
-}
-
 function toggleRaiseHand(btn) {
   const badge = document.getElementById("handRaisedBadge");
 
@@ -301,23 +285,52 @@ chatInput.addEventListener("keypress", function (e) {
   }
 });
 
-function toggleChat(btn) {
-  const sidebar = document.getElementById("chatSidebar");
+function scrollToBottom(element) {
+  if (element) {
+    // We use a small timeout to ensure the browser has applied the 'active' class
+    // and calculated dimensions before we scroll.
+    setTimeout(() => {
+      element.scrollTop = element.scrollHeight;
+    }, 100);
+  }
+}
 
-  // 1. Toggle the visual state of the button that was clicked
-  // (This handles the bottom bar button OR the menu item)
+function toggleCaptions(btn) {
+  const panel = document.getElementById("captionsPanel");
+
+  // 1. Toggle Button Visuals
   toggleBtn(btn);
 
-  // 2. Check the state of the button *after* toggling
+  // 2. Logic: Open/Close Panel
+  const isNowActive = btn.classList.contains("clicked");
+
+  if (isNowActive) {
+    panel.classList.add("active");
+    // NEW: Scroll to bottom immediately when opening
+    scrollToBottom(panel);
+  } else {
+    panel.classList.remove("active");
+  }
+}
+
+function toggleChat(btn) {
+  const sidebar = document.getElementById("chatSidebar");
+  const messagesList = document.getElementById("messagesList"); // Get the scrollable list
+
+  // 1. Toggle the visual state
+  toggleBtn(btn);
+
+  // 2. Check state
   const isOpened = btn.classList.contains("clicked");
 
   if (isOpened) {
     sidebar.classList.add("open");
-    // Ensure the main bottom button is visually active (useful if opened via More Menu)
     document.getElementById("chatBtn").classList.add("clicked");
+
+    // NEW: Scroll the message list to bottom
+    scrollToBottom(messagesList);
   } else {
     sidebar.classList.remove("open");
-    // Ensure the main bottom button is inactive
     document.getElementById("chatBtn").classList.remove("clicked");
   }
 }
