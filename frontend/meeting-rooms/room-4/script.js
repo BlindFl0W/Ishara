@@ -154,3 +154,30 @@ function toggleBtn(btn) {
     btn.classList.add("clicked");
   }
 }
+
+// Initialize: Check if we want captions open by default
+document.addEventListener("DOMContentLoaded", () => {
+  const captionsBtn = document.getElementById("btnCaptions");
+  const captionsPanel = document.getElementById("captionsPanel");
+
+  // If the button has class 'clicked' in HTML, open the panel immediately
+  if (captionsBtn && captionsBtn.classList.contains("clicked")) {
+    captionsPanel.classList.add("active");
+  }
+});
+
+function toggleCaptions(btn) {
+  const panel = document.getElementById("captionsPanel");
+
+  // 1. Toggle Button Visuals
+  toggleBtn(btn); // Uses your existing helper function to swap .clicked class
+
+  // 2. Logic: Open/Close Panel
+  const isNowActive = btn.classList.contains("clicked");
+
+  if (isNowActive) {
+    panel.classList.add("active");
+  } else {
+    panel.classList.remove("active");
+  }
+}

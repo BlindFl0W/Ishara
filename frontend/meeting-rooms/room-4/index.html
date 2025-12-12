@@ -64,7 +64,7 @@
           </div>
         </div>
 
-        <div class="captions-section">
+        <div class="captions-section" id="captionsPanel">
           <div class="message-row remote">
             <div class="avatar">A</div>
             <div class="message-content">
@@ -91,6 +91,50 @@
               <span class="sender-name">You</span>
               <div class="message-text">
                 sdljbf sd nsdklng sdg nskdlgn ksdlg sdkl ngsdl ngds
+              </div>
+            </div>
+          </div>
+
+          <!-- NEW Message 4 -->
+          <div class="message-row remote">
+            <div class="avatar">S</div>
+            <div class="message-content">
+              <span class="sender-name">Sarah Doe</span>
+              <div class="message-text">
+                Agreed, let's move forward with that plan.
+              </div>
+            </div>
+          </div>
+
+          <!-- NEW Message 5 -->
+          <div class="message-row local">
+            <div class="avatar local-avatar">Y</div>
+            <div class="message-content">
+              <span class="sender-name">You</span>
+              <div class="message-text">
+                Okay, I will update the timeline accordingly.
+              </div>
+            </div>
+          </div>
+
+          <!-- NEW Message 6 -->
+          <div class="message-row remote">
+            <div class="avatar">S</div>
+            <div class="message-content">
+              <span class="sender-name">Sarah Doe</span>
+              <div class="message-text">
+                Agreed, let's move forward with that plan.
+              </div>
+            </div>
+          </div>
+
+          <!-- NEW Message 7 -->
+          <div class="message-row local">
+            <div class="avatar local-avatar">Y</div>
+            <div class="message-content">
+              <span class="sender-name">You</span>
+              <div class="message-text">
+                Okay, I will update the timeline accordingly.
               </div>
             </div>
           </div>
@@ -337,8 +381,9 @@
 
           <button
             class="btn-icon clicked"
+            id="btnCaptions"
             data-tooltip="Captions"
-            onclick="toggleBtn(this)"
+            onclick="toggleCaptions(this)"
           >
             <svg
               width="20"
