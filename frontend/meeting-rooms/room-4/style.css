@@ -311,36 +311,52 @@ body {
   color: var(--g-200);
 }
 
-/* --- Sidebar (Chat) --- */
+/* --- Sidebar (Shared Styles for Chat & Participants) --- */
 .sidebar {
   background-color: var(--g-800);
   border-radius: 8px;
   display: flex;
   flex-direction: column;
-  box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
   height: 100%;
   overflow: hidden;
-
-  /* Prevent it from shrinking if window gets small */
   flex-shrink: 0;
 
-  /* Start hidden off-screen to the right so we can animate it in */
+  /* DESKTOP DEFAULT: Hidden by width (Push Layout) */
   width: 0;
-  transform: translateX(100%);
   opacity: 0;
-  pointer-events: none;
+  margin-left: 0;
 
-  transition: width 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-    margin-left 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-    opacity 0.3s ease-in-out;
+  /* Hide borders/shadows when closed to prevent artifacts */
+  visibility: hidden;
+  box-shadow: none;
+
+  /* Smooth Push Animation */
+  transition: width 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    opacity 0.3s ease-in-out, margin-left 0.4s ease, visibility 0.4s; /* allow visibility to delay on close */
 }
 
 .sidebar.open {
-  width: 380px;
-  margin-left: 16px;
-  transform: translateX(0);
+  /* DESKTOP OPEN */
+  width: 360px; /* Fixed width */
   opacity: 1;
-  pointer-events: auto;
+  margin-left: 16px; /* Gap between video and sidebar */
+
+  visibility: visible;
+  box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
+}
+
+/* Fix the Main Content Area to prevent Video Squashing */
+.right-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  /* CRITICAL FIX: Prevent video from becoming 0px width */
+  min-width: 300px;
+
+  min-height: 0;
+  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
 .sidebar-header {
@@ -738,6 +754,16 @@ body {
   gap: 8px;
 }
 
+/* --- Responsive Sidebars --- */
+
+/* Tablet/Small Laptop (Below 1200px) */
+/* We still use Flexbox, but we might want to ensure the video doesn't get too small */
+@media (max-width: 1200px) {
+  .sidebar.open {
+    width: 320px; /* Slightly smaller sidebar */
+  }
+}
+
 /* --- Responsive Behavior (< 900px) --- */
 @media (max-width: 900px) {
   .app-container {
@@ -756,6 +782,35 @@ body {
   .control-bar {
     justify-content: center;
     position: relative;
+  }
+  .main-content {
+    position: relative; /* Needed for absolute positioning context */
+  }
+
+  .sidebar {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 50;
+
+    /* Reset Desktop Width logic */
+    width: 100% !important;
+    max-width: 360px;
+    margin-left: 0 !important;
+
+    /* Use Transform for Mobile Slide-in */
+    transform: translateX(100%);
+    visibility: visible; /* Always visible to renderer, hidden by transform */
+    box-shadow: -5px 0 20px rgba(0, 0, 0, 0.5); /* Always show shadow on mobile */
+
+    transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+
+  .sidebar.open {
+    /* Slide in */
+    transform: translateX(0);
+    width: 100% !important;
   }
 
   /* Animation for smooth popup */
@@ -814,5 +869,13 @@ body {
   }
   75% {
     transform: rotate(-15deg);
+  }
+}
+
+/* Extra Small Mobile */
+@media (max-width: 480px) {
+  .sidebar.open {
+    width: 100%;
+    max-width: 100%; /* Truly full screen */
   }
 }

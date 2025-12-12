@@ -313,63 +313,123 @@ function toggleCaptions(btn) {
   }
 }
 
+// Helper to detect if we should enforce "One Panel at a time"
+function isSmallScreen() {
+  return window.innerWidth < 1200; // Match the CSS media query
+}
+
 function toggleChat(btn) {
   const sidebar = document.getElementById("chatSidebar");
-  const messagesList = document.getElementById("messagesList"); // Get the scrollable list
+  const messagesList = document.getElementById("messagesList");
 
-  // 1. Toggle the visual state
+  // 1. Check Responsive Logic: If small screen, close Participants first
+  if (isSmallScreen()) {
+    closeParticipants();
+  }
+
+  // 2. Toggle Visuals
   toggleBtn(btn);
 
-  // 2. Check state
+  // 3. Logic
   const isOpened = btn.classList.contains("clicked");
 
   if (isOpened) {
     sidebar.classList.add("open");
     document.getElementById("chatBtn").classList.add("clicked");
-
-    // NEW: Scroll the message list to bottom
+    handleMobileDimming(true); // Optional: Dim video on mobile
     scrollToBottom(messagesList);
   } else {
     sidebar.classList.remove("open");
     document.getElementById("chatBtn").classList.remove("clicked");
-  }
-}
-
-function closeChat() {
-  const sidebar = document.getElementById("chatSidebar");
-  const chatBtn = document.getElementById("chatBtn");
-
-  // 1. Close the sidebar
-  sidebar.classList.remove("open");
-
-  // 2. Visually un-toggle the main Chat button in the control bar
-  if (chatBtn) {
-    chatBtn.classList.remove("clicked");
+    handleMobileDimming(false);
   }
 }
 
 function toggleParticipants(btn) {
+  // If called from the "X" button inside panel, find the main button
+  if (!btn) btn = document.getElementById("btnParticipants");
+
   const sidebar = document.getElementById("participantsSidebar");
 
-  // 1. Toggle Visual State of Button
+  // 1. Check Responsive Logic: If small screen, close Chat first
+  if (isSmallScreen()) {
+    closeChat();
+  }
+
+  // 2. Toggle Visuals
   toggleBtn(btn);
 
-  // 2. Toggle Panel
+  // 3. Logic
   const isNowActive = btn.classList.contains("clicked");
 
   if (isNowActive) {
     sidebar.classList.add("open");
+    handleMobileDimming(true);
   } else {
     sidebar.classList.remove("open");
+    handleMobileDimming(false);
+  }
+}
+
+// Updated Close Functions to remove Dimming
+function closeChat() {
+  const sidebar = document.getElementById("chatSidebar");
+  const chatBtn = document.getElementById("chatBtn");
+
+  if (sidebar.classList.contains("open")) {
+    sidebar.classList.remove("open");
+    if (chatBtn) chatBtn.classList.remove("clicked");
+    handleMobileDimming(false);
   }
 }
 
 function closeParticipants() {
   const sidebar = document.getElementById("participantsSidebar");
-  const btn = document.getElementById("btnParticipants"); // Make sure your HTML button has this ID
+  const btn = document.getElementById("btnParticipants");
 
-  sidebar.classList.remove("open");
-  if (btn) {
-    btn.classList.remove("clicked");
+  if (sidebar.classList.contains("open")) {
+    sidebar.classList.remove("open");
+    if (btn) btn.classList.remove("clicked");
+    handleMobileDimming(false);
   }
 }
+
+// Helper for mobile backdrop
+function handleMobileDimming(isOpen) {
+  const stage = document.querySelector(".stage-section");
+  const isMobile = window.innerWidth <= 900;
+
+  // Only apply dimming if on mobile
+  if (isMobile && stage) {
+    // Check if ANY sidebar is still open (in case we switched directly)
+    const chatOpen = document
+      .getElementById("chatSidebar")
+      .classList.contains("open");
+    const partOpen = document
+      .getElementById("participantsSidebar")
+      .classList.contains("open");
+
+    if (chatOpen || partOpen) {
+      stage.classList.add("dimmed");
+    } else {
+      stage.classList.remove("dimmed");
+    }
+  }
+}
+
+window.addEventListener("resize", () => {
+  // If we cross the boundary to small screen, enforce single panel
+  if (isSmallScreen()) {
+    const chatOpen = document
+      .getElementById("chatSidebar")
+      .classList.contains("open");
+    const partOpen = document
+      .getElementById("participantsSidebar")
+      .classList.contains("open");
+
+    // If both are open, close one (e.g., participants)
+    if (chatOpen && partOpen) {
+      closeParticipants();
+    }
+  }
+});
