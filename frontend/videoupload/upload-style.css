@@ -27,38 +27,35 @@ ul {
 }
 
 .app-container {
-  display: grid;
-  grid-template-columns: 305px 1fr;
+  display: flex;
   min-height: 100vh;
   padding: 80px;
-  gap: 32px;
-}
-
-@media (max-width: 1024px) {
-  .app-container {
-    padding: 20px;
-    grid-template-columns: 240px 1fr;
-  }
+  gap: 16px;
 }
 
 .sidebar-nav {
+  width: 305px;
   color: #d4d8df;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #dcdada;
+  border-right: 1px solid #4D5159;
   padding: 16px;
+  gap: 40px;
 }
 
 .logo {
-  margin-bottom: 40px;
-  padding-left: 9px;
-  font-weight: 700;
-  font-size: 20px;
+  font-weight: 600;
+  font-size: 24px;
   color: #fafafa;
 }
 
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .nav-item {
-  margin-bottom: 25px;
   width: 100%;
 }
 
@@ -67,8 +64,9 @@ ul {
   align-items: center;
   gap: 16px;
   color: #d4d8df;
-  padding: 9px;
+  padding: 8px;
   border-radius: 8px;
+  white-space: nowrap;
 }
 
 .nav-item a:hover {
@@ -77,24 +75,34 @@ ul {
 
 .nav-item.active a {
   background-color: #5a5f69;
-  color: #fafafa;
+  color: #FAFBFC;
 }
 
 .nav-text {
   font-size: 16px;
   line-height: 24px;
+  font-weight: 400;
+  color: #D4D8DF;
 }
 
 .main-content {
+  flex: 1;
   display: flex;
   flex-direction: column;
   padding: 16px;
   gap: 24px;
 }
 
+.welcome-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .welcome-title {
-  font-size: 24px;
   font-weight: 600;
+  font-size: 24px;
+  color: #FAFBFC;
 }
 
 .subheading {
@@ -113,14 +121,13 @@ ul {
 }
 
 .dropzone {
-  border: 1px solid #3a3b40;
+  border: 2px solid #6F7580;
   border-radius: 14px;
   padding: 32px;
   min-height: 280px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #1f2023;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
@@ -195,7 +202,7 @@ ul {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #fafafa;
+  color: #FAFBFC;
   justify-content: space-between;
 }
 
@@ -232,13 +239,13 @@ ul {
 
 .file-chip .remove:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: #fafafa;
+  color: #FAFBFC;
 }
 
 .divider {
   border: none;
-  height: 1px;
-  background: #3a3b40;
+  height: 2px;
+  background: #6F7580;
 }
 
 .form-grid {
@@ -256,7 +263,7 @@ ul {
 .field label {
   font-size: 14px;
   font-weight: 500;
-  color: #fafafa;
+  color: #FAFBFC;
 }
 
 .select {
@@ -265,8 +272,8 @@ ul {
 
 .select select {
   width: 100%;
-  background: #1f2023;
-  color: #fafafa;
+  background: #151616;
+  color: #FAFBFC;
   border: 1px solid #3a3b40;
   border-radius: 10px;
   padding: 12px 14px;
@@ -320,3 +327,8 @@ ul {
   min-width: 140px;
 }
 
+@media (max-width: 1024px) {
+  .app-container {
+    padding: 20px;
+  }
+}
