@@ -76,12 +76,6 @@ function toggleMenu() {
   });
 }
 
-// Initialize when DOM is ready
-document.addEventListener("DOMContentLoaded", () => {
-  initTimer();
-  toggleMenu();
-});
-
 function toggleMic(btn) {
   const isEnabled = btn.classList.contains("enabled");
   const participantLabelIcon = document.getElementById("mic-icon");
