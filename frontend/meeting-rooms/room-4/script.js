@@ -22,6 +22,28 @@ function initTimer() {
   setInterval(updateTimer, 1000);
 }
 
+function updateButtonStates(type, isActive) {
+  let mainBtn, menuBtn;
+
+  if (type === "chat") {
+    mainBtn = document.getElementById("chatBtn");
+    menuBtn = document.getElementById("btnChatMenu");
+  } else if (type === "participants") {
+    mainBtn = document.getElementById("btnParticipants");
+    menuBtn = document.getElementById("btnParticipantsMenu");
+  }
+
+  // Toggle class for both (if they exist)
+  if (mainBtn)
+    isActive
+      ? mainBtn.classList.add("clicked")
+      : mainBtn.classList.remove("clicked");
+  if (menuBtn)
+    isActive
+      ? menuBtn.classList.add("clicked")
+      : menuBtn.classList.remove("clicked");
+}
+
 // Menu Toggle Logic
 function toggleMenu() {
   const moreOptionsButton = document.getElementById("btnMore");
@@ -309,83 +331,63 @@ function toggleCaptions(btn) {
 
 // Helper to detect if we should enforce "One Panel at a time"
 function isSmallScreen() {
-  return window.innerWidth < 1200; // Match the CSS media query
+  return window.innerWidth < 768; // Match the CSS media query
 }
 
 function toggleChat(btn) {
   const sidebar = document.getElementById("chatSidebar");
   const messagesList = document.getElementById("messagesList");
 
-  // 1. Check Responsive Logic: If small screen, close Participants first
-  if (isSmallScreen()) {
+  // 1. One Panel Rule: Close Participants if open
+  if (!sidebar.classList.contains("open")) {
     closeParticipants();
   }
 
-  // 2. Toggle Visuals
-  toggleBtn(btn);
-
-  // 3. Logic
-  const isOpened = btn.classList.contains("clicked");
-
-  if (isOpened) {
-    sidebar.classList.add("open");
-    document.getElementById("chatBtn").classList.add("clicked");
-    handleMobileDimming(true); // Optional: Dim video on mobile
-    scrollToBottom(messagesList);
+  // 2. Toggle Logic
+  if (sidebar.classList.contains("open")) {
+    closeChat(); // Use the central close function
   } else {
-    sidebar.classList.remove("open");
-    document.getElementById("chatBtn").classList.remove("clicked");
-    handleMobileDimming(false);
+    sidebar.classList.add("open");
+    updateButtonStates("chat", true); // Turn BOTH buttons Purple
+
+    // Auto-scroll and Mobile Dimming
+    scrollToBottom(messagesList);
+    handleMobileDimming(true);
   }
+}
+
+function closeChat() {
+  const sidebar = document.getElementById("chatSidebar");
+  sidebar.classList.remove("open");
+
+  updateButtonStates("chat", false); // Turn BOTH buttons Gray/Transparent
+  handleMobileDimming(false);
 }
 
 function toggleParticipants(btn) {
-  // If called from the "X" button inside panel, find the main button
-  if (!btn) btn = document.getElementById("btnParticipants");
-
   const sidebar = document.getElementById("participantsSidebar");
 
-  // 1. Check Responsive Logic: If small screen, close Chat first
-  if (isSmallScreen()) {
+  // 1. One Panel Rule: Close Chat if open
+  if (!sidebar.classList.contains("open")) {
     closeChat();
   }
 
-  // 2. Toggle Visuals
-  toggleBtn(btn);
-
-  // 3. Logic
-  const isNowActive = btn.classList.contains("clicked");
-
-  if (isNowActive) {
-    sidebar.classList.add("open");
-    handleMobileDimming(true);
-  } else {
-    sidebar.classList.remove("open");
-    handleMobileDimming(false);
-  }
-}
-
-// Updated Close Functions to remove Dimming
-function closeChat() {
-  const sidebar = document.getElementById("chatSidebar");
-  const chatBtn = document.getElementById("chatBtn");
-
+  // 2. Toggle Logic
   if (sidebar.classList.contains("open")) {
-    sidebar.classList.remove("open");
-    if (chatBtn) chatBtn.classList.remove("clicked");
-    handleMobileDimming(false);
+    closeParticipants();
+  } else {
+    sidebar.classList.add("open");
+    updateButtonStates("participants", true); // Turn BOTH buttons Purple
+    handleMobileDimming(true);
   }
 }
 
 function closeParticipants() {
   const sidebar = document.getElementById("participantsSidebar");
-  const btn = document.getElementById("btnParticipants");
+  sidebar.classList.remove("open");
 
-  if (sidebar.classList.contains("open")) {
-    sidebar.classList.remove("open");
-    if (btn) btn.classList.remove("clicked");
-    handleMobileDimming(false);
-  }
+  updateButtonStates("participants", false); // Turn BOTH buttons Gray/Transparent
+  handleMobileDimming(false);
 }
 
 // Helper for mobile backdrop
@@ -478,8 +480,9 @@ document.addEventListener("DOMContentLoaded", () => {
   initSmartTooltips();
 });
 
-/* --- Prevent Layout Transitions During Resize --- */
+/* --- Prevent Layout Transitions During Resize & Handle Priority --- */
 let resizeTimer;
+let wasSmallScreen = isSmallScreen(); // Track previous state
 
 window.addEventListener("resize", () => {
   // 1. Add the class to body to stop all transitions
@@ -493,8 +496,10 @@ window.addEventListener("resize", () => {
     document.body.classList.remove("resize-animation-stopper");
   }, 400);
 
-  // ... Your existing logic for closing sidebars on small screens ...
-  if (isSmallScreen()) {
+  const currentlySmall = isSmallScreen();
+
+  // LOGIC: If we are resizing AND we are now on a small screen...
+  if (currentlySmall) {
     const chatOpen = document
       .getElementById("chatSidebar")
       .classList.contains("open");
@@ -502,8 +507,13 @@ window.addEventListener("resize", () => {
       .getElementById("participantsSidebar")
       .classList.contains("open");
 
-    if (chatOpen && partOpen) {
+    if (!wasSmallScreen && (chatOpen || partOpen)) {
+      // We just shrank the window. Close sidebars to show Video.
       closeParticipants();
+      closeChat();
     }
   }
+
+  // Update state for next resize event
+  wasSmallScreen = currentlySmall;
 });

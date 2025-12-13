@@ -96,7 +96,10 @@ body {
   align-items: center;
   /* min-width: 320px; */
   min-height: 0; /* Prevents overflow issues in flex children */
-  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+
+  /* Prevent video collapse but allow resizing */
+  min-width: 300px;
+  position: relative;
 }
 
 /* 1. Video Section (65% of content area) */
@@ -311,22 +314,12 @@ body {
 /* --- Sidebar (Shared Styles for Chat & Participants) --- */
 .sidebar {
   background-color: var(--g-800);
-  border-radius: 8px;
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
   flex-shrink: 0;
-
-  /* Transition Setup */
-  width: 0;
-  opacity: 0;
-  margin-left: 0;
-  visibility: hidden;
-
-  /* Smooth Easing for the "Slide" feel */
-  transition: width 0.5s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease-in-out,
-    margin-left 0.5s cubic-bezier(0.25, 1, 0.5, 1), visibility 0.5s;
+  z-index: 50; /* Always on top */
 }
 
 /* NEW: This forces the internal content to stay full width 
@@ -384,12 +377,21 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  transition: all 0.2s;
+  transition: background-color 0.2s; /* Only animate background */
 }
 
 .btn-close-sidebar:hover {
   background-color: var(--g-700);
   color: var(--g-100);
+}
+
+/* Rotate ONLY the icon, not the button container */
+.btn-close-sidebar svg {
+  transition: transform 0.5s ease;
+}
+
+.btn-close-sidebar:hover svg {
+  transform: rotate(90deg);
 }
 
 .messages-list {
@@ -793,16 +795,37 @@ body.tooltips-warm [data-tooltip]::after {
 
 /* --- Responsive Sidebars --- */
 
-/* Tablet/Small Laptop (Below 1200px) */
-/* We still use Flexbox, but we might want to ensure the video doesn't get too small */
-@media (max-width: 1200px) {
+/* =========================================
+  Strategy A: DESKTOP (> 768px) 
+  Behavior: Push the video content
+ ========================================= */
+@media (min-width: 769px) {
+  .sidebar {
+    width: 0;
+    opacity: 0;
+    margin-left: 0;
+    border-radius: 8px;
+
+    /* Animate Width only on Desktop */
+    transition: width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+      opacity 0.2s ease-in-out, margin-left 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
   .sidebar.open {
-    width: 320px; /* Slightly smaller sidebar */
+    width: 360px; /* Fixed Desktop Width */
+    opacity: 1;
+    margin-left: 16px;
+    box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
   }
 }
 
-/* --- Responsive Behavior (< 900px) --- */
-@media (max-width: 900px) {
+/* =========================================
+    Strategy B: MOBILE (< 768px) 
+    Changed from 900px to 768px 
+   ========================================= */
+
+/* --- Responsive Behavior --- */
+@media (max-width: 768px) {
   .app-container {
     padding: 16px;
   }
@@ -829,25 +852,22 @@ body.tooltips-warm [data-tooltip]::after {
     right: 0;
     top: 0;
     bottom: 0;
-    z-index: 50;
 
-    /* Reset Desktop Width logic */
+    /* Force Full Width/Height Overlay */
     width: 100% !important;
-    max-width: 360px;
+    max-width: 100% !important;
     margin-left: 0 !important;
-
-    /* Use Transform for Mobile Slide-in */
+    border-radius: 0;
+    /* Start Off-screen to the right */
     transform: translateX(100%);
-    visibility: visible; /* Always visible to renderer, hidden by transform */
-    box-shadow: -5px 0 20px rgba(0, 0, 0, 0.5); /* Always show shadow on mobile */
+    opacity: 1; /* Always visible to renderer */
 
-    transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    /* Animate Transform only on Mobile */
+    transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
   }
 
   .sidebar.open {
-    /* Slide in */
-    transform: translateX(0);
-    width: 100% !important;
+    transform: translateX(0); /* Slide In */
   }
 
   /* Animation for smooth popup */
