@@ -477,3 +477,33 @@ document.addEventListener("DOMContentLoaded", () => {
   toggleMenu();
   initSmartTooltips();
 });
+
+/* --- Prevent Layout Transitions During Resize --- */
+let resizeTimer;
+
+window.addEventListener("resize", () => {
+  // 1. Add the class to body to stop all transitions
+  document.body.classList.add("resize-animation-stopper");
+
+  // 2. Clear previous timer
+  clearTimeout(resizeTimer);
+
+  // 3. Set a timer to remove the class 400ms after resizing STOPS
+  resizeTimer = setTimeout(() => {
+    document.body.classList.remove("resize-animation-stopper");
+  }, 400);
+
+  // ... Your existing logic for closing sidebars on small screens ...
+  if (isSmallScreen()) {
+    const chatOpen = document
+      .getElementById("chatSidebar")
+      .classList.contains("open");
+    const partOpen = document
+      .getElementById("participantsSidebar")
+      .classList.contains("open");
+
+    if (chatOpen && partOpen) {
+      closeParticipants();
+    }
+  }
+});
