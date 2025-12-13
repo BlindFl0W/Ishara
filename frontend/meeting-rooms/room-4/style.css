@@ -211,7 +211,7 @@ body {
 /* 2. Captions/Chat Section (Remaining height) */
 .captions-section {
   width: 100%;
-  /* max-width: 900px; */
+  max-width: 900px;
 
   /* Default Closed State */
   max-height: 0;
@@ -321,18 +321,21 @@ body {
   overflow: hidden;
   flex-shrink: 0;
 
-  /* DESKTOP DEFAULT: Hidden by width (Push Layout) */
+  /* Transition Setup */
   width: 0;
   opacity: 0;
   margin-left: 0;
-
-  /* Hide borders/shadows when closed to prevent artifacts */
   visibility: hidden;
-  box-shadow: none;
 
-  /* Smooth Push Animation */
-  transition: width 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-    opacity 0.3s ease-in-out, margin-left 0.4s ease, visibility 0.4s; /* allow visibility to delay on close */
+  /* Smooth Easing for the "Slide" feel */
+  transition: width 0.5s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease-in-out,
+    margin-left 0.5s cubic-bezier(0.25, 1, 0.5, 1), visibility 0.5s;
+}
+
+/* NEW: This forces the internal content to stay full width 
+   so it looks like it's sliding behind a mask, rather than shrinking */
+.sidebar > * {
+  min-width: 360px; /* Must match the responsive width */
 }
 
 .sidebar.open {
@@ -729,6 +732,62 @@ body {
   gap: 8px;
 }
 
+/* --- Smart Tooltip CSS (Fixed) --- */
+
+/* 1. Base Tooltip Style */
+[data-tooltip] {
+  position: relative;
+}
+
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 125%; /* Position above button */
+  left: 50%;
+  transform: translateX(-50%) translateY(8px); /* Start slightly lower */
+
+  background-color: var(--g-900);
+  color: var(--g-100);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--g-700);
+
+  /* Hidden State */
+  opacity: 0;
+  visibility: hidden;
+
+  /* DEFAULT (Cold): Wait 0.5s before showing */
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+  transition-delay: 0.5s;
+}
+
+/* 2. Show on Hover (The Trigger) */
+[data-tooltip]:hover::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 3. WARM STATE (Triggered by JS adding class to body) */
+/* When body is 'warm', remove the delay! */
+body.tooltips-warm [data-tooltip]::after {
+  transition-delay: 0s;
+}
+
+/* Hide tooltips on touch devices to prevent stuck tooltips */
+@media (hover: none) {
+  [data-tooltip]::after {
+    display: none;
+  }
+}
+
 /* --- Responsive Sidebars --- */
 
 /* Tablet/Small Laptop (Below 1200px) */
@@ -852,61 +911,5 @@ body {
   .sidebar.open {
     width: 100%;
     max-width: 100%; /* Truly full screen */
-  }
-}
-
-/* --- Smart Tooltip CSS (Fixed) --- */
-
-/* 1. Base Tooltip Style */
-[data-tooltip] {
-  position: relative;
-}
-
-[data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: 125%; /* Position above button */
-  left: 50%;
-  transform: translateX(-50%) translateY(8px); /* Start slightly lower */
-
-  background-color: var(--g-900);
-  color: var(--g-100);
-  padding: 6px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-
-  z-index: 1000;
-  pointer-events: none;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  border: 1px solid var(--g-700);
-
-  /* Hidden State */
-  opacity: 0;
-  visibility: hidden;
-
-  /* DEFAULT (Cold): Wait 0.5s before showing */
-  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
-  transition-delay: 0.5s;
-}
-
-/* 2. Show on Hover (The Trigger) */
-[data-tooltip]:hover::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
-}
-
-/* 3. WARM STATE (Triggered by JS adding class to body) */
-/* When body is 'warm', remove the delay! */
-body.tooltips-warm [data-tooltip]::after {
-  transition-delay: 0s;
-}
-
-/* Hide tooltips on touch devices to prevent stuck tooltips */
-@media (hover: none) {
-  [data-tooltip]::after {
-    display: none;
   }
 }
