@@ -1,0 +1,156 @@
+:root {
+    --bg-dark: #1F1F1F;     
+    --text-primary: #FFFFFF;
+    --text-secondary: #6f7580;
+    --sidebar-width: 65px;  
+    --app-logo-text: #FFFFFF;
+}
+
+
+
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background-color: #151616;
+  color: #fafafa;
+  font-family: "Poppins", sans-serif;
+}
+
+.app-container {
+  display: grid;
+  /* min-height: 100vh; */
+  grid-template-columns: 305px 1fr;
+  padding: 80px;
+}
+
+.sidebar-nav {
+  color: #FFFFFF;
+  font-size: 24px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #6F7580;
+  padding: 16px;
+}
+
+ul {
+  list-style: none;
+}
+
+.logo {
+  /* margin-bottom: 40px; */
+  align-items: center;
+  padding-left: 9px;
+}
+.logo img {
+  width: 120px;
+  height: 175px;
+  /* width: 60px;
+  height: 125px; */
+  /* 
+  width: 150px;
+  height: 75px; */
+
+  /* width: 80px;
+  height: 75px; */
+}
+
+.nav-item {
+  margin-bottom: 25px;
+  width: 100%;
+}
+
+.nav-item a {
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+  text-decoration: none;
+  color: #d4d8df;
+  background-color: transparent;
+  padding: 9px;
+  border-radius: 8px;
+  align-items: center;
+}
+
+svg {
+  vertical-align: middle;
+}
+
+.nav-item a span {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.nav-item a:hover {
+  background-color: #4d5159;
+}
+
+.main-content {
+  display: flex;
+  flex-direction: column;
+  padding: 40px;
+  flex: 1;
+}
+
+  
+.main-content h1 {
+    font-size: 24px;
+    color: #fafafa;
+    font-weight: 600;
+    font-family: "Poppins", sans-serif;
+    margin-bottom: 40px;
+}
+
+
+.app-logo-text {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: var(--app-logo-text);
+}
+
+
+.settings-list {
+    max-width: 600px; 
+}
+
+.setting-item {
+    display: flex;
+    align-items: center; 
+    padding: 25px 0; 
+    border-bottom: 1px solid #27282b;
+    cursor: pointer;
+}
+
+.setting-item:first-child {
+    padding-top: 0; 
+}
+
+.setting-item:last-child {
+    border-bottom: none; 
+}
+
+
+.setting-icon {
+    font-size: 1.5rem;
+    margin-right: 20px;
+    width: 20px; 
+    text-align: center;
+    color: var(--text-secondary);
+    padding-top: 0; 
+}
+
+.setting-text h3 {
+    font-size: 1.1rem;
+    font-weight: normal;
+    margin-bottom: 5px;
+    color: var(--text-primary);
+}
+
+.setting-text p {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+    max-width: 500px; 
+}
