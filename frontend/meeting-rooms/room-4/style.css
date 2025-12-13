@@ -825,11 +825,7 @@ body.tooltips-warm [data-tooltip]::after {
    ========================================= */
 
 /* --- Responsive Behavior --- */
-@media (max-width: 768px) {
-  .app-container {
-    padding: 16px;
-  }
-
+@media (max-width: 900px) {
   .meeting-info,
   .controls-right {
     display: none;
@@ -843,6 +839,13 @@ body.tooltips-warm [data-tooltip]::after {
     justify-content: center;
     position: relative;
   }
+}
+
+@media (max-width: 768px) {
+  .app-container {
+    padding: 16px;
+  }
+
   .main-content {
     position: relative; /* Needed for absolute positioning context */
   }
