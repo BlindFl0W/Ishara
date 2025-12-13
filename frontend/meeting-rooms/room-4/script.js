@@ -433,3 +433,53 @@ window.addEventListener("resize", () => {
     }
   }
 });
+
+/* --- Smart Tooltip Logic (Warm State Manager) --- */
+let tooltipTimeout;
+
+function initSmartTooltips() {
+  const tooltipElements = document.querySelectorAll("[data-tooltip]");
+
+  tooltipElements.forEach((el) => {
+    el.addEventListener("mouseenter", () => {
+      // 1. If we hover, clear any cooldown timer
+      clearTimeout(tooltipTimeout);
+
+      // 2. We are effectively "hovering", so after the CSS delay (500ms),
+      // the user will see the tooltip.
+      // If they leave and enter another one quickly, we want it instant.
+      // So we set the body to "warm" after a short moment.
+
+      if (!document.body.classList.contains("tooltips-warm")) {
+        // Wait for the first tooltip to show (sync with CSS delay)
+        tooltipTimeout = setTimeout(() => {
+          document.body.classList.add("tooltips-warm");
+        }, 500);
+      }
+    });
+
+    el.addEventListener("mouseleave", () => {
+      // 3. When leaving, start a cooldown.
+      // If no other button is hovered within 500ms, go cold.
+      clearTimeout(tooltipTimeout);
+
+      tooltipTimeout = setTimeout(() => {
+        document.body.classList.remove("tooltips-warm");
+      }, 500);
+    });
+
+    // 4. Hide immediately on click
+    el.addEventListener("mousedown", () => {
+      document.body.classList.remove("tooltips-warm");
+      // Force hide by blurring (optional, depends on UX preference)
+      // el.blur();
+    });
+  });
+}
+
+// Ensure you call this in your init
+document.addEventListener("DOMContentLoaded", () => {
+  initTimer();
+  toggleMenu();
+  initSmartTooltips();
+});

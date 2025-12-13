@@ -630,33 +630,6 @@ body {
   background-color: var(--red-hover);
 }
 
-[data-tooltip] {
-  position: relative;
-}
-
-[data-tooltip]:hover::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  background-color: var(--g-900);
-  color: var(--g-100);
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  z-index: 1000;
-  pointer-events: none;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.btn-icon[data-tooltip]:hover::after {
-  background-color: var(--g-800);
-  animation: tooltipFadeIn 0.2s ease-in-out;
-}
-
 .btn-icon.share-screen {
   width: 60px;
 }
@@ -877,5 +850,61 @@ body {
   .sidebar.open {
     width: 100%;
     max-width: 100%; /* Truly full screen */
+  }
+}
+
+/* --- Smart Tooltip CSS (Fixed) --- */
+
+/* 1. Base Tooltip Style */
+[data-tooltip] {
+  position: relative;
+}
+
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 125%; /* Position above button */
+  left: 50%;
+  transform: translateX(-50%) translateY(8px); /* Start slightly lower */
+
+  background-color: var(--g-900);
+  color: var(--g-100);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--g-700);
+
+  /* Hidden State */
+  opacity: 0;
+  visibility: hidden;
+
+  /* DEFAULT (Cold): Wait 0.5s before showing */
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+  transition-delay: 0.5s;
+}
+
+/* 2. Show on Hover (The Trigger) */
+[data-tooltip]:hover::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 3. WARM STATE (Triggered by JS adding class to body) */
+/* When body is 'warm', remove the delay! */
+body.tooltips-warm [data-tooltip]::after {
+  transition-delay: 0s;
+}
+
+/* Hide tooltips on touch devices to prevent stuck tooltips */
+@media (hover: none) {
+  [data-tooltip]::after {
+    display: none;
   }
 }
