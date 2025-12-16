@@ -20,12 +20,20 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
   font-family: 'Poppins', sans-serif;
   background-color: var(--bg-primary);
   color: var(--text-primary);
   line-height: 1.5; /* Better readability */
+
+  /* Add this to prevent the Hero section from hiding behind the header */
+  /* Value = Header Height (approx 80px) + Extra Space (20px) */
+  padding-top: 100px;
 }
 
 p, h1, h2, h3 {
@@ -48,9 +56,20 @@ header {
   display: grid;
   grid-template-columns: 1fr auto 1fr; 
   align-items: center;
-  padding: 40px 80px;
+  padding: 20px 80px;
   width: 100%;
   white-space: nowrap;
+
+  /* --- FIXING THE HEADER --- */
+  position: fixed; /* Sticks to the viewport */
+  top: 0;
+  left: 0;
+  z-index: 1000; /* Ensures it stays on top of other elements */
+  
+  /* Visuals for scrolling */
+  background-color: rgba(21, 22, 22, 0.9); /* #151616 with 90% opacity */
+  backdrop-filter: blur(10px); /* Glass effect */
+  border-bottom: 1px solid #2c2c2e; /* Subtle separation line */
 }
 
 .logo {
@@ -154,6 +173,7 @@ header {
   text-align: center;
   gap: 40px;
   width: 100%;
+  scroll-margin-top: 100px;
 }
 
 .feature-grid {
@@ -208,11 +228,21 @@ header {
 
 /* --- 5. Mobile Responsiveness --- */
 @media (max-width: 900px) {
+  body {
+    /* Remove the top padding on mobile since header isn't fixed anymore */
+    padding-top: 0;
+  }
+
   /* Adjust header for tablets/smaller desktops */
   header {
-    padding: 20px var(--mobile-padding);
+    padding: var(--mobile-padding);
     flex-direction: column;
     gap: 20px;
+
+    position: relative; 
+    border-bottom: none;
+    background-color: transparent;
+    backdrop-filter: none;
   }
 
   .main-container {
@@ -226,19 +256,30 @@ header {
   
   /* Stack Header Elements */
   header {
-    align-items: stretch;
+    /* Switch back to Flexbox for mobile to stack elements vertically */
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 20px 20px;
+    height: auto;
+  }
+
+  /* Reset grid properties so they don't interfere */
+  .logo, 
+  .header-nav, 
+  .header-actions {
+    justify-self: auto; 
+    width: 100%;
+    justify-content: center; /* Center align everything on mobile */
+  }
+
+  .logo {
     text-align: center;
   }
-
-  .header-nav {
-    flex-direction: column;
-    gap: 15px;
-    padding: 10px 0;
-  }
-
-  .header-actions {
+  
+  .header-actions .btn {
+    flex: 1; /* Buttons take equal width */
     justify-content: center;
-    width: 100%;
   }
 
   .btn {
