@@ -26,16 +26,29 @@ body {
   padding: 40px 0;
 }
 
-.app-logo {
-  text-align: center;
-  margin-bottom: 20px;
+a {
+  text-decoration: none;
+  color: inherit;
+  transition: color 0.2s ease;
 }
 
 .logo {
+  display: flex;
+  align-items: center;
+  padding: 20px;
+  gap: 8px;
+}
+
+.logo-link {
   font-size: 28px;
-  color: white;
-  margin: 0;
-  font-weight: bold;
+  font-weight: 700;
+  background: linear-gradient(90deg, #4F46E5 0%, #818cf8 50%, #4F46E5 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: shine 4s linear infinite;
 }
 
 .container {
@@ -187,4 +200,10 @@ input[type="submit"]:hover {
 ::placeholder {
   color: #6f7580 !important;
   opacity: 1;
+}
+
+@keyframes shine {
+  to {
+    background-position: 200% center;
+  }
 }
