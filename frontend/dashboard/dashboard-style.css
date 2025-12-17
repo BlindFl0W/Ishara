@@ -73,12 +73,22 @@ button {
 }
 
 .logo {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--text-primary);
-  padding-left: 24px;
   display: flex;
   align-items: center;
+  padding-left: 24px;
+  gap: 8px;
+}
+
+.logo-link {
+  font-size: 24px;
+  font-weight: 700;
+  background: linear-gradient(90deg, #4F46E5 0%, #818cf8 50%, #4F46E5 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: shine 4s linear infinite;
 }
 
 .nav-list {
@@ -330,20 +340,24 @@ button {
     /* Collapse sidebar */
   }
 
-  .nav-text,
+  .nav-text {
+    display: none;
+  }
+
+  .logo {
+    padding-left: 0;
+  }
+
   .logo-text {
     display: none;
-    /* Hide text, show only icons */
   }
 
   .sidebar {
     align-items: center;
-    padding: 32px 0;
   }
 
   .nav-item a {
     justify-content: center;
-    /* padding: 12px; */
   }
 
   .main-content {
@@ -403,7 +417,9 @@ button {
     gap: 4px;
     padding: 8px;
     font-size: 10px;
-    border-radius: var(--radius-md);
+    border-radius: 8px;
+    width: auto;
+    height: auto;
   }
 
   .nav-text {
@@ -443,5 +459,11 @@ button {
 
   .card-left {
     width: 100%;
+  }
+}
+
+@keyframes shine {
+  to {
+    background-position: 200% center;
   }
 }
