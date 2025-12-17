@@ -1,38 +1,27 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <title>Create Account</title>
+    <meta charset="utf-8" />
+    <title>Login Page</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="css_files/registration.css" />
-    <script src="js_files/registration.js"></script>
+    <link rel="stylesheet" href="login.css" />
+    <script src="login.js"></script>
   </head>
 
   <body>
     <div class="app-logo">
       <h1 class="logo">APP LOGO</h1>
     </div>
-
     <div class="container">
       <form class="login" onsubmit="return validate()">
-        <h2>Create Account</h2>
-
-        <label for="user_name">Full Name</label>
-        <input
-          type="text"
-          id="user_name"
-          name="username"
-          placeholder="Enter Your Full Name"
-          required
-        />
+        <h2>Login</h2>
 
         <label for="email">E-mail</label>
         <input
           type="email"
+          placeholder="Enter Your E-mail"
           id="email"
           name="email"
-          placeholder="Enter Your E-mail"
           required
         />
 
@@ -66,38 +55,13 @@
           </svg>
         </div>
 
-        <label for="language">Preferred Language</label>
-        <div class="custom-select">
-          <select id="language" name="language" class="select-wrapper">
-            <option value="English" selected>English</option>
-            <option value="Arabic">Arabic</option>
-            <option value="German">German</option>
-          </select>
-        </div>
+        <a href="set_password.html" class="forgot">Forgot Password?</a>
 
-        <label for="sign_language">Sign Language</label>
-        <div class="custom-select">
-          <select id="sign_language" name="sign_language">
-            <option value="asl" selected>ASL (American Sign Language)</option>
-            <option value="arsl">ARSL (Arabic Sign Language)</option>
-            <option value="gsl">GSL (German Sign Language)</option>
-          </select>
-        </div>
+        <input type="submit" value="Log in" id="si_b" />
 
-        <label for="font_size">Font Size</label>
-        <div class="custom-select">
-          <select id="font_size" name="font_size">
-            <option value="small" selected>Small</option>
-            <option value="normal">Normal</option>
-            <option value="large">Large</option>
-          </select>
-        </div>
-
-        <input type="submit" value="Sign Up" id="su_b" />
-
-        <p class="account">
-          Already have an account?
-          <a href="login.html" class="link">Login</a>
+        <p class="signup-text">
+          Don't have an account?
+          <a href="registration.html" class="link">Sign Up</a>
         </p>
       </form>
     </div>
