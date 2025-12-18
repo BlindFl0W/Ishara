@@ -6,11 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Profile | Ishara</title>
     <link rel="stylesheet" href="profile.css" />
-
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
         rel="stylesheet" />
 </head>
@@ -131,12 +127,16 @@
                     <div class="form-row">
                         <div class="form-group">
                             <label for="fullName">Full Name</label>
-                            <input type="text" id="fullName" class="filled" value="Ziad" placeholder="Your Full Name">
+                            <input type="text" id="fullName" class="filled" value="Ziad" placeholder="Your Full Name"
+                                required pattern="^[a-zA-Z][a-zA-Z0-9\s]*$"
+                                title="Name must start with a letter and contain only letters, numbers, or spaces.">
                         </div>
                         <div class="form-group">
                             <label for="email">Email Address</label>
                             <input type="email" id="email" class="filled" value="ziad@example.com"
-                                placeholder="name@company.com">
+                                placeholder="name@company.com" required
+                                pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
+                                title="Please enter a valid email address (e.g., user@domain.com)">
                         </div>
                     </div>
 
@@ -160,7 +160,7 @@
                     </div>
 
                     <div class="form-actions">
-                        <button type="button" class="btn btn-secondary">Cancel</button>
+                        <button type="button" id="cancelBtn" class="btn btn-secondary">Cancel</button>
                         <button type="submit" id="saveBtn" class="btn btn-primary" disabled>Save Changes</button>
                     </div>
                 </form>
@@ -172,16 +172,24 @@
         document.addEventListener('DOMContentLoaded', () => {
             const inputs = document.querySelectorAll('input:not([type="file"]), textarea');
             const saveBtn = document.getElementById('saveBtn');
+            const cancelBtn = document.getElementById('cancelBtn'); // Select Cancel Button
             const avatarInput = document.getElementById('avatarInput');
             const avatarImg = document.getElementById('avatarImg');
             const avatarPlaceholder = document.getElementById('avatarPlaceholder');
             const fullNameInput = document.getElementById('fullName');
+            const profileForm = document.querySelector('.profile-form');
+            const displayName = document.getElementById('displayName');
+            const displayRole = document.getElementById('displayRole');
 
-            // 1. Store initial values to compare later
+            // 1. Store initial values to support "Cancel"
             const initialData = {};
             inputs.forEach(el => initialData[el.id] = el.value);
 
-            // 2. Avatar Initial Logic (Updates placeholder text)
+            // Store initial avatar state
+            let initialAvatarSrc = avatarImg.src;
+            let initialAvatarHidden = avatarImg.classList.contains('hidden');
+
+            // 2. Helper: Update Avatar Placeholder Letter
             function updateAvatarInitial() {
                 const name = fullNameInput.value.trim();
                 if (name.length > 0) {
@@ -197,45 +205,100 @@
                         avatarImg.src = e.target.result;
                         avatarImg.classList.remove('hidden');
                         avatarPlaceholder.classList.add('hidden');
-                        saveBtn.disabled = false; // Enable save on image change
+                        checkChanges(); // Re-check save button
                     }
                     reader.readAsDataURL(e.target.files[0]);
                 }
             });
 
-            // 4. Input Logic: Styling & Save Button State
+            // 4. Input Logic
             inputs.forEach(input => {
-                // Style on load
                 if (input.value.trim() !== "") input.classList.add('filled');
 
-                // "Disappear" bg on focus
-                input.addEventListener('focus', () => {
-                    input.classList.remove('filled');
+                input.addEventListener('focus', () => input.classList.remove('filled'));
+
+                input.addEventListener('blur', () => {
+                    if (input.value.trim() !== "") input.classList.add('filled');
                 });
 
-                // Check changes on input
                 input.addEventListener('input', () => {
-                    // Update "filled" class dynamically? 
-                    // Prompt said "background color disappears when user starts changing".
-                    // We removed it on focus. We can re-add on blur if value exists.
-
-                    // Check if any field changed to enable Save
-                    let hasChanged = false;
-                    inputs.forEach(el => {
-                        if (el.value !== initialData[el.id]) hasChanged = true;
-                    });
-                    saveBtn.disabled = !hasChanged;
-
-                    // If updating name, update avatar placeholder
+                    checkChanges();
                     if (input.id === 'fullName') updateAvatarInitial();
                 });
+            });
 
-                // Restore "filled" style on blur if has value
-                input.addEventListener('blur', () => {
-                    if (input.value.trim() !== "") {
-                        input.classList.add('filled');
-                    }
+            // 5. Central Change Checker
+            function checkChanges() {
+                let hasChanged = false;
+
+                // Check Text Inputs
+                inputs.forEach(el => {
+                    if (el.value !== initialData[el.id]) hasChanged = true;
                 });
+
+                // Check Avatar Change (Simplistic check: visibility or src length)
+                // If current visibility state differs from initial, or if src changed (and is visible)
+                const currentAvatarHidden = avatarImg.classList.contains('hidden');
+                if (currentAvatarHidden !== initialAvatarHidden) hasChanged = true;
+                if (!currentAvatarHidden && avatarImg.src !== initialAvatarSrc) hasChanged = true;
+
+                // Check Validity
+                const isFormValid = profileForm.checkValidity();
+
+                saveBtn.disabled = !(hasChanged && isFormValid);
+            }
+
+            // 6. Handle Save
+            profileForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+
+                // Update Header Text
+                const newName = fullNameInput.value;
+                const newRole = document.getElementById('role').value;
+                const newOrg = document.getElementById('org').value;
+
+                displayName.textContent = newName;
+                displayRole.textContent = (newRole && newOrg) ? `${newRole} at ${newOrg}` : (newRole || newOrg || "");
+
+                // Update Initial State (so Cancel reverts to NEW values)
+                inputs.forEach(el => initialData[el.id] = el.value);
+                initialAvatarSrc = avatarImg.src;
+                initialAvatarHidden = avatarImg.classList.contains('hidden');
+
+                saveBtn.disabled = true;
+                const originalText = saveBtn.textContent;
+                saveBtn.textContent = 'Saved!';
+                setTimeout(() => saveBtn.textContent = originalText, 2000);
+            });
+
+            // 7. Handle Cancel
+            cancelBtn.addEventListener('click', () => {
+                // Revert Text Inputs
+                inputs.forEach(el => {
+                    el.value = initialData[el.id];
+                    // Reset styling
+                    if (el.value.trim() !== "") el.classList.add('filled');
+                    else el.classList.remove('filled');
+                });
+
+                // Revert Avatar
+                avatarImg.src = initialAvatarSrc;
+                if (initialAvatarHidden) {
+                    avatarImg.classList.add('hidden');
+                    avatarPlaceholder.classList.remove('hidden');
+                } else {
+                    avatarImg.classList.remove('hidden');
+                    avatarPlaceholder.classList.add('hidden');
+                }
+
+                // Reset file input (so selecting same file again works if needed)
+                avatarInput.value = "";
+
+                // Reset Placeholder Text
+                updateAvatarInitial();
+
+                // Disable Save Button
+                saveBtn.disabled = true;
             });
         });
     </script>
