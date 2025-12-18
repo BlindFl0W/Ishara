@@ -1,0 +1,186 @@
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap");
+
+* {
+  box-sizing: border-box;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 30px #151616 inset !important;
+  -webkit-text-fill-color: white !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+body {
+  background-color: #151616;
+  color: white;
+  font-family: "Poppins", sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+  transition: color 0.2s ease;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  padding: 20px;
+  gap: 8px;
+}
+
+.logo-link {
+  font-size: 28px;
+  font-weight: 700;
+  background: linear-gradient(90deg, #4F46E5 0%, #818cf8 50%, #4F46E5 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: shine 4s linear infinite;
+}
+
+.container {
+  background-color: #27282b;
+  padding: 40px 30px;
+  width: 90%;
+  max-width: 450px;
+
+  border-radius: 10px;
+
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+.login {
+  width: 100%;
+}
+
+.login h2 {
+  text-align: center;
+  margin-bottom: 30px;
+  margin-top: 0;
+  font-weight: 500;
+}
+
+label {
+  display: block;
+  margin-top: 15px;
+  margin-bottom: 8px;
+  text-align: left;
+  font-size: 14px;
+}
+
+input[type="email"] {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 16px;
+  border-radius: 5px;
+  background-color: #151616;
+  color: white;
+  border: 2px solid transparent;
+  transition: border-color 0.3s ease;
+  outline: none;
+  font-size: 14px;
+}
+
+input[type="email"]:focus {
+  border-color: #4f46e5;
+}
+
+.password-container {
+  position: relative;
+  width: 100%;
+  background-color: #151616;
+  border-radius: 5px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  display: flex;
+  border: 2px solid transparent;
+  transition: border-color 0.3s ease;
+}
+
+.password-container:focus-within {
+  border-color: #4f46e5;
+}
+
+.password-container input {
+  width: 100%;
+  padding: 12px;
+  padding-right: 45px;
+  border: none;
+  border-radius: 5px;
+  background-color: transparent;
+  color: white;
+  outline: none;
+  font-size: 14px;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 12px;
+  cursor: pointer;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.forgot {
+  display: block;
+  width: 100%;
+  text-align: right;
+  margin-top: 5px;
+  text-align: right;
+  font-size: 13px;
+  color: #818cf8;
+  text-decoration: none;
+}
+
+input[type="submit"] {
+  margin-top: 30px;
+  width: 100%;
+  padding: 12px;
+  background-color: #4f46e5;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 16px;
+  transition: background-color 0.3s;
+}
+
+input[type="submit"]:hover {
+  background-color: #4338ca;
+}
+
+.signup-text {
+  text-align: center;
+  margin-top: 24px;
+  font-size: 14px;
+}
+
+.link {
+  color: #818cf8;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+::placeholder {
+  color: #6f7580 !important;
+  opacity: 1;
+}
+
+@keyframes shine {
+  to {
+    background-position: 200% center;
+  }
+}
