@@ -13,7 +13,7 @@
   --primary: #4f46e5;
   --primary-hover: #4841d1;
 
-  --border-color: #dcdada;
+  --border-color: #2c2c2e;
   --border-muted: #646973;
 
   --radius-sm: 8px;
@@ -64,7 +64,7 @@ button {
 /* --- 3. Sidebar --- */
 .sidebar {
   background-color: var(--bg-sidebar);
-  border-right: 1px solid #4D5159;
+  border-right: 1px solid var(--border-color);
   /* Darker subtle border */
   display: flex;
   flex-direction: column;
