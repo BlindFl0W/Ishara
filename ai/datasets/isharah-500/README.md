@@ -52,7 +52,3 @@ The feature extraction pipeline involves heavy processing and was executed on Ka
 
 - **Purpose:** Merges the intermediate training chunks into a single file.
 - **Logic:** Processes the remaining Validation and Test sets, verifies data dimensions (frame counts), and structures the final output into clean `train`, `val`, and `test` directories.
-
-```
-
-```
