@@ -64,6 +64,14 @@
           joinBtn.setAttribute("disabled", "true");
         }
       });
+       // PREVENT CLICK if inactive
+      joinBtn.addEventListener("click", (e) => {
+        if (!joinBtn.classList.contains("active")) {
+          e.preventDefault(); // Stop navigation
+          return false;
+        }
+        window.location.href = "../loppy/lobby.html"; 
+      });
 
       // Meeting cards logic
       const meetings = document.querySelectorAll(".meeting-card");
@@ -81,17 +89,37 @@
         // Let's assume meetings are available if they started < 1 hour ago or haven't started yet.
         const diffMinutes = (now - meetingDate) / 1000 / 60;
 
+        // Reset classes
+        actionBtn.classList.remove("available", "disabled");
+
         if (diffMinutes >= 0 && diffMinutes < 60) {
           // Meeting started recently
           actionBtn.classList.add("available");
           actionBtn.textContent = "Join Now";
+
+          // Make clickable
+          actionBtn.onclick = () => {
+            window.location.href = "../loppy/lobby.html";
+          };
         } else if (meetingDate > now) {
           // Future meeting
           actionBtn.textContent = "Scheduled";
+
+          // Disable click
+          actionBtn.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          };
+
         } else {
           // Past meeting
           actionBtn.textContent = "Ended";
           actionBtn.classList.add("disabled");
+          // Disable click
+          actionBtn.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          };
         }
       });
     });
@@ -220,7 +248,7 @@
               <input type="text" class="search-input" placeholder="Enter code or link"
                 aria-label="Meeting code or link">
             </div>
-            <button class="btn btn--join" disabled>Join</button>
+            <a href="../lobby/lobby.html" class="btn btn--join" disabled>Join</a>
           </div>
         </div>
       </header>
@@ -270,7 +298,7 @@
                 <time class="meeting-date">Today at 10:00 AM</time>
               </div>
             </div>
-            <button class="btn btn--secondary meeting-action">Join</button>
+            <a href="../lobby/lobby.html" class="btn btn--secondary meeting-action">Join</a>
           </article>
 
           <article class="meeting-card">
@@ -314,7 +342,7 @@
                 <time class="meeting-date">Wednesday at 2:00 PM</time>
               </div>
             </div>
-            <button class="btn btn--secondary meeting-action">Join</button>
+            <a href="../lobby/lobby.html" class="btn btn--secondary meeting-action">Join</a>
           </article>
 
           <article class="meeting-card">
@@ -358,7 +386,7 @@
                 <time class="meeting-date">Tuesday at 11:00 AM</time>
               </div>
             </div>
-            <button class="btn btn--secondary meeting-action">Join</button>
+            <a href="../lobby/lobby.html" class="btn btn--secondary meeting-action">Join</a>
           </article>
 
           <article class="meeting-card">
@@ -403,7 +431,7 @@
                 <time class="meeting-date">Friday at 3:00 PM</time>
               </div>
             </div>
-            <button class="btn btn--secondary meeting-action">Join</button>
+            <a href="../lobby/lobby.html" class="btn btn--secondary meeting-action">Join</a>
           </article>
 
         </div>
