@@ -120,8 +120,43 @@ body {
 .video-feed {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  opacity: 0.9;
+  object-fit: cover; /* Use 'cover' for a fuller look */
+  transform: scaleX(-1); /* Mirror your own video */
+  background-color: #111; /* Fallback for when video is loading */
+}
+
+.camera-placeholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #1a1a1a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  z-index: 5;
+  color: var(--text-muted);
+}
+
+.camera-placeholder .avatar-preview {
+  width: 120px;
+  height: 120px;
+  background-color: var(--g-700); /* Or your preferred color for "You" */
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  font-weight: 600;
+  color: var(--g-100);
+}
+
+/* 3. Utility Class */
+.hidden {
+  display: none !important;
 }
 
 /* Video Overlays */
@@ -157,6 +192,7 @@ body {
   transform: scale(0.8) translateY(-10px);
   pointer-events: none;
   transition: opacity 0.3s ease, transform 0.3s ease;
+  z-index: 10;
 }
 
 .badge-hand-raised.visible {
@@ -623,6 +659,13 @@ body {
 }
 
 .btn-icon:hover {
+  background-color: var(--g-800-hover);
+}
+
+.btn-icon:not(.disabled) {
+  background-color: var(--g-900);
+}
+.btn-icon:not(.disabled):hover {
   background-color: var(--g-800-hover);
 }
 
