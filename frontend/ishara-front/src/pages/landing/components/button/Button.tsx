@@ -1,13 +1,24 @@
 import './button.css'
 
-export const Btn = ({ children, onClick, type = 'button', className = '' }: {
-  children: React.ReactNode,
-  onClick?: () => void,
-  type?: 'button' | 'submit' | 'reset',
-  className?: string
-}) => {
+interface ButtonProps {
+  children: React.ReactNode;
+  onClick?: () => void;
+  type?: 'button' | 'submit' | 'reset';
+  className?: string;
+}
+
+export function Button({ 
+  className = '', 
+  type = 'button', 
+  children, 
+  ...props 
+}: ButtonProps) {
   return (
-    <button type={type} className={`btn ${className}`} onClick={onClick}>
+    <button
+      type={type}
+      className={`btn ${className}`.trim()}
+      {...props}
+    >
       {children}
     </button>
   );

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Btn } from '../button/Button';
+import { Button } from '../button/Button';
 import './header.css'
 
 const Header = () => {
@@ -19,15 +19,15 @@ const Header = () => {
         </nav>
 
         <div className="header-actions">
-          <Btn className="log-in" onClick={() => navigate('/login')}>
+          <Button className="log-in" onClick={() => navigate('/login')}>
             <LoginIcon />
             <span>Log in</span>
-          </Btn>
+          </Button>
 
-          <Btn className="sign-up" onClick={() => navigate('/signup')}>
+          <Button className="sign-up" onClick={() => navigate('/signup')}>
             <SignUpIcon />
             <span>Sign up</span>
-          </Btn>
+          </Button>
         </div>
       </div>
     </header>

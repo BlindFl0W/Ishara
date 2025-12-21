@@ -1,0 +1,15 @@
+.feature-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  background: var(--bg-card);
+  padding: 32px;
+  padding-bottom: 48px;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}

@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
-import { Btn } from '../button/Button';
+import { Button } from '../button/Button';
 import './main-section.css'
+import { FeatureCard } from '../feature-card/FeatureCard';
 
 const MainSection = () => {
   const navigate = useNavigate();
@@ -10,20 +11,21 @@ const MainSection = () => {
       <section className="hero">
         <h1>Hear Signs. See Speech.</h1>
         <p>AI-powered translation that helps everyone communicate effortlessly and naturally.</p>
-        <Btn className="sign-up btn-large" onClick={() => navigate('/signup')}>
+        <Button className="sign-up btn-large" onClick={() => navigate('/signup')}>
           Get Started
-        </Btn>
+        </Button>
       </section>
 
       <section className="features" id="features">
         <h2>Unlock Seamless Communication</h2>
         <div className="feature-grid">
           {featuresData.map((feature, index) => (
-            <article className="feature-box" key={index}>
-              {feature.icon}
-              <h3>{feature.title}</h3>
-              <p className="text-secondary">{feature.description}</p>
-            </article>
+            <FeatureCard
+              key={index}
+              title={feature.title}
+              description={feature.description}
+              icon={feature.icon}
+            />
           ))}
         </div>
       </section>
