@@ -33,6 +33,8 @@
   --red-hover: #c40009;
   --blue: #0a50b8;
 
+  --state-error: #f16d6d;
+
   /* Spacing */
   --spacing-xs: 4px;
   --spacing-sm: 8px;

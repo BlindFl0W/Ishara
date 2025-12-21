@@ -11,7 +11,7 @@ const MainSection = () => {
       <section className="hero">
         <h1>Hear Signs. See Speech.</h1>
         <p>AI-powered translation that helps everyone communicate effortlessly and naturally.</p>
-        <Button className="sign-up btn-large" onClick={() => navigate('/signup')}>
+        <Button className="sign-up btn-large" onClick={() => navigate('/register')}>
           Get Started
         </Button>
       </section>

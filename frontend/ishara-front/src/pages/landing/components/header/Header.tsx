@@ -24,7 +24,7 @@ const Header = () => {
             <span>Log in</span>
           </Button>
 
-          <Button className="sign-up" onClick={() => navigate('/signup')}>
+          <Button className="sign-up" onClick={() => navigate('/register')}>
             <SignUpIcon />
             <span>Sign up</span>
           </Button>
