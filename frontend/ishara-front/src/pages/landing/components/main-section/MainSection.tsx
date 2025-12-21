@@ -1,13 +1,16 @@
+import { useNavigate } from 'react-router-dom';
 import { Btn } from '../button/Button';
 import './main-section.css'
 
 const MainSection = () => {
+  const navigate = useNavigate();
+
   return (
     <main className="main-container">
       <section className="hero">
         <h1>Hear Signs. See Speech.</h1>
         <p>AI-powered translation that helps everyone communicate effortlessly and naturally.</p>
-        <Btn className="sign-up btn-large">
+        <Btn className="sign-up btn-large" onClick={() => navigate('/signup')}>
           Get Started
         </Btn>
       </section>

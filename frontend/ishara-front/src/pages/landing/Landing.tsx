@@ -1,5 +1,5 @@
-import Footer from './components/footer/footer';
-import Header from './components/header/header';
+import Footer from './components/footer/Footer';
+import Header from './components/header/Header';
 import MainSection from './components/main-section/MainSection';
 import './landing.css';
 

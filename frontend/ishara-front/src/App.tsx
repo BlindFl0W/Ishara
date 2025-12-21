@@ -1,12 +1,13 @@
+import { Route, Routes } from 'react-router-dom'
 import './App.css'
-import { Landing } from './pages/landing/landing'
+import { Landing } from './pages/landing/Landing'
 
 function App() {
 
   return (
-    <>
-      <Landing />
-    </>
+    <Routes>
+      <Route path='/' element={<Landing />} />
+    </Routes>
   )
 }
 
