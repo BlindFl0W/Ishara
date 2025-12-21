@@ -1,10 +1,27 @@
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, HandMetal } from 'lucide-react'; // HandMetal as a placeholder for sign language icon
-import '../../styles/Auth.css';
+import { AuthLayout } from '../../components/AuthLayout';
+import { FormInput } from '../../components/FormInput';
+
+const LANGUAGES = [
+  { value: 'English', label: 'English' },
+  { value: 'Arabic', label: 'Arabic' },
+  { value: 'German', label: 'German' },
+];
+
+const SIGN_LANGUAGES = [
+  { value: 'asl', label: 'ASL (American Sign Language)' },
+  { value: 'arsl', label: 'ARSL (Arabic Sign Language)' },
+  { value: 'gsl', label: 'GSL (German Sign Language)' },
+];
+
+const FONT_SIZES = [
+  { value: 'small', label: 'Small' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'large', label: 'Large' },
+];
 
 const registerSchema = z.object({
   fullName: z.string().min(4, "Name must be more than 4 characters"),
@@ -24,7 +41,6 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 
 export function Register() {
   const navigate = useNavigate();
-  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -45,123 +61,69 @@ export function Register() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="logo" style={{ marginBottom: '24px' }}>
-        <Link to="/" className="logo-link" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          {/* Using Lucide icon instead of FontAwesome for consistency */}
-          <HandMetal size={32} strokeWidth={2.5} style={{ color: '#818cf8' }} />
-          <span>Ishara</span>
-        </Link>
-      </div>
+    <AuthLayout title="Create Account">
+      <form className="auth-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <FormInput
+          id="fullName"
+          label="Full Name"
+          type="text"
+          placeholder="Enter Your Full Name"
+          error={errors.fullName?.message}
+          registration={register("fullName")}
+        />
 
-      <div className="auth-container">
-        <div className="auth-header">
-          <h2>Create Account</h2>
-        </div>
+        <FormInput
+          id="email"
+          label="E-mail"
+          type="email"
+          placeholder="Enter Your E-mail"
+          error={errors.email?.message}
+          registration={register("email")}
+        />
 
-        <form 
-          className="auth-form" 
-          onSubmit={handleSubmit(onSubmit)} 
-          noValidate
-        >
-          {/* Full Name */}
-          <div className="form-group">
-            <label htmlFor="fullName">Full Name</label>
-            <div className="input-wrapper">
-              <input
-                id="fullName"
-                type="text"
-                placeholder="Enter Your Full Name"
-                className={errors.fullName ? "input-error" : ""}
-                {...register("fullName")}
-              />
-            </div>
-            {errors.fullName && <span className="error-msg">{errors.fullName.message}</span>}
-          </div>
+        <FormInput
+          id="password"
+          label="Password"
+          type="password"
+          placeholder="Create a Password"
+          error={errors.password?.message}
+          registration={register("password")}
+        />
 
-          {/* Email */}
-          <div className="form-group">
-            <label htmlFor="email">E-mail</label>
-            <div className="input-wrapper">
-              <input
-                id="email"
-                type="email"
-                placeholder="Enter Your E-mail"
-                className={errors.email ? "input-error" : ""}
-                {...register("email")}
-              />
-            </div>
-            {errors.email && <span className="error-msg">{errors.email.message}</span>}
-          </div>
+        <FormInput
+          id="language"
+          label="Preferred Language"
+          type="select"
+          options={LANGUAGES}
+          error={errors.language?.message}
+          registration={register("language")}
+        />
 
-          {/* Password */}
-          <div className="form-group">
-            <label htmlFor="password">Password</label>
-            <div className="input-wrapper has-icon-right">
-              <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder="Enter Your Password"
-                className={errors.password ? "input-error" : ""}
-                {...register("password")}
-              />
-              <button
-                type="button"
-                className="input-icon-right"
-                onClick={() => setShowPassword(!showPassword)}
-              >
-                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-              </button>
-            </div>
-            {errors.password && <span className="error-msg">{errors.password.message}</span>}
-          </div>
+        <FormInput
+          id="signLanguage"
+          label="Sign Language"
+          type="select"
+          options={SIGN_LANGUAGES}
+          error={errors.signLanguage?.message}
+          registration={register("signLanguage")}
+        />
 
-          {/* Select: Preferred Language */}
-          <div className="form-group">
-            <label htmlFor="language">Preferred Language</label>
-            <div className="input-wrapper">
-              <select id="language" {...register("language")}>
-                <option value="English">English</option>
-                <option value="Arabic">Arabic</option>
-                <option value="German">German</option>
-              </select>
-            </div>
-          </div>
+        <FormInput
+          id="fontSize"
+          label="Font Size"
+          type="select"
+          options={FONT_SIZES}
+          error={errors.fontSize?.message}
+          registration={register("fontSize")}
+        />
 
-          {/* Select: Sign Language */}
-          <div className="form-group">
-            <label htmlFor="signLanguage">Sign Language</label>
-            <div className="input-wrapper">
-              <select id="signLanguage" {...register("signLanguage")}>
-                <option value="asl">ASL (American Sign Language)</option>
-                <option value="arsl">ARSL (Arabic Sign Language)</option>
-                <option value="gsl">GSL (German Sign Language)</option>
-              </select>
-            </div>
-          </div>
+        <button type="submit" className="btn-submit">Sign Up</button>
+      </form>
 
-          {/* Select: Font Size */}
-          <div className="form-group">
-            <label htmlFor="fontSize">Font Size</label>
-            <div className="input-wrapper">
-              <select id="fontSize" {...register("fontSize")}>
-                <option value="small">Small</option>
-                <option value="normal">Normal</option>
-                <option value="large">Large</option>
-              </select>
-            </div>
-          </div>
-
-          <button type="submit" className="btn-submit">
-            Sign Up
-          </button>
-        </form>
-
-        <p className="auth-footer">
-          Already have an account?
-          <Link to="/login" className="link-primary">Login</Link>
-        </p>
-      </div>
-    </div>
+      <p className="auth-footer">
+        Already have an account? 
+        <Link to="/login" className="link-primary">Log In</Link>
+      </p>
+    </AuthLayout>
   );
 }
