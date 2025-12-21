@@ -1,0 +1,144 @@
+/* --- Configuration & State --- */
+let localStream = null;
+// DEFAULT STATE: OFF
+let isVideoEnabled = false;
+let isAudioEnabled = false;
+
+// DOM Elements
+const videoElement = document.getElementById("camera-stream");
+const cameraPlaceholder = document.getElementById("camera-placeholder");
+const micBtn = document.getElementById("mic-btn");
+const camBtn = document.getElementById("cam-btn");
+const avatarInitial = document.getElementById("avatar-initial");
+const nameInput = document.getElementById("display-name");
+
+/* --- Initialization --- */
+async function initLobby() {
+  updateUI(); // Set UI to "Off" state immediately
+
+  try {
+    // Request permissions to warm up devices
+    localStream = await navigator.mediaDevices.getUserMedia({
+      video: true,
+      audio: true,
+    });
+
+    // Attach stream object
+    videoElement.srcObject = localStream;
+
+    // IMMEDIATELY Apply the default "False" state to the hardware tracks
+    // This ensures the camera light turns off if we started as false
+    localStream
+      .getVideoTracks()
+      .forEach((track) => (track.enabled = isVideoEnabled));
+    localStream
+      .getAudioTracks()
+      .forEach((track) => (track.enabled = isAudioEnabled));
+  } catch (error) {
+    console.error("Error accessing media devices:", error);
+    // If permission denied, ensure UI reflects disabled state
+    isVideoEnabled = false;
+    isAudioEnabled = false;
+    updateUI();
+  }
+}
+
+/* --- Toggle Functions --- */
+
+function toggleMic() {
+  isAudioEnabled = !isAudioEnabled;
+
+  // Hardware Toggle
+  if (localStream) {
+    localStream
+      .getAudioTracks()
+      .forEach((track) => (track.enabled = isAudioEnabled));
+  }
+
+  updateUI();
+}
+
+function toggleCam() {
+  isVideoEnabled = !isVideoEnabled;
+
+  // Hardware Toggle
+  if (localStream) {
+    localStream
+      .getVideoTracks()
+      .forEach((track) => (track.enabled = isVideoEnabled));
+  }
+
+  updateUI();
+}
+
+/* --- UI Updates (Unified Icons) --- */
+function updateUI() {
+  // 1. Microphone UI
+  if (isAudioEnabled) {
+    // Enabled State (White Icon)
+    micBtn.classList.remove("disabled");
+    micBtn.classList.add("enabled");
+    micBtn.setAttribute("data-tooltip", "Mute");
+    micBtn.innerHTML = `
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M10 15.833V18.333" stroke="#FAFBFC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M15.8332 8.33301V9.99967C15.8332 11.5468 15.2186 13.0305 14.1246 14.1245C13.0307 15.2184 11.5469 15.833 9.99984 15.833C8.45274 15.833 6.96901 15.2184 5.87505 14.1245C4.78109 13.0305 4.1665 11.5468 4.1665 9.99967V8.33301" stroke="#FAFBFC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M12.5 4.16699C12.5 2.78628 11.3807 1.66699 10 1.66699C8.61929 1.66699 7.5 2.78628 7.5 4.16699V10.0003C7.5 11.381 8.61929 12.5003 10 12.5003C11.3807 12.5003 12.5 11.381 12.5 10.0003V4.16699Z" stroke="#FAFBFC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+  } else {
+    // Disabled State (Red Slashed Icon)
+    micBtn.classList.remove("enabled");
+    micBtn.classList.add("disabled");
+    micBtn.setAttribute("data-tooltip", "Unmute");
+    micBtn.innerHTML = `
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 19V22" stroke="#FAFBFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M14.9998 9.33999V4.99999C14.9958 4.32636 14.7651 3.6737 14.345 3.14711C13.9249 2.62053 13.3397 2.25066 12.6838 2.09708C12.0279 1.94349 11.3394 2.01514 10.7292 2.30046C10.119 2.58579 9.62253 3.06819 9.31982 3.66999" stroke="#FAFBFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M16.95 16.95C15.971 17.9291 14.7237 18.5958 13.3658 18.866C12.0078 19.1361 10.6003 18.9975 9.32115 18.4676C8.042 17.9378 6.94872 17.0405 6.17955 15.8893C5.41039 14.738 4.9999 13.3845 5 12V10" stroke="#FAFBFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M18.8901 13.23C18.963 12.824 18.9998 12.4124 19.0001 12V10" stroke="#FAFBFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M2 2L22 22" stroke="#FAFBFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M9 9V12C9.00052 12.593 9.17675 13.1725 9.50643 13.6653C9.83611 14.1582 10.3045 14.5423 10.8523 14.7691C11.4002 14.996 12.0029 15.0554 12.5845 14.9399C13.1661 14.8243 13.7005 14.539 14.12 14.12" stroke="#FAFBFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+  }
+
+  // 2. Camera UI
+  if (isVideoEnabled) {
+    // Enabled State (White Icon)
+    camBtn.classList.remove("disabled");
+    camBtn.classList.add("enabled");
+    camBtn.setAttribute("data-tooltip", "Close Camera");
+    videoElement.classList.remove("hidden");
+    cameraPlaceholder.classList.add("hidden");
+
+    camBtn.innerHTML = `
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M13.3335 10.8334L17.686 13.7351C17.7487 13.7768 17.8216 13.8008 17.8969 13.8044C17.9722 13.808 18.0471 13.7911 18.1135 13.7555C18.1799 13.7199 18.2355 13.667 18.2742 13.6024C18.313 13.5377 18.3335 13.4638 18.3335 13.3884V6.55839C18.3335 6.48508 18.3142 6.41306 18.2775 6.3496C18.2408 6.28614 18.188 6.23349 18.1244 6.19697C18.0608 6.16045 17.9887 6.14136 17.9154 6.1416C17.8421 6.14185 17.7702 6.16144 17.7068 6.19839L13.3335 8.75006" stroke="#FAFBFC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M11.6665 5H3.33317C2.4127 5 1.6665 5.74619 1.6665 6.66667V13.3333C1.6665 14.2538 2.4127 15 3.33317 15H11.6665C12.587 15 13.3332 14.2538 13.3332 13.3333V6.66667C13.3332 5.74619 12.587 5 11.6665 5Z" stroke="#FAFBFC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+  } else {
+    // Disabled State (Red Slashed Icon)
+    camBtn.classList.remove("enabled");
+    camBtn.classList.add("disabled");
+    camBtn.setAttribute("data-tooltip", "Open Camera");
+    videoElement.classList.add("hidden");
+    cameraPlaceholder.classList.remove("hidden");
+
+    camBtn.innerHTML = `
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M10.6602 6H14.0002C14.5306 6 15.0393 6.21071 15.4144 6.58579C15.7894 6.96086 16.0002 7.46957 16.0002 8V10.5L21.2482 7.438C21.3241 7.39366 21.4105 7.37015 21.4985 7.36985C21.5864 7.36956 21.6729 7.39248 21.7492 7.4363C21.8255 7.48012 21.8889 7.5433 21.9329 7.61945C21.977 7.6956 22.0002 7.78202 22.0002 7.87V16.066" stroke="#FAFBFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M16 16C16 16.5304 15.7893 17.0391 15.4142 17.4142C15.0391 17.7893 14.5304 18 14 18H4C3.46957 18 2.96086 17.7893 2.58579 17.4142C2.21071 17.0391 2 16.5304 2 16V8C2 7.46957 2.21071 6.96086 2.58579 6.58579C2.96086 6.21071 3.46957 6 4 6H6" stroke="#FAFBFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M2 2L22 22" stroke="#FAFBFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+  }
+}
+
+// Update Avatar Initial
+function updateAvatar() {
+  const name = nameInput.value;
+  if (name.length > 0) {
+    avatarInitial.innerText = name[0].toUpperCase();
+  }
+}
+
+// Initialize on load
+window.addEventListener("DOMContentLoaded", initLobby);
