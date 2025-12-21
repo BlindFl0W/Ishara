@@ -1,0 +1,26 @@
+html {
+  scroll-behavior: smooth;
+}
+
+a {
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.landing-page {
+  padding-top: 100px;
+}
+
+/* --- 5. Mobile Responsiveness --- */
+@media (max-width: 900px) {
+  .landing-page {
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .btn {
+    flex: 1;
+    justify-content: center;
+  }
+}

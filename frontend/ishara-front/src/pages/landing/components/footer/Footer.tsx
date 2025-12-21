@@ -1,0 +1,58 @@
+import './footer.css';
+
+const Footer = () => {
+  return (
+    <footer>
+      <div className="footer-inner">
+
+        <div className="footer-top">
+
+          <div className="footer-brand">
+            <div className="footer-logo">
+              <a href="#" className="logo-link">Ishara</a>
+            </div>
+            <p className="text-secondary">Breaking language barriers with AI-powered translation for everyone, everywhere.</p>
+          </div>
+
+          <nav className="footer-nav-grid">
+            <div className="footer-col">
+              <h4>Product</h4>
+              <a href="#features">Features</a>
+              <a href="#">Pricing</a>
+              <a href="#">Download</a>
+              <a href="#">Changelog</a>
+            </div>
+
+            <div className="footer-col">
+              <h4>Company</h4>
+              <a href="#">About us</a>
+              <a href="#">Careers</a>
+              <a href="#">Contact</a>
+              <a href="#">Blog</a>
+            </div>
+
+            <div className="footer-col">
+              <h4>Legal</h4>
+              <a href="#">Privacy Policy</a>
+              <a href="#">Terms of Service</a>
+              <a href="#">Cookie Policy</a>
+            </div>
+          </nav>
+        </div>
+
+        <div className="footer-bottom">
+          <p className="text-secondary">&copy; 2024 App Name. All rights reserved.</p>
+
+          <div className="social-links">
+            <a href="#" aria-label="Twitter">Twitter</a>
+            <a href="#" aria-label="LinkedIn">LinkedIn</a>
+            <a href="#" aria-label="Instagram">Instagram</a>
+          </div>
+        </div>
+
+      </div>
+    </footer>
+  );
+};
+
+export default Footer;
