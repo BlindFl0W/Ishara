@@ -1,0 +1,333 @@
+:root {
+  --bg-app: #151616;
+  --bg-card: rgba(39, 40, 43, 0.7);
+  --border-color: rgba(255, 255, 255, 0.1);
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --text-main: #ffffff;
+  --text-muted: #9ca3af;
+  --danger: #ef4444;
+  --success: #22c55e;
+
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Poppins", sans-serif;
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  height: 100vh; /* Fixed height */
+  overflow: hidden; /* No scrollbar */
+  position: relative;
+}
+
+/* Background Effects */
+.glow-orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(90px);
+  z-index: -1;
+  opacity: 0.3;
+}
+.orb-1 {
+  width: 400px;
+  height: 400px;
+  background: var(--primary);
+  top: -100px;
+  left: -100px;
+}
+.orb-2 {
+  width: 300px;
+  height: 300px;
+  background: #ec4899;
+  bottom: -50px;
+  right: -50px;
+}
+
+.app-container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Header */
+.page-header {
+  height: 80px;
+  display: flex;
+  align-items: center;
+}
+
+.logo-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-size: 24px;
+  font-weight: 700;
+  color: white;
+}
+.logo-link i {
+  color: var(--primary);
+}
+
+/* Main Content Centered */
+.main-content {
+  flex: 1;
+  display: flex;
+  align-items: center; /* Vertical Center */
+  flex-direction: column; /* Stacks button above grid */
+  justify-content: center;
+  padding-bottom: 40px;
+}
+
+/* --- Navigation Bar --- */
+.nav-bar {
+  width: 100%;
+  max-width: 100%;
+  margin-bottom: 24px; /* Space between button and grid */
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* --- Back Button Styling --- */
+.btn-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted); /* Grey by default */
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  padding: 8px 0; /* Increase clickable area */
+}
+
+.btn-back svg {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.2s ease;
+}
+
+/* Hover Effects */
+.btn-back:hover {
+  color: var(--text-main); /* White on hover */
+}
+
+.btn-back:hover svg {
+  transform: translateX(-4px); /* Arrow slides left */
+}
+
+.setup-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 40px;
+  width: 100%;
+  max-height: 500px; /* Constrain height */
+}
+
+/* --- Video Card --- */
+.video-preview-card {
+  width: 100%;
+  background: #000;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+  position: relative;
+  aspect-ratio: 16/9; /* Enforce Ratio */
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+}
+
+.video-wrapper {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  background: #121212;
+}
+
+/* IMPORTANT: Feed and Placeholder scale identically */
+.camera-feed,
+.camera-placeholder {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  object-fit: cover;
+}
+
+.camera-feed {
+  transform: scaleX(-1);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.camera-placeholder {
+  background: #1a1a1a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  z-index: 2;
+}
+
+.avatar-preview {
+  width: 100px;
+  height: 100px;
+  background: var(--bg-card);
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+/* Controls Overlay */
+.media-controls-overlay {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  padding: 8px 16px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.control-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+/* Matches your Room Styles */
+.control-btn.enabled {
+  background-color: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.control-btn.enabled:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.control-btn.disabled {
+  background-color: var(--danger);
+  color: white;
+}
+.control-btn.disabled:hover {
+  background-color: #d32f2f;
+}
+
+/* --- Join Options --- */
+.join-options-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+}
+
+.card-header h2 {
+  font-size: 28px;
+  margin-bottom: 4px;
+}
+.card-header p {
+  color: var(--text-muted);
+}
+
+.input-wrapper input {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border-color);
+  padding: 14px;
+  border-radius: 12px;
+  color: white;
+  font-size: 16px;
+  outline: none;
+}
+.input-wrapper input:focus {
+  border-color: var(--primary);
+}
+
+.device-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+}
+.device-row select {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+.device-row select option {
+  background: #222;
+}
+
+.btn--full {
+  width: 100%;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: white;
+  text-align: center;
+  font-weight: 600;
+  margin-top: auto;
+  transition: 0.2s;
+  text-decoration: none;
+}
+.btn--full:hover {
+  background: var(--primary-hover);
+  transform: translateY(-2px);
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  body {
+    height: auto;
+    overflow-y: auto;
+  }
+  .setup-grid {
+    grid-template-columns: 1fr;
+    max-height: none;
+  }
+  .video-preview-card {
+    aspect-ratio: 16/9;
+  }
+}
