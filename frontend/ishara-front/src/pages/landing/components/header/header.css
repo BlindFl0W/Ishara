@@ -76,15 +76,20 @@ header {
     height: auto;
   }
 
-  .logo, 
+  .header-inner .logo, 
   .header-nav, 
-  .header-actions {
+  .header-inner .header-actions {
     justify-self: auto; 
     width: 100%;
-    justify-content: center; /* Center align everything on mobile */
+    justify-content: center;
   }
 
-  .logo {
+  .header-inner .logo {
     text-align: center;
+  }
+
+  .header-inner .header-actions .btn {
+    flex: 1;
+    justify-content: center;
   }
 }

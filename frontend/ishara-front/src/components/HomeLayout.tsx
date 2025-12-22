@@ -1,6 +1,6 @@
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
-import '../styles/HomeLayout.css';
+import '../styles/Home.css';
 
 export function HomeLayout() {
   return (
