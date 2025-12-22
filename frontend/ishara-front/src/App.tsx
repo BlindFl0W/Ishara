@@ -3,6 +3,7 @@ import { Landing } from './pages/landing/Landing'
 import { Login } from './pages/login/Login'
 import { Register } from './pages/register/Register'
 import { ForgotPassword } from './pages/forgot-password/ForgotPassword'
+import { HomeLayout } from './components/HomeLayout'
 import './App.css'
 
 function App() {
@@ -13,6 +14,10 @@ function App() {
       <Route path='/login' element={<Login />} />
       <Route path='/register' element={<Register />} />
       <Route path='/forgot-password' element={<ForgotPassword />} />
+
+      <Route path="/home" element={<HomeLayout />}>
+
+      </Route>
     </Routes>
   )
 }

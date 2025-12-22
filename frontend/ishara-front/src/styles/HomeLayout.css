@@ -1,0 +1,14 @@
+.app-container {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) 1fr;
+  height: 100vh;
+}
+
+.main-content {
+  overflow-y: auto;
+  /* Internal scrolling */
+  padding: 40px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
