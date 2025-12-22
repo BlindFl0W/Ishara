@@ -1,3 +1,4 @@
+import { Logo } from '../../../../components/Logo';
 import './footer.css';
 
 const Footer = () => {
@@ -8,9 +9,7 @@ const Footer = () => {
         <div className="footer-top">
 
           <div className="footer-brand">
-            <div className="footer-logo">
-              <a href="#" className="logo-link">Ishara</a>
-            </div>
+            <Logo to='/'  style={{ justifyContent: "flex-start" }}/>
             <p className="text-secondary">Breaking language barriers with AI-powered translation for everyone, everywhere.</p>
           </div>
 

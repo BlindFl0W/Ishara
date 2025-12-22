@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link } from 'react-router-dom';
 import { KeyRound, Mail, ArrowLeft } from 'lucide-react';
+import { Logo } from '../../components/Logo';
 import '../../styles/Auth.css';
 
 const forgotPasswordSchema = z.object({
@@ -27,12 +28,10 @@ export function ForgotPassword() {
 
   return (
     <div className="auth-page">
-      <div className="logo" style={{ marginBottom: '24px' }}>
-        <Link to="/" className="logo-link">Ishara</Link>
-      </div>
+      <Logo to='/' style={{ marginBottom: '24px', flexDirection: 'column' }} />
 
       <div className="auth-container" style={{ alignItems: 'center', textAlign: 'center' }}>
-        
+
         {/* Icon Circle */}
         <div className="icon-circle">
           <KeyRound size={28} />
@@ -43,8 +42,8 @@ export function ForgotPassword() {
           <p className="auth-subtext">No worries, we'll send you reset instructions.</p>
         </div>
 
-        <form 
-          className="auth-form" 
+        <form
+          className="auth-form"
           onSubmit={handleSubmit(onSubmit)}
           noValidate
         >

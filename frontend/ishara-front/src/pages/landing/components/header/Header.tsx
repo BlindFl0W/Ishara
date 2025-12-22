@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../button/Button';
 import './header.css'
+import { Logo } from '../../../../components/Logo';
 
 const Header = () => {
   const navigate = useNavigate();
@@ -8,9 +9,7 @@ const Header = () => {
   return (
     <header>
       <div className="header-inner">
-        <div className="logo">
-          <a href="#" className="logo-link">Ishara</a>
-        </div>
+        <Logo to='/' />
 
         <nav className="header-nav">
           <a href="#features">Features</a>

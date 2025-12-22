@@ -1,6 +1,6 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import '../styles/Auth.css';
+import { Logo } from './Logo';
 
 interface AuthLayoutProps {
   title: string;
@@ -12,11 +12,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
   return (
     <div className="auth-page">
       {/* Shared Logo */}
-      <div className="logo" style={{ marginBottom: '24px' }}>
-        <Link to="/" className="logo-link" style={{ fontSize: '28px' }}>
-          <span>Ishara</span>
-        </Link>
-      </div>
+      <Logo to="/" style={{ marginBottom: '24px', flexDirection: 'column' }} />
 
       {/* Shared Card Container */}
       <div className="auth-container">
