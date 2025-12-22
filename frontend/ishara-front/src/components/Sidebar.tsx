@@ -5,11 +5,11 @@ import "../styles/Sidebar.css";
 export function Sidebar() {
   return (
     <aside className="sidebar">
-      <Logo to="/" />
+      <Logo to="/home" style={{ paddingLeft: '24px' }} />
 
       <nav className="nav-list">
         <NavLink
-          to="/dashboard"
+          to="/home"
           end
           className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
         >
@@ -41,7 +41,7 @@ export function Sidebar() {
         </NavLink>
 
         <NavLink
-          to="/upload"
+          to="/home/upload"
           className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
         >
           <svg
@@ -76,7 +76,7 @@ export function Sidebar() {
         </NavLink>
 
         <NavLink
-          to="/profile"
+          to="/home/profile"
           className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
         >
           <svg
@@ -99,7 +99,7 @@ export function Sidebar() {
         </NavLink>
 
         <NavLink
-          to="/settings"
+          to="/home/settings"
           className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
         >
           <svg

@@ -2,6 +2,7 @@
   display: grid;
   grid-template-columns: var(--sidebar-width) 1fr;
   height: 100vh;
+  overflow: hidden;
 }
 
 .main-content {
@@ -11,4 +12,31 @@
   display: flex;
   flex-direction: column;
   gap: 40px;
+}
+
+/* Tablet (Portrait) */
+@media (max-width: 1024px) {
+  .main-content {
+    padding: 30px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+  .app-container {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  /* Main content takes full height minus nav bar */
+  .main-content {
+    order: 1;
+    /* Content above nav */
+    flex: 1;
+    padding: 20px;
+    padding-bottom: 90px;
+    /* Space for fixed nav */
+    width: 100%;
+  }
 }

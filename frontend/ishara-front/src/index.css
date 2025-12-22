@@ -105,3 +105,10 @@ input:-webkit-autofill:active {
   -webkit-text-fill-color: var(--text-primary) !important;
   transition: background-color 5000s ease-in-out 0s;
 }
+
+@media (max-width: 1024px) {
+  :root {
+    --sidebar-width: 80px;
+    /* Collapse sidebar */
+  }
+}

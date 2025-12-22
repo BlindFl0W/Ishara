@@ -4,6 +4,7 @@ import { Login } from './pages/login/Login'
 import { Register } from './pages/register/Register'
 import { ForgotPassword } from './pages/forgot-password/ForgotPassword'
 import { HomeLayout } from './components/HomeLayout'
+import { DashBoard } from './pages/dashboard/DashBoard'
 import './App.css'
 
 function App() {
@@ -16,7 +17,7 @@ function App() {
       <Route path='/forgot-password' element={<ForgotPassword />} />
 
       <Route path="/home" element={<HomeLayout />}>
-
+        <Route index element={<DashBoard />} />
       </Route>
     </Routes>
   )

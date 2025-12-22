@@ -1,0 +1,70 @@
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  transition: transform 0.1s ease, background-color 0.2s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn--primary {
+  background-color: var(--primary);
+  color: #fff;
+  padding: 0 16px;
+  height: 48px;
+  gap: 6px;
+  font-size: 16px;
+}
+
+.btn--primary:hover {
+  background-color: var(--primary-hover);
+}
+
+.btn--join {
+  background-color: transparent;
+  font-size: 18px;
+  color: var(--text-muted);
+  height: 48px;
+  padding: 0 16px;
+  cursor: default;
+}
+
+.btn--join.active {
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.btn--join.active:hover {
+  background-color: rgba(79, 70, 229, 0.1);
+}
+
+.btn--join:disabled {
+  pointer-events: none;
+}
+
+.btn--secondary {
+  background-color: #3f4045;
+  color: #fff;
+  padding: 8px 24px;
+  font-size: 14px;
+}
+
+.btn--secondary:hover {
+  background-color: #4d5159;
+}
+
+.btn--secondary.available {
+  background-color: var(--primary);
+}
+
+.btn--secondary.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: transparent;
+  border: 1px solid #3f4045;
+}
