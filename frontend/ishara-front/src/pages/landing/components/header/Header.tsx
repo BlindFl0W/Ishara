@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../button/Button';
 import { Logo } from '../../../../components/Logo';
@@ -5,31 +6,84 @@ import styles from './Header.module.css'
 
 const Header = () => {
   const navigate = useNavigate();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  // Close sidebar when clicking escape key
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, []);
+
+  // Auto-close menu if screen becomes Desktop (>900px)
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth > 900 && isMenuOpen) {
+        setIsMenuOpen(false);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [isMenuOpen]);
+
+  const closeMenu = () => setIsMenuOpen(false);
 
   return (
-    <header>
-      <div className={styles['header-inner']}>
-        <Logo to='/' />
+    <nav className={styles['nav-container']}>
+      <Logo to='/' />
 
-        <nav className={styles['header-nav']}>
-          <a href="#features">Features</a>
-          <a href="#">About us</a>
-          <a href="#">Pricing</a>
-        </nav>
+      <button
+        className={styles['hamburger-btn']}
+        onClick={() => setIsMenuOpen(true)}
+        aria-label="Open menu"
+        aria-expanded={isMenuOpen}
+      >
+        <MenuIcon />
+      </button>
 
-        <div className={styles['header-actions']}>
+      <div
+          className={`${styles.overlay} ${isMenuOpen ? styles.open : ''}`}
+          onClick={closeMenu}
+          aria-hidden="true"
+      />
+
+      <div
+        className={`${styles.sidebar} ${isMenuOpen ? styles.open : ''}`}
+        // @ts-ignore
+        inert={isMenuOpen ? undefined : ""}
+      >
+        <div className={styles['sidebar-header']}>
+          <span>Welcome!</span>
+          <button
+              className={styles['close-btn']}
+              onClick={closeMenu}
+              aria-label="Close menu"
+          >
+            <CloseIcon />
+          </button>
+        </div>
+
+        <ul className={styles['nav-list']}>
+          <li><a href="#features" onClick={closeMenu}>Features</a></li>
+          <li><a href="#" onClick={closeMenu}>About us</a></li>
+          <li><a href="#" onClick={closeMenu}>Pricing</a></li>
+        </ul>
+
+        <div className={styles['nav-buttons']}>
           <Button className="log-in" onClick={() => navigate('/login')}>
-            <LoginIcon />
+            <LoginIcon/>
             <span>Log in</span>
           </Button>
 
           <Button className="sign-up" onClick={() => navigate('/register')}>
-            <SignUpIcon />
+            <SignUpIcon/>
             <span>Sign up</span>
           </Button>
         </div>
       </div>
-    </header>
+    </nav>
   );
 };
 
@@ -66,4 +120,19 @@ const SignUpIcon = () => (
       d="M11.9902 22.5599C9.95016 22.5599 8.02016 22.0299 6.56016 21.0499C5.17016 20.1199 4.41016 18.8499 4.41016 17.4799C4.41016 16.1099 5.18016 14.8499 6.56016 13.9299C9.55016 11.9299 14.4102 11.9299 17.4002 13.9299C17.7402 14.1599 17.8402 14.6299 17.6102 14.9699C17.3802 15.3199 16.9102 15.4099 16.5702 15.1799C14.0802 13.5199 9.88016 13.5199 7.39016 15.1799C6.43016 15.8199 5.91016 16.6299 5.91016 17.4799C5.91016 18.3299 6.43016 19.1599 7.39016 19.7999C8.60016 20.6099 10.2302 21.0499 11.9802 21.0499C12.3902 21.0499 12.7302 21.3899 12.7302 21.7999C12.7302 22.2099 12.4002 22.5599 11.9902 22.5599Z"
       fill="currentColor" />
   </svg>
+);
+
+const MenuIcon = () => (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+);
+
+const CloseIcon = () => (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18"></line>
+      <line x1="6" y1="6" x2="18" y2="18"></line>
+    </svg>
 );

@@ -67,6 +67,8 @@
 
   --container-padding: 5rem;
   --mobile-padding: 1.25rem;
+
+  --scrollbar-width: 0px;
 }
 
 *, *::before, *::after {

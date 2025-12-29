@@ -18,6 +18,6 @@ a {
 /* --- 5. Mobile Responsiveness --- */
 @media (max-width: 900px) {
   .landing-page {
-    padding-top: 0;
+    /*padding-top: 0;*/
   }
 }
