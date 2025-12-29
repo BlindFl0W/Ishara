@@ -4,7 +4,7 @@
   /* Darker subtle border */
   display: flex;
   flex-direction: column;
-  padding: 2rem 0px;
+  padding: 2rem 0;
   gap: 2.5rem;
 }
 
