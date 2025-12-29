@@ -1,8 +1,8 @@
 .logo {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 28px;
+  gap: 0.5rem;
+  font-size: 1.75rem;
   font-weight: 700;
   background: linear-gradient(90deg, #4F46E5 0%, #818cf8 50%, #4F46E5 100%);
   background-size: 200% auto;

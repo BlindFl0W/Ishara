@@ -21,8 +21,8 @@ header {
   width: 100%;
   
   /* MATCHING THE MAIN CONTAINER */
-  max-width: 1440px; 
-  padding: 20px min(80px, 5%);
+  max-width: 90rem;
+  padding: 1.25rem min(5rem, 5%);
 
   /* Grid Layout (moved from header) */
   display: grid;
@@ -35,7 +35,7 @@ header {
   display: flex;
   align-items: center;
   white-space: nowrap;
-  gap: 24px;
+  gap: 1.5rem;
 }
 
 .header-nav a:hover,
@@ -47,7 +47,7 @@ header {
   justify-self: end;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 1rem;
 }
 
 @media (max-width: 900px) {
@@ -61,14 +61,14 @@ header {
   .header-inner {
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    padding: 20px 40px;
+    gap: 1.25rem;
+    padding: 1.25rem 2.5rem;
   }
 }
 
 @media (max-width: 768px) {
   .header-inner {
-    gap: 24px;
+    gap: 1.5rem;
     height: auto;
   }
 

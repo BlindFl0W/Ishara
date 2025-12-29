@@ -8,16 +8,16 @@
 .main-content {
   overflow-y: auto;
   /* Internal scrolling */
-  padding: 40px 60px;
+  padding: 2.5rem 3.75rem;
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  gap: 2.5rem;
 }
 
 /* Tablet (Portrait) */
 @media (max-width: 1024px) {
   .main-content {
-    padding: 30px;
+    padding: 1.875rem;
   }
 }
 
@@ -34,8 +34,8 @@
     order: 1;
     /* Content above nav */
     flex: 1;
-    padding: 20px;
-    padding-bottom: 90px;
+    padding: 1.25rem;
+    padding-bottom: 5.625rem;
     /* Space for fixed nav */
     width: 100%;
   }

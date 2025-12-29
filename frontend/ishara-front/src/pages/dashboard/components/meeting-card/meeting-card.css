@@ -1,7 +1,7 @@
 .meeting-card {
   background-color: var(--bg-card);
   border-radius: var(--radius-md);
-  padding: 20px;
+  padding: 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -9,19 +9,19 @@
 }
 
 .meeting-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-0.125rem);
 }
 
 .card-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 1rem;
 }
 
 .icon-box {
   background-color: var(--bg-app);
-  width: 48px;
-  height: 48px;
+  width: 3rem;
+  height: 3rem;
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
@@ -32,16 +32,16 @@
 .meeting-info {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0.25rem;
 }
 
 .meeting-info h3 {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 500;
 }
 
 .meeting-date {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--text-secondary);
   font-weight: 300;
 }
@@ -51,7 +51,7 @@
   .meeting-card {
     flex-direction: column;
     align-items: flex-start;
-    gap: 16px;
+    gap: 1rem;
   }
 
   .meeting-card .btn--secondary {

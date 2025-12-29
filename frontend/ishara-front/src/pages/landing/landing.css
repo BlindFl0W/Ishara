@@ -3,12 +3,12 @@ html {
 }
 
 a {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 400;
 }
 
 .landing-page {
-  padding-top: 100px;
+  padding-top: 6.25rem;
 }
 
 .text-secondary {

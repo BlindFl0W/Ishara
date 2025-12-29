@@ -1,12 +1,12 @@
 /* --- 5. Meetings Section --- */
 .meetings-section h2 {
-  font-size: 20px;
-  margin-bottom: 20px;
+  font-size: 1.25rem;
+  margin-bottom: 1.25rem;
   font-weight: 500;
 }
 
 .meetings-grid {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 1rem;
 }
