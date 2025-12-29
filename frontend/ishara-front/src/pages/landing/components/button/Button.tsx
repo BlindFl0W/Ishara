@@ -1,4 +1,6 @@
-import './button.css'
+import './Button.module.css'
+import React from "react";
+import styles from "./Button.module.css";
 
 interface ButtonProps {
   children: React.ReactNode;
@@ -16,7 +18,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`btn ${className}`.trim()}
+      className={`${styles.btn} ${className}`.trim()}
       {...props}
     >
       {children}

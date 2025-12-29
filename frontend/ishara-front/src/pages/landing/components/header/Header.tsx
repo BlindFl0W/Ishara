@@ -1,23 +1,23 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../button/Button';
 import { Logo } from '../../../../components/Logo';
-import './header.css'
+import styles from './Header.module.css'
 
 const Header = () => {
   const navigate = useNavigate();
 
   return (
     <header>
-      <div className="header-inner">
+      <div className={styles['header-inner']}>
         <Logo to='/' />
 
-        <nav className="header-nav">
+        <nav className={styles['header-nav']}>
           <a href="#features">Features</a>
           <a href="#">About us</a>
           <a href="#">Pricing</a>
         </nav>
 
-        <div className="header-actions">
+        <div className={styles['header-actions']}>
           <Button className="log-in" onClick={() => navigate('/login')}>
             <LoginIcon />
             <span>Log in</span>

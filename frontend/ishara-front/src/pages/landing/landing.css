@@ -11,6 +11,10 @@ a {
   padding-top: 100px;
 }
 
+.text-secondary {
+  color: var(--text-secondary);
+}
+
 /* --- 5. Mobile Responsiveness --- */
 @media (max-width: 900px) {
   .landing-page {

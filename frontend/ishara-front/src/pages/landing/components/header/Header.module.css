@@ -11,9 +11,6 @@ header {
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-color);
   
-  /* Remove padding here so we can control it in the inner container */
-  padding: 0;
-  
   /* Center the inner container */
   display: flex;
   justify-content: center;
@@ -25,8 +22,8 @@ header {
   
   /* MATCHING THE MAIN CONTAINER */
   max-width: 1440px; 
-  padding: 20px 80px; /* Uses the shared variable (80px) */
-  
+  padding: 20px min(80px, 5%);
+
   /* Grid Layout (moved from header) */
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -43,7 +40,7 @@ header {
 
 .header-nav a:hover,
 .header-nav a:active {
-  color: var(--primary);
+  color: var(--color-primary-600);
 }
 
 .header-actions {
@@ -72,13 +69,12 @@ header {
 @media (max-width: 768px) {
   .header-inner {
     gap: 24px;
-    padding: 20px 20px;
     height: auto;
   }
 
-  .header-inner .logo, 
+  .logo,
   .header-nav, 
-  .header-inner .header-actions {
+  .header-actions {
     justify-self: auto; 
     width: 100%;
     justify-content: center;
@@ -88,7 +84,7 @@ header {
     text-align: center;
   }
 
-  .header-inner .header-actions .btn {
+  .header-actions > button {
     flex: 1;
     justify-content: center;
   }

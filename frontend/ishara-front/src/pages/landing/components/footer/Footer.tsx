@@ -1,20 +1,20 @@
 import { Logo } from '../../../../components/Logo';
-import './footer.css';
+import styles from './Footer.module.css';
 
 const Footer = () => {
   return (
     <footer>
-      <div className="footer-inner">
+      <div className={styles['footer-container']}>
 
-        <div className="footer-top">
+        <div className={styles['footer-top']}>
 
-          <div className="footer-brand">
-            <Logo to='/'  style={{ justifyContent: "flex-start" }}/>
+          <div className={styles['footer-brand']}>
+            <Logo to='/' />
             <p className="text-secondary">Breaking language barriers with AI-powered translation for everyone, everywhere.</p>
           </div>
 
-          <nav className="footer-nav-grid">
-            <div className="footer-col">
+          <nav className={styles['footer-nav-grid']}>
+            <div className={styles['footer-col']}>
               <h4>Product</h4>
               <a href="#features">Features</a>
               <a href="#">Pricing</a>
@@ -22,7 +22,7 @@ const Footer = () => {
               <a href="#">Changelog</a>
             </div>
 
-            <div className="footer-col">
+            <div className={styles['footer-col']}>
               <h4>Company</h4>
               <a href="#">About us</a>
               <a href="#">Careers</a>
@@ -30,7 +30,7 @@ const Footer = () => {
               <a href="#">Blog</a>
             </div>
 
-            <div className="footer-col">
+            <div className={styles['footer-col']}>
               <h4>Legal</h4>
               <a href="#">Privacy Policy</a>
               <a href="#">Terms of Service</a>
@@ -39,10 +39,10 @@ const Footer = () => {
           </nav>
         </div>
 
-        <div className="footer-bottom">
+        <div className={styles['footer-bottom']}>
           <p className="text-secondary">&copy; 2024 App Name. All rights reserved.</p>
 
-          <div className="social-links">
+          <div className={styles['social-links']}>
             <a href="#" aria-label="Twitter">Twitter</a>
             <a href="#" aria-label="LinkedIn">LinkedIn</a>
             <a href="#" aria-label="Instagram">Instagram</a>

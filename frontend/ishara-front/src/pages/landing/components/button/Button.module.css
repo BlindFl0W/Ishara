@@ -14,23 +14,19 @@
   font-family: inherit;
 }
 
-.log-in:hover {
+:global(.log-in:hover) {
   background-color: var(--hover-bg);
 }
 
-.sign-up {
-  background-color: var(--primary);
+:global(.sign-up) {
+  background-color: var(--color-primary-600);
 }
 
-.sign-up:hover {
-  background-color: var(--primary-hover);
+:global(.sign-up:hover) {
+  background-color: var(--color-primary-700);
 }
 
-.sign-up {
-  background-color: var(--primary);
-}
-
-.btn-large {
+:global(.btn-large) {
   padding: 12px 40px;
   font-size: 18px;
 }

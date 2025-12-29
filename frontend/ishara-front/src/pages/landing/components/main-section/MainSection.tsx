@@ -1,14 +1,14 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../button/Button';
-import './main-section.css'
 import { FeatureCard } from '../feature-card/FeatureCard';
+import styles from  './MainSection.module.css'
 
 const MainSection = () => {
   const navigate = useNavigate();
 
   return (
-    <main className="main-container">
-      <section className="hero">
+    <main className={styles['main-container']}>
+      <section className={styles.hero}>
         <h1>Hear Signs. See Speech.</h1>
         <p>AI-powered translation that helps everyone communicate effortlessly and naturally.</p>
         <Button className="sign-up btn-large" onClick={() => navigate('/register')}>
@@ -16,9 +16,9 @@ const MainSection = () => {
         </Button>
       </section>
 
-      <section className="features" id="features">
+      <section className={styles.features} id="features">
         <h2>Unlock Seamless Communication</h2>
-        <div className="feature-grid">
+        <div className={styles['features-grid']}>
           {featuresData.map((feature, index) => (
             <FeatureCard
               key={index}
@@ -30,14 +30,16 @@ const MainSection = () => {
         </div>
       </section>
 
-      <section className="mission">
-        <div className="mission-text">
+      <section className={styles.mission}>
+        <div className={styles['mission-text']}>
           <h2>Our Mission: Bridging Every Divide</h2>
-          <p className="text-secondary">We aim to create a world where communication is universal and inclusive. Our
+          <p className="text-secondary">
+            We aim to create a world where communication is universal and inclusive. Our
             technology empowers individuals to interact without limitations—connecting communities, strengthening
-            relationships, and bridging communication gaps through intelligent, human‑centered solutions.</p>
+            relationships, and bridging communication gaps through intelligent, human‑centered solutions.
+          </p>
         </div>
-        <div className="mission-img">
+        <div className={styles['mission-img']}>
         </div>
       </section>
     </main>

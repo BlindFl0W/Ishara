@@ -1,5 +1,5 @@
 import React from 'react';
-import './feature-card.css';
+import styles from './FeatureCard.module.css';
 
 interface FeatureCardProps {
   title: string;
@@ -9,7 +9,7 @@ interface FeatureCardProps {
 
 export function FeatureCard({ title, description, icon }: FeatureCardProps) {
   return (
-    <article className="feature-box">
+    <article className={styles['feature-box']}>
       {icon}
       <h3>{title}</h3>
       <p className="text-secondary">{description}</p>

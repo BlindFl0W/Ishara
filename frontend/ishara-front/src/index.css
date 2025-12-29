@@ -1,5 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap");
 @import url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css");
+@import "tailwindcss";
 
 :root {
   /* Colors */
@@ -10,6 +11,22 @@
   --g-500: #d4d8df;
   --g-200: #fafbfc;
   --g-100: #ffffff; /* Primary Text */
+
+  /* Lightest to Darkest */
+  --color-primary-50:  #EEF2FF;
+  --color-primary-100: #E0E7FF;
+  --color-primary-200: #C7D2FE;
+  --color-primary-300: #A5B4FC;
+  --color-primary-400: #818CF8;
+
+  /* Main / Base Colors */
+  --color-primary-500: #6366F1;
+  --color-primary-600: #4F46E5;
+
+  /* Darker Shades */
+  --color-primary-700: #4338CA;
+  --color-primary-800: #3730A3;
+  --color-primary-900: #312E81;
   
   --bg-app: var(--g-900);
   --bg-card: var(--g-800);
@@ -20,10 +37,6 @@
   --text-primary: var(--g-100);
   --text-secondary: var(--g-500);
   --text-muted: #646973;
-
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --secondary-accent: #818cf8;
 
   --border-color: #2c2c2e;
   --border-muted: #646973;
