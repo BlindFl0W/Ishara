@@ -75,6 +75,10 @@
   box-sizing: border-box;
 }
 
+html {
+  overflow-y: overlay;
+}
+
 body {
   background-color: var(--bg-app);
   color: var(--text-primary);
