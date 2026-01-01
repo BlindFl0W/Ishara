@@ -8,6 +8,22 @@ const Header = () => {
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
+  // Prevent scrolling when menu is open
+  useEffect(() => {
+    if (isMenuOpen) {
+      document.body.style.overflow = 'hidden';
+      document.body.style.paddingRight = '1rem';
+    } else {
+      document.body.style.overflow = '';
+      document.body.style.paddingRight = '';
+    }
+
+    return () => {
+      document.body.style.overflow = '';
+      document.body.style.paddingRight = '';
+    }
+  }, [isMenuOpen]);
+
   // Close sidebar when clicking escape key
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
@@ -31,7 +47,8 @@ const Header = () => {
   const closeMenu = () => setIsMenuOpen(false);
 
   return (
-    <nav className={styles['nav-container']}>
+    <header style={{ paddingRight: isMenuOpen ? '1rem' : undefined }}>
+      <nav className={styles['nav-container']}>
       <Logo to='/' />
 
       <button
@@ -49,11 +66,7 @@ const Header = () => {
           aria-hidden="true"
       />
 
-      <div
-        className={`${styles.sidebar} ${isMenuOpen ? styles.open : ''}`}
-        // @ts-ignore
-        inert={isMenuOpen ? undefined : ""}
-      >
+      <div className={`${styles.sidebar} ${isMenuOpen ? styles.open : ''}`}>
         <div className={styles['sidebar-header']}>
           <span>Welcome!</span>
           <button
@@ -66,9 +79,9 @@ const Header = () => {
         </div>
 
         <ul className={styles['nav-list']}>
-          <li><a href="#features" onClick={closeMenu}>Features</a></li>
-          <li><a href="#" onClick={closeMenu}>About us</a></li>
-          <li><a href="#" onClick={closeMenu}>Pricing</a></li>
+          <li className={styles['list-item']}><a href="#features" onClick={closeMenu}>Features</a></li>
+          <li className={styles['list-item']}><a href="#" onClick={closeMenu}>About us</a></li>
+          <li className={styles['list-item']}><a href="#" onClick={closeMenu}>Pricing</a></li>
         </ul>
 
         <div className={styles['nav-buttons']}>
@@ -84,6 +97,7 @@ const Header = () => {
         </div>
       </div>
     </nav>
+    </header>
   );
 };
 

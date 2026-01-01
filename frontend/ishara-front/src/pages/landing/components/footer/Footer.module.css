@@ -1,28 +1,25 @@
-/* --- FOOTER STYLES --- */
 footer {
   width: 100%;
   display: flex;
-  justify-content: center; /* Centers the inner container */
+  justify-content: center;
   background-color: var(--bg-primary);
-  border-top: 1px solid var(--border-color); /* Subtle separator */
+  border-top: 1px solid var(--border-color);
 }
 
 .footer-container {
   width: 100%;
-  max-width: 90rem; /* Matches Header & Main alignment */
+  max-width: 90rem;
   display: flex;
   flex-direction: column;
   gap: 4rem;
   padding: 2.5rem min(5rem, 5%);
-
 }
 
-/* --- Top Section Layout --- */
 .footer-top {
   display: flex;
   justify-content: space-between;
   gap: 3.75rem;
-  flex-wrap: wrap; /* Allows wrapping on smaller screens */
+  flex-wrap: wrap;
 }
 
 .footer-brand {
@@ -38,7 +35,6 @@ footer {
   gap: 0.5rem;
 }
 
-/* Links Grid */
 .footer-nav-grid {
   display: flex;
   gap: 5rem;
@@ -67,7 +63,6 @@ footer {
   color: var(--primary);
 }
 
-/* --- Bottom Section Layout --- */
 .footer-bottom {
   border-top: 1px solid #2c2c2e;
   padding-top: 2rem;
@@ -91,17 +86,16 @@ footer {
   color: var(--text-primary);
 }
 
-/* --- Responsive Adjustments --- */
 @media (max-width: 900px) {
   .footer-inner {
-    padding: 3.75rem var(--mobile-padding); /* 20px padding */
+    padding: 3.75rem var(--mobile-padding);
     gap: 2.5rem;
   }
   
   .footer-nav-grid {
     gap: 2.5rem;
     width: 100%;
-    justify-content: space-between; /* Spreads columns evenly */
+    justify-content: space-between;
   }
 }
 
@@ -115,16 +109,15 @@ footer {
     max-width: 100%;
   }
 
-  /* Make links stack vertically or 2-column grid on mobile */
   .footer-nav-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr; /* 2 columns for links */
+    grid-template-columns: 1fr 1fr;
     gap: 2.5rem 1.25rem;
     align-items: center;
   }
 
   .footer-bottom {
-    flex-direction: column-reverse; /* Puts copyright at bottom */
+    flex-direction: column-reverse;
     align-items: flex-start;
     gap: 1.5rem;
   }

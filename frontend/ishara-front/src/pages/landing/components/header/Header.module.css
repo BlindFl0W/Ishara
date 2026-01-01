@@ -1,14 +1,16 @@
-/* --- HEADER SHELL (Position & Background) --- */
-.nav-container {
+header {
+  width: 100%;
   position: fixed;
   top: 0;
-  width: 100%;
-  max-width: 90rem;
   z-index: 1000;
   background-color: rgba(21, 22, 22, 0.9);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-color);
+}
 
+.nav-container {
+  width: 100%;
+  max-width: 90rem;
   display: grid;
   justify-self: center;
   align-items: center;
@@ -37,6 +39,13 @@
 .nav-list a:hover,
 .nav-list a:active {
   color: var(--color-primary-600);
+}
+
+.list-item a {
+  display: block;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .nav-buttons {
@@ -73,7 +82,7 @@
   }
 
   .sidebar {
-    display: flex; /* Re-enable flex layout inside sidebar */
+    display: flex;
     flex-direction: column;
     position: fixed;
     top: 0;
@@ -85,24 +94,18 @@
     padding: 1.5rem;
     gap: 2rem;
     z-index: 1002;
-
-    /* Transition Magic */
     transform: translateX(100%); /* Start hidden to the right */
     transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.3s;
-
-    /* Accessibility: Hide contents from tab when closed */
     visibility: hidden;
     overflow-y: auto;
   }
 
-  /* 4. Open State */
   .sidebar.open {
     transform: translateX(0); /* Slide in */
     visibility: visible;
     box-shadow: -10px 0 30px rgba(0,0,0,0.5);
   }
 
-  /* 5. Sidebar Header (Close Button area) */
   .sidebar-header {
     display: flex;
     align-items: center;
@@ -116,27 +119,34 @@
     display: flex;
   }
 
-  /* 6. Stack Links Vertically */
   .nav-list {
     flex-direction: column;
     align-items: flex-start;
     width: 100%;
-    gap: 1.5rem;
+    gap: 1rem;
   }
 
-  .nav-list a {
+  .list-item {
+    display: flex;
+    align-items: center;
+    justify-self: flex-start;
+    border-bottom: 1px solid var(--g-700);
+
     font-size: 1.25rem;
     font-weight: 500;
     width: 100%;
     padding: 0.75rem 0;
-    border-bottom: 1px solid rgba(255,255,255,0.05);
   }
 
-  /* 7. Stack Actions Vertically */
+  .list-item a {
+    width: 100%;
+    padding: 0;
+  }
+
   .nav-buttons {
     flex-direction: column;
     width: 100%;
-    margin-top: auto; /* Push to bottom if you want, or just below nav */
+    margin-top: auto;
   }
 
   .nav-buttons > button {
@@ -144,7 +154,6 @@
     justify-content: center;
   }
 
-  /* 8. Overlay / Backdrop */
   .overlay {
     display: block;
     position: fixed;

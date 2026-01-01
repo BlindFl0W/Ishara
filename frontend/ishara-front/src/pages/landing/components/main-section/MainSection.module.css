@@ -4,9 +4,9 @@
   flex-direction: column;
   align-items: center;
   gap: 6.25rem;
-  padding: 1.25rem min(5rem, 5%);
-  max-width: 90rem; /* Prevents stretching on huge screens */
-  margin: 0 auto 1.25rem;
+  padding: 0 min(5rem, 5%) 3.75rem;
+  max-width: 90rem;
+  margin: 0 auto;
 }
 
 /* Hero Section */
