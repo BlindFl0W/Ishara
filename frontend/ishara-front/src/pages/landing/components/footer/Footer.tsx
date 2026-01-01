@@ -3,7 +3,7 @@ import styles from './Footer.module.css';
 
 const Footer = () => {
   return (
-    <footer>
+    <footer id="footer">
       <div className={styles['footer-container']}>
 
         <div className={styles['footer-top']}>

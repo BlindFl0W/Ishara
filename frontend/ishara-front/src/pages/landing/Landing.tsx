@@ -1,11 +1,11 @@
 import Footer from './components/footer/Footer';
 import Header from './components/header/Header';
 import MainSection from './components/main-section/MainSection';
-import './landing.css';
+import styles from './Landing.module.css';
 
 export function Landing() {
   return (
-    <div className="landing-page">
+    <div className={styles['landing-page']}>
       <Header />
 
       <MainSection />

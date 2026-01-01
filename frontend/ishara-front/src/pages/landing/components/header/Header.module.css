@@ -8,6 +8,10 @@ header {
   border-bottom: 1px solid var(--border-color);
 }
 
+.menu-open {
+  padding-right: var(--scrollbar-width);
+}
+
 .nav-container {
   width: 100%;
   max-width: 90rem;
@@ -41,11 +45,33 @@ header {
   color: var(--color-primary-600);
 }
 
+/* New additions */
 .list-item a {
-  display: block;
-  padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  position: relative; /* For pseudo-element positioning */
+  transition: color 0.2s ease, transform 0.2s ease; /* Add transform transition */
+}
+
+.list-item a:hover {
+  transform: scale(1.05); /* Subtle scale effect */
+}
+
+/* Underline effect using pseudo-element */
+.list-item a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -2px; /* Adjust based on padding */
+  width: 100%;
+  height: 2px;
+  background-color: var(--color-primary-600);
+  transform: scaleX(0);
+  transform-origin: bottom right;
+  transition: transform 0.2s ease;
+}
+
+.list-item a:hover::after {
+  transform: scaleX(1);
+  transform-origin: bottom left;
 }
 
 .nav-buttons {
@@ -71,7 +97,7 @@ header {
   background-color: var(--hover-bg);
 }
 
-@media (max-width: 899px) {
+@media (max-width: 900px) {
   .nav-container {
     display: flex;
     justify-content: space-between;
@@ -161,16 +187,17 @@ header {
     width: 100vw;
     height: 100vh;
     background-color: rgba(0, 0, 0, 0.6);
-    backdrop-filter: blur(4px);
+    backdrop-filter: blur(0px);
     z-index: 1001;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.3s ease, visibility 0.3s;
+    transition: opacity 0.3s ease, visibility 0.3s, backdrop-filter 0.3s ease;
   }
 
   .overlay.open {
     opacity: 1;
     visibility: visible;
+    backdrop-filter: blur(4px);
   }
 
   .nav-list-desktop,

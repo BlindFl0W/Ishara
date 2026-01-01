@@ -67,6 +67,9 @@
 
   --container-padding: 5rem;
   --mobile-padding: 1.25rem;
+
+  /* Scrollbar Width */
+  --scrollbar-width: 1rem;
 }
 
 *, *::before, *::after {
@@ -76,6 +79,7 @@
 }
 
 html {
+  scroll-behavior: smooth;
   overflow-y: overlay;
 }
 
@@ -86,6 +90,10 @@ body {
   min-height: 100vh;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+body.menu-open {
+  padding-right: var(--scrollbar-width);
 }
 
 ul {

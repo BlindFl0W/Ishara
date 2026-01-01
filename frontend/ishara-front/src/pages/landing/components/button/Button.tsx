@@ -3,13 +3,15 @@ import React from "react";
 import styles from "./Button.module.css";
 
 interface ButtonProps {
+  ref?: React.Ref<HTMLButtonElement>;
   children: React.ReactNode;
   onClick?: () => void;
   type?: 'button' | 'submit' | 'reset';
   className?: string;
 }
 
-export function Button({ 
+export function Button({
+  ref,
   className = '', 
   type = 'button', 
   children, 
@@ -17,6 +19,7 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
+      ref={ref}
       type={type}
       className={`${styles.btn} ${className}`.trim()}
       {...props}

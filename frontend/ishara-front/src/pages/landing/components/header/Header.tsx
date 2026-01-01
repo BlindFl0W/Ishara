@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import {useState, useEffect, useRef} from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../button/Button';
 import { Logo } from '../../../../components/Logo';
@@ -8,19 +8,29 @@ const Header = () => {
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const firstFocusableRef = useRef<HTMLButtonElement>(null);
+  const lastFocusableRef = useRef<HTMLButtonElement>(null);
+
+  // Calculate and set scrollbar width CSS variable
+  useEffect(() => {
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    document.documentElement.style.setProperty('--scrollbar-width', `${scrollbarWidth}px`);
+  }, []);
+
   // Prevent scrolling when menu is open
   useEffect(() => {
     if (isMenuOpen) {
       document.documentElement.style.overflow = 'hidden';
-      document.body.style.paddingRight = '1rem';
+      document.body.classList.add('menu-open');
     } else {
       document.documentElement.style.overflow = '';
-      document.body.style.paddingRight = '';
+      document.body.classList.remove('menu-open');
     }
 
     return () => {
       document.documentElement.style.overflow = '';
-      document.body.style.paddingRight = '';
+      document.body.classList.remove('menu-open');
     }
   }, [isMenuOpen]);
 
@@ -44,6 +54,49 @@ const Header = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, [isMenuOpen]);
 
+  // Focus trap within sidebar when menu is open
+  useEffect(() => {
+    if (isMenuOpen && sidebarRef.current) {
+      // Focus the first element (close button) when menu opens
+      firstFocusableRef.current?.focus();
+
+      // Function to handle Tab key for trapping
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key !== 'Tab') return;
+
+        const focusableElements = sidebarRef.current?.querySelectorAll(
+          'a[href], button, input, textarea, select, details, [tabindex]:not([tabindex="-1"])'
+        ) as NodeListOf<HTMLElement> | undefined;
+
+        if (!focusableElements || focusableElements.length === 0) return;
+
+        const first = focusableElements[0];
+        const last = focusableElements[focusableElements.length - 1];
+
+        if (e.shiftKey) {
+          // Shift+Tab: If on first, go to last
+          if (document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          // Tab: If on last, go to first
+          if (document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      };
+
+      document.addEventListener('keydown', handleKeyDown);
+
+      // Cleanup listener when menu closes
+      return () => {
+        document.removeEventListener('keydown', handleKeyDown);
+      };
+    }
+  }, [isMenuOpen]);
+
   const closeMenu = () => setIsMenuOpen(false);
 
   const handleLogin = () => {
@@ -57,14 +110,14 @@ const Header = () => {
   };
 
   return (
-    <header style={{ paddingRight: isMenuOpen ? '1rem' : undefined }}>
+    <header className={isMenuOpen ? styles['menu-open'] : undefined}>
       <nav className={styles['nav-container']}>
         <Logo to='/' />
 
         <ul className={`${styles['nav-list']} ${styles['nav-list-desktop']}`}>
-          <li className={styles['list-item']}><a href="#features">Features</a></li>
           <li className={styles['list-item']}><a href="#">About us</a></li>
-          <li className={styles['list-item']}><a href="#">Pricing</a></li>
+          <li className={styles['list-item']}><a href="#features">Features</a></li>
+          <li className={styles['list-item']}><a href="#footer">Contact us</a></li>
         </ul>
 
         <div className={`${styles['nav-buttons']} ${styles['nav-buttons-desktop']}`}>
@@ -84,6 +137,7 @@ const Header = () => {
           onClick={() => setIsMenuOpen(true)}
           aria-label="Open menu"
           aria-expanded={isMenuOpen}
+          role="button"
         >
           <MenuIcon />
         </button>
@@ -94,10 +148,16 @@ const Header = () => {
           aria-hidden="true"
         />
 
-        <div className={`${styles.sidebar} ${isMenuOpen ? styles.open : ''}`}>
+        <div
+          ref={sidebarRef}
+          className={`${styles.sidebar} ${isMenuOpen ? styles.open : ''}`}
+          role="dialog"
+          aria-modal="true"
+        >
           <div className={styles['sidebar-header']}>
             <span>Welcome!</span>
             <button
+              ref={firstFocusableRef}
               className={styles['close-btn']}
               onClick={closeMenu}
               aria-label="Close menu"
@@ -107,9 +167,9 @@ const Header = () => {
           </div>
 
           <ul className={styles['nav-list']}>
-            <li className={styles['list-item']}><a href="#features" onClick={closeMenu}>Features</a></li>
             <li className={styles['list-item']}><a href="#" onClick={closeMenu}>About us</a></li>
-            <li className={styles['list-item']}><a href="#" onClick={closeMenu}>Pricing</a></li>
+            <li className={styles['list-item']}><a href="#features" onClick={closeMenu}>Features</a></li>
+            <li className={styles['list-item']}><a href="#footer" onClick={closeMenu}>Contact us</a></li>
           </ul>
 
           <div className={styles['nav-buttons']}>
@@ -118,7 +178,11 @@ const Header = () => {
               <span>Log in</span>
             </Button>
 
-            <Button className="sign-up" onClick={handleSignup}>
+            <Button
+              ref={lastFocusableRef}
+              className="sign-up"
+              onClick={handleSignup}
+            >
               <SignUpIcon/>
               <span>Sign up</span>
             </Button>
