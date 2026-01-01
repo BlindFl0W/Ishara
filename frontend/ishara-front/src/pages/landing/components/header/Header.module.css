@@ -19,7 +19,7 @@ header {
 }
 
 .sidebar {
-  display: contents;
+  display: none;
 }
 
 .sidebar-header,
@@ -131,7 +131,6 @@ header {
     align-items: center;
     justify-self: flex-start;
     border-bottom: 1px solid var(--g-700);
-
     font-size: 1.25rem;
     font-weight: 500;
     width: 100%;
@@ -172,5 +171,10 @@ header {
   .overlay.open {
     opacity: 1;
     visibility: visible;
+  }
+
+  .nav-list-desktop,
+  .nav-buttons-desktop {
+    display: none;
   }
 }

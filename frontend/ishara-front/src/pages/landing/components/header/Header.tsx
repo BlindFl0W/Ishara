@@ -46,45 +46,28 @@ const Header = () => {
 
   const closeMenu = () => setIsMenuOpen(false);
 
+  const handleLogin = () => {
+    closeMenu();
+    navigate('/login');
+  };
+
+  const handleSignup = () => {
+    closeMenu();
+    navigate('/register');
+  };
+
   return (
     <header style={{ paddingRight: isMenuOpen ? '1rem' : undefined }}>
       <nav className={styles['nav-container']}>
-      <Logo to='/' />
+        <Logo to='/' />
 
-      <button
-        className={styles['hamburger-btn']}
-        onClick={() => setIsMenuOpen(true)}
-        aria-label="Open menu"
-        aria-expanded={isMenuOpen}
-      >
-        <MenuIcon />
-      </button>
-
-      <div
-          className={`${styles.overlay} ${isMenuOpen ? styles.open : ''}`}
-          onClick={closeMenu}
-          aria-hidden="true"
-      />
-
-      <div className={`${styles.sidebar} ${isMenuOpen ? styles.open : ''}`}>
-        <div className={styles['sidebar-header']}>
-          <span>Welcome!</span>
-          <button
-              className={styles['close-btn']}
-              onClick={closeMenu}
-              aria-label="Close menu"
-          >
-            <CloseIcon />
-          </button>
-        </div>
-
-        <ul className={styles['nav-list']}>
-          <li className={styles['list-item']}><a href="#features" onClick={closeMenu}>Features</a></li>
-          <li className={styles['list-item']}><a href="#" onClick={closeMenu}>About us</a></li>
-          <li className={styles['list-item']}><a href="#" onClick={closeMenu}>Pricing</a></li>
+        <ul className={`${styles['nav-list']} ${styles['nav-list-desktop']}`}>
+          <li className={styles['list-item']}><a href="#features">Features</a></li>
+          <li className={styles['list-item']}><a href="#">About us</a></li>
+          <li className={styles['list-item']}><a href="#">Pricing</a></li>
         </ul>
 
-        <div className={styles['nav-buttons']}>
+        <div className={`${styles['nav-buttons']} ${styles['nav-buttons-desktop']}`}>
           <Button className="log-in" onClick={() => navigate('/login')}>
             <LoginIcon/>
             <span>Log in</span>
@@ -95,8 +78,53 @@ const Header = () => {
             <span>Sign up</span>
           </Button>
         </div>
-      </div>
-    </nav>
+
+        <button
+          className={styles['hamburger-btn']}
+          onClick={() => setIsMenuOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={isMenuOpen}
+        >
+          <MenuIcon />
+        </button>
+
+        <div
+          className={`${styles.overlay} ${isMenuOpen ? styles.open : ''}`}
+          onClick={closeMenu}
+          aria-hidden="true"
+        />
+
+        <div className={`${styles.sidebar} ${isMenuOpen ? styles.open : ''}`}>
+          <div className={styles['sidebar-header']}>
+            <span>Welcome!</span>
+            <button
+              className={styles['close-btn']}
+              onClick={closeMenu}
+              aria-label="Close menu"
+            >
+              <CloseIcon />
+            </button>
+          </div>
+
+          <ul className={styles['nav-list']}>
+            <li className={styles['list-item']}><a href="#features" onClick={closeMenu}>Features</a></li>
+            <li className={styles['list-item']}><a href="#" onClick={closeMenu}>About us</a></li>
+            <li className={styles['list-item']}><a href="#" onClick={closeMenu}>Pricing</a></li>
+          </ul>
+
+          <div className={styles['nav-buttons']}>
+            <Button className="log-in" onClick={handleLogin}>
+              <LoginIcon/>
+              <span>Log in</span>
+            </Button>
+
+            <Button className="sign-up" onClick={handleSignup}>
+              <SignUpIcon/>
+              <span>Sign up</span>
+            </Button>
+          </div>
+        </div>
+      </nav>
     </header>
   );
 };
@@ -105,7 +133,7 @@ export default Header;
 
 const LoginIcon = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"
-    xmlns="http://www.w3.org/2000/svg">
+       xmlns="http://www.w3.org/2000/svg">
     <path
       d="M15.24 22.27H15.11C10.67 22.27 8.53002 20.52 8.16002 16.6C8.12002 16.19 8.42002 15.82 8.84002 15.78C9.25002 15.74 9.62002 16.05 9.66002 16.46C9.95002 19.6 11.43 20.77 15.12 20.77H15.25C19.32 20.77 20.76 19.33 20.76 15.26V8.73998C20.76 4.66998 19.32 3.22998 15.25 3.22998H15.12C11.41 3.22998 9.93002 4.41998 9.66002 7.61998C9.61002 8.02998 9.27002 8.33998 8.84002 8.29998C8.42002 8.26998 8.12001 7.89998 8.15001 7.48998C8.49001 3.50998 10.64 1.72998 15.11 1.72998H15.24C20.15 1.72998 22.25 3.82998 22.25 8.73998V15.26C22.25 20.17 20.15 22.27 15.24 22.27Z"
       fill="currentColor" />
@@ -120,7 +148,7 @@ const LoginIcon = () => (
 
 const SignUpIcon = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"
-    xmlns="http://www.w3.org/2000/svg">
+       xmlns="http://www.w3.org/2000/svg">
     <path
       d="M18.5002 20.25H14.5002C14.0902 20.25 13.7502 19.91 13.7502 19.5C13.7502 19.09 14.0902 18.75 14.5002 18.75H18.5002C18.9102 18.75 19.2502 19.09 19.2502 19.5C19.2502 19.91 18.9102 20.25 18.5002 20.25Z"
       fill="currentColor" />
@@ -137,16 +165,16 @@ const SignUpIcon = () => (
 );
 
 const MenuIcon = () => (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="3" y1="12" x2="21" y2="12"></line>
-      <line x1="3" y1="6" x2="21" y2="6"></line>
-      <line x1="3" y1="18" x2="21" y2="18"></line>
-    </svg>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="3" y1="12" x2="21" y2="12"></line>
+    <line x1="3" y1="6" x2="21" y2="6"></line>
+    <line x1="3" y1="18" x2="21" y2="18"></line>
+  </svg>
 );
 
 const CloseIcon = () => (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="18" y1="6" x2="6" y2="18"></line>
-      <line x1="6" y1="6" x2="18" y2="18"></line>
-    </svg>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="18" y1="6" x2="6" y2="18"></line>
+    <line x1="6" y1="6" x2="18" y2="18"></line>
+  </svg>
 );
