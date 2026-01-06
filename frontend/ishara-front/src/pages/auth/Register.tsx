@@ -2,8 +2,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
-import { AuthLayout } from '../../components/AuthLayout';
-import { FormInput } from '../../components/FormInput';
+import { AuthLayout } from './AuthLayout.tsx';
+import { FormInput } from '../../components/FormInput.tsx';
+import styles from './Auth.module.css';
 
 const LANGUAGES = [
   { value: 'English', label: 'English' },
@@ -62,7 +63,7 @@ export function Register() {
 
   return (
     <AuthLayout title="Create Account">
-      <form className="auth-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form className={styles['auth-form']} onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormInput
           id="fullName"
           label="Full Name"
@@ -117,12 +118,12 @@ export function Register() {
           registration={register("fontSize")}
         />
 
-        <button type="submit" className="btn-submit">Sign Up</button>
+        <button type="submit" className={styles['btn-submit']}>Sign Up</button>
       </form>
 
-      <p className="auth-footer">
+      <p className={styles['auth-footer']}>
         Already have an account? 
-        <Link to="/login" className="link-primary">Log In</Link>
+        <Link to="/login" className={styles['link-primary']}>Log In</Link>
       </p>
     </AuthLayout>
   );

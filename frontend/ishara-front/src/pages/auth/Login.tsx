@@ -2,8 +2,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
-import { FormInput } from '../../components/FormInput';
-import { AuthLayout } from '../../components/AuthLayout';
+import { FormInput } from '../../components/FormInput.tsx';
+import { AuthLayout } from './AuthLayout.tsx';
+import styles from './Auth.module.css';
+
 
 const loginSchema = z.object({
   email: z.email("Please enter a valid email address"),
@@ -32,7 +34,7 @@ export function Login() {
 
   return (
     <AuthLayout title="Login">
-      <form className="auth-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form className={styles['auth-form']} onSubmit={handleSubmit(onSubmit)} noValidate>
 
         <FormInput
           id="email"
@@ -52,16 +54,16 @@ export function Login() {
           registration={register("password")}
         />
 
-        <Link to="/forgot-password" className="forgot-link">
+        <Link to="/forgot-password" className={styles['forgot-link']}>
           Forgot Password?
         </Link>
 
-        <button type="submit" className="btn-submit">Log in</button>
+        <button type="submit" className={styles['btn-submit']}>Log in</button>
       </form>
 
-      <p className="auth-footer">
+      <p className={styles['auth-footer']}>
         Don't have an account? 
-        <Link to="/register" className="link-primary">Sign Up</Link>
+        <Link to="/register" className={styles['link-primary']}>Sign Up</Link>
       </p>
     </AuthLayout>
   );

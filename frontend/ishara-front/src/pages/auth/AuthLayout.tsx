@@ -1,6 +1,6 @@
 import React from 'react';
-import '../styles/Auth.css';
-import { Logo } from './Logo';
+import { Logo } from '../../components/Logo.tsx';
+import styles from './Auth.module.css';
 
 interface AuthLayoutProps {
   title: string;
@@ -10,15 +10,15 @@ interface AuthLayoutProps {
 
 export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
   return (
-    <div className="auth-page">
+    <div className={styles['auth-page']}>
       {/* Shared Logo */}
       <Logo to="/" style={{ marginBottom: '24px', flexDirection: 'column' }} />
 
       {/* Shared Card Container */}
-      <div className="auth-container">
-        <div className="auth-header">
+      <div className={styles['auth-container']}>
+        <div className={styles['auth-header']}>
           <h2>{title}</h2>
-          {subtitle && <p className="auth-subtext">{subtitle}</p>}
+          {subtitle && <p className={styles['auth-subtext']}>{subtitle}</p>}
         </div>
         
         {children}

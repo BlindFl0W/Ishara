@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, type LucideIcon } from 'lucide-react';
 import type { UseFormRegisterReturn } from 'react-hook-form';
+import "../styles/FormInput.css"
 
 interface SelectOption {
   value: string;
