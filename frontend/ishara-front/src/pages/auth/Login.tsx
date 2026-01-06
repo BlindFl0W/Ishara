@@ -2,8 +2,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
-import { FormInput } from '../../components/FormInput.tsx';
-import { AuthLayout } from './AuthLayout.tsx';
+import FormInput from '../../components/FormInput.tsx';
+import AuthLayout from './AuthLayout.tsx';
 import styles from './Auth.module.css';
 
 
@@ -16,7 +16,7 @@ const loginSchema = z.object({
 
 type LoginFormData = z.infer<typeof loginSchema>;
 
-export function Login() {
+export default function Login() {
   const navigate = useNavigate();
   const {
     register,
@@ -34,7 +34,10 @@ export function Login() {
 
   return (
     <AuthLayout title="Login">
-      <form className={styles['auth-form']} onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form
+        className={styles['auth-form']}
+        onSubmit={handleSubmit(onSubmit)} noValidate
+      >
 
         <FormInput
           id="email"

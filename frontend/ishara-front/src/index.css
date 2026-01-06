@@ -150,3 +150,9 @@ input:-webkit-autofill:active {
 ::-webkit-scrollbar-thumb:hover {
   background-color: var(--g-700);
 }
+
+@media (max-width: 1024px) {
+  :root {
+    --sidebar-width: 5rem;
+  }
+}

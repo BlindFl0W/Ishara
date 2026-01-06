@@ -1,21 +1,33 @@
 import React from 'react';
-import { Logo } from '../../components/Logo.tsx';
+import { KeyRound } from "lucide-react";
+import Logo from '../../components/Logo.tsx';
 import styles from './Auth.module.css';
 
 interface AuthLayoutProps {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  isForgotPassword?: boolean;
 }
 
-export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
+const AuthLayout = (
+  {
+    title,
+    subtitle,
+    children,
+    isForgotPassword = false
+  }: AuthLayoutProps) => {
   return (
     <div className={styles['auth-page']}>
-      {/* Shared Logo */}
-      <Logo to="/" style={{ marginBottom: '24px', flexDirection: 'column' }} />
+      <Logo to="/" containerStyle={styles.logo} />
 
-      {/* Shared Card Container */}
       <div className={styles['auth-container']}>
+        {isForgotPassword && (
+          <div className={styles['icon-circle']}>
+            <KeyRound size={28} />
+          </div>
+        )}
+
         <div className={styles['auth-header']}>
           <h2>{title}</h2>
           {subtitle && <p className={styles['auth-subtext']}>{subtitle}</p>}
@@ -26,3 +38,5 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
     </div>
   );
 }
+
+export default AuthLayout;

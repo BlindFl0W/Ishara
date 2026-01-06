@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { Button } from '../button/Button';
-import { FeatureCard } from '../feature-card/FeatureCard';
+import Button from '../button/Button';
+import FeatureCard from '../feature-card/FeatureCard';
 import styles from  './MainSection.module.css'
 
 const MainSection = () => {

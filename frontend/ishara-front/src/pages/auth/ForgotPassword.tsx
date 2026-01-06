@@ -2,9 +2,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link } from 'react-router-dom';
-import { KeyRound, Mail, ArrowLeft } from 'lucide-react';
-import { Logo } from '../../components/Logo.tsx';
-import { FormInput } from '../../components/FormInput';
+import { Mail, ArrowLeft } from 'lucide-react';
+import AuthLayout from "./AuthLayout.tsx";
+import FormInput from '../../components/FormInput';
 import styles from './Auth.module.css';
 
 const forgotPasswordSchema = z.object({
@@ -13,7 +13,7 @@ const forgotPasswordSchema = z.object({
 
 type ForgotFormData = z.infer<typeof forgotPasswordSchema>;
 
-export function ForgotPassword() {
+export default function ForgotPassword() {
   const {
     register,
     handleSubmit,
@@ -28,21 +28,11 @@ export function ForgotPassword() {
   };
 
   return (
-    <div className={styles['auth-page']}>
-      <Logo to='/' style={{ marginBottom: '24px', flexDirection: 'column' }} />
-
-      <div className={styles['auth-container']} style={{ alignItems: 'center', textAlign: 'center' }}>
-
-        {/* Icon Circle */}
-        <div className={styles['icon-circle']}>
-          <KeyRound size={28} />
-        </div>
-
-        <div className={styles['auth-header']} >
-          <h2>Forgot Password?</h2>
-          <p className="auth-subtext">No worries, we'll send you reset instructions.</p>
-        </div>
-
+    <AuthLayout
+      title="Forgot Password?"
+      subtitle="No worries, we'll send you reset instructions."
+      isForgotPassword={true}
+    >
         <form
           className={styles['auth-form']}
           onSubmit={handleSubmit(onSubmit)}
@@ -67,7 +57,6 @@ export function ForgotPassword() {
           <ArrowLeft size={16} />
           Back to Login
         </Link>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

@@ -7,7 +7,7 @@ interface FeatureCardProps {
   icon: React.ReactNode;
 }
 
-export function FeatureCard({ title, description, icon }: FeatureCardProps) {
+const FeatureCard = ({ title, description, icon }: FeatureCardProps) => {
   return (
     <article className={styles['feature-box']}>
       {icon}
@@ -16,3 +16,5 @@ export function FeatureCard({ title, description, icon }: FeatureCardProps) {
     </article>
   );
 }
+
+export default FeatureCard;

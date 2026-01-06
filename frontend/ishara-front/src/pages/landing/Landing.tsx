@@ -3,7 +3,7 @@ import Header from './components/header/Header';
 import MainSection from './components/main-section/MainSection';
 import styles from './Landing.module.css';
 
-export function Landing() {
+export default function Landing() {
   return (
     <div className={styles['landing-page']}>
       <Header />

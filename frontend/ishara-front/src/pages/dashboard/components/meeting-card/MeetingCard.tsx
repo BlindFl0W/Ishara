@@ -1,4 +1,4 @@
-import "./meeting-card.css";
+import styles from "./meeting-card.module.css";
 
 interface MeetingCardProps {
   title: string;
@@ -8,23 +8,24 @@ interface MeetingCardProps {
   disabled?: boolean;
 }
 
-export function MeetingCard({
+const MeetingCard = ({
   title,
   date,
   onClick,
   actionLabel = 'Join',
   disabled = false,
-}: MeetingCardProps) {
+}: MeetingCardProps) => {
   return (
-    <article className="meeting-card">
-      <div className="card-left">
-        <div className="icon-box">
+    <article className={styles['meeting-card']}>
+      <div className={styles['card-left']}>
+        <div className={styles['icon-box']}>
           <svg
             width="24"
             height="24"
             viewBox="0 0 24 24"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
           >
             <path
               d="M8 5.75C7.59 5.75 7.25 5.41 7.25 5V2C7.25 1.59 7.59 1.25 8 1.25C8.41 1.25 8.75 1.59 8.75 2V5C8.75 5.41 8.41 5.75 8 5.75Z"
@@ -68,19 +69,22 @@ export function MeetingCard({
             />
           </svg>
         </div>
-        <div className="meeting-info">
+        <div className={styles['meeting-info']}>
           <h3>{title}</h3>
-          <time className="meeting-date">{date}</time>
+          <time className={styles['meeting-date']}>{date}</time>
         </div>
       </div>
 
       <button
-        className={`btn btn--secondary meeting-action ${disabled ? 'disabled' : ''}`}
+        className={`${styles.btn} ${styles['btn--secondary']} ${styles['meeting-action']} ${disabled ? styles.disabled : ''}`}
         onClick={onClick}
         disabled={disabled}
+        aria-disabled={disabled ? 'true' : 'false'}
       >
         {actionLabel}
       </button>
     </article>
   );
 }
+
+export default MeetingCard;

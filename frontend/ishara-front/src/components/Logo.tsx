@@ -1,19 +1,27 @@
 import { Link } from "react-router-dom";
-import React from "react";
 import '../styles/Logo.css';
 
 interface LogoProps {
   to: string;
-  style?: React.CSSProperties;
+  containerStyle?: string;
+  iconStyle?: string;
+  textStyle?: string;
 }
 
-export function Logo({ to, style }: LogoProps) {
+const Logo = ({
+  to,
+  containerStyle,
+  iconStyle,
+  textStyle,
+}: LogoProps) => {
   return (
-      <div className="logo" style={style}>
+      <div className={`logo ${containerStyle}`}>
           <Link to={to} className="logo-link">
-              <i className="fa-solid fa-hands-asl-interpreting"></i>
-              <span className="logo-text">Ishara</span>
+              <i className={`fa-solid fa-hands-asl-interpreting ${iconStyle}`}></i>
+              <span className={textStyle}>Ishara</span>
           </Link>
       </div>
   );
 }
+
+export default Logo;

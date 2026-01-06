@@ -1,11 +1,13 @@
 import { Route, Routes } from 'react-router-dom'
-import { Landing } from './pages/landing/Landing'
-import { Login } from './pages/auth/Login.tsx'
-import { Register } from './pages/auth/Register.tsx'
-import { ForgotPassword } from './pages/auth/ForgotPassword.tsx'
-import { HomeLayout } from './components/HomeLayout'
-import { DashBoard } from './pages/dashboard/DashBoard'
+import { lazy, Suspense } from 'react';
+import Landing from './pages/landing/Landing'
+import Login from './pages/auth/Login.tsx'
+import Register from './pages/auth/Register.tsx'
+import ForgotPassword from './pages/auth/ForgotPassword.tsx'
+import HomeLayout from './pages/main/HomeLayout.tsx'
 import './App.css'
+
+const Dashboard = lazy(() => import('./pages/dashboard/Dashboard.tsx'));
 
 function App() {
 
@@ -17,7 +19,7 @@ function App() {
       <Route path='/forgot-password' element={<ForgotPassword />} />
 
       <Route path="/home" element={<HomeLayout />}>
-        <Route index element={<DashBoard />} />
+        <Route index element={<Suspense fallback={<div>Loading...</div>}><Dashboard /></Suspense>} />
       </Route>
     </Routes>
   )

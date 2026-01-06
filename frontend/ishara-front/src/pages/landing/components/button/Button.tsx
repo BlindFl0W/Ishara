@@ -10,13 +10,13 @@ interface ButtonProps {
   className?: string;
 }
 
-export function Button({
+const Button = ({
   ref,
   className = '', 
   type = 'button', 
   children, 
   ...props 
-}: ButtonProps) {
+}: ButtonProps) => {
   return (
     <button
       ref={ref}
@@ -28,3 +28,5 @@ export function Button({
     </button>
   );
 }
+
+export default Button;

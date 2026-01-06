@@ -1,8 +1,7 @@
 import Header from "./components/header/Header";
-import Meetings from "./components/meetings/Meeetings";
-import "./dashboard.css"
+import Meetings from "./components/meetings/Meetings.tsx";
 
-export function DashBoard() {
+export default function Dashboard() {
   return (
     <>
       <Header />

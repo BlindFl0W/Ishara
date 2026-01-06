@@ -1,11 +1,19 @@
-import { MeetingCard } from "../meeting-card/MeetingCard"
-import "./meetings.css"
+import MeetingCard from "../meeting-card/MeetingCard"
+import styles from "./meetings.module.css"
 
 const Meetings = () => {
   return (
-    <section className="meetings-section">
+    <section className={styles['meetings-section']}>
       <h2>Upcoming Meetings</h2>
-      <div className="meetings-grid">
+      <div className={styles['meetings-grid']}>
+        {MeetingsData.map((meeting, index) => (
+          <MeetingCard
+            key={index}
+            title={meeting.title}
+            date={meeting.date}
+          />
+        ))}
+
         {MeetingsData.map((meeting, index) => (
           <MeetingCard
             key={index}

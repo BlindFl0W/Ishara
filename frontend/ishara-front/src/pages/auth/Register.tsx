@@ -2,8 +2,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
-import { AuthLayout } from './AuthLayout.tsx';
-import { FormInput } from '../../components/FormInput.tsx';
+import AuthLayout from './AuthLayout.tsx';
+import FormInput from '../../components/FormInput.tsx';
 import styles from './Auth.module.css';
 
 const LANGUAGES = [
@@ -40,7 +40,7 @@ const registerSchema = z.object({
 
 type RegisterFormData = z.infer<typeof registerSchema>;
 
-export function Register() {
+export default function Register() {
   const navigate = useNavigate();
 
   const {
@@ -63,7 +63,10 @@ export function Register() {
 
   return (
     <AuthLayout title="Create Account">
-      <form className={styles['auth-form']} onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form
+        className={styles['auth-form']}
+        onSubmit={handleSubmit(onSubmit)} noValidate
+      >
         <FormInput
           id="fullName"
           label="Full Name"

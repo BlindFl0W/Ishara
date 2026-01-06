@@ -17,7 +17,7 @@ interface FormInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   options?: SelectOption[]; // For select type
 }
 
-export function FormInput({
+const FormInput = ({
   label,
   registration,
   error,
@@ -26,7 +26,7 @@ export function FormInput({
   options,
   className = '',
   ...props
-}: FormInputProps) {
+}: FormInputProps) => {
   // Internal state for password toggling
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === 'password';
@@ -82,3 +82,5 @@ export function FormInput({
     </div>
   );
 }
+
+export default FormInput;

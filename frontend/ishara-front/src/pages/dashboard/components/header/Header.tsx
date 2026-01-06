@@ -1,23 +1,26 @@
-import { useState } from "react";
-import "./header.css";
+import React, { useState } from "react";
+import styles from "./header.module.css";
 
 const Header = () => {
   const [searchValue, setSearchValue] = useState("");
 
-  return (
-    <section className="main-header">
-      <div className="welcome-section">
-        <h1>Welcome back, Ziad</h1>
-      </div>
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    // Add join logic here, e.g., navigate to meeting
+  };
 
-      <div className="header-actions">
-        <button className="btn btn--primary">
+  return (
+    <section className={styles['main-header']}>
+      <h1>Welcome back, Ziad</h1>
+      <div className={styles['header-actions']}>
+        <button className={`${styles.btn} ${styles['btn--primary']}`}>
           <svg
             width="24"
             height="24"
             viewBox="0 0 24 24"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
           >
             <path
               d="M16 12.75H8C7.59 12.75 7.25 12.41 7.25 12C7.25 11.59 7.59 11.25 8 11.25H16C16.41 11.25 16.75 11.59 16.75 12C16.75 12.41 16.41 12.75 16 12.75Z"
@@ -31,8 +34,8 @@ const Header = () => {
           <span>New Meeting</span>
         </button>
 
-        <div className="search-wrapper">
-          <div className="search-bar">
+        <form className={styles['search-wrapper']} onSubmit={handleSubmit}>
+          <div className={styles['search-bar']}>
             <svg
               width="24"
               height="24"
@@ -59,7 +62,7 @@ const Header = () => {
             </svg>
             <input
               type="text"
-              className="search-input"
+              className={styles['search-input']}
               placeholder="Enter code or link"
               aria-label="Meeting code or link"
               value={searchValue}
@@ -67,12 +70,14 @@ const Header = () => {
             />
           </div>
           <button
-            className={`btn btn--join ${searchValue.trim().length > 0 ? 'active' : ''}`}
+            type="submit"
+            className={`${styles.btn} ${styles['btn--join']} ${searchValue.trim().length > 0 ? styles.active : ''}`}
             disabled={searchValue.trim().length === 0}
+            aria-label="Join meeting"
           >
             Join
           </button>
-        </div>
+        </form>
       </div>
     </section>
   );
