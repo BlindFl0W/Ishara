@@ -19,8 +19,15 @@
   align-items: center;
 }
 
+.select-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-grow: 1;
+}
+
 .input-wrapper input,
-.input-wrapper select {
+.select-wrapper select {
   width: 100%;
   padding: 0.75rem;
   border-radius: var(--radius-sm);
@@ -30,6 +37,14 @@
   transition: border-color 0.2s ease;
   outline: none;
   font-size: 0.875rem;
+}
+
+.select-wrapper select {
+  appearance: none;
+}
+
+.select-wrapper:hover select {
+  border-color: var(--border-muted);
 }
 
 /* Icon Padding Logic */
@@ -65,7 +80,7 @@
 
 /* Focus States */
 .input-wrapper input:focus,
-.input-wrapper select:focus,
+.select-wrapper select:focus,
 .input-wrapper:focus-within input {
   border-color: var(--color-primary-600);
 }
@@ -80,4 +95,19 @@
 
 .input-error {
   border-color: var(--state-error) !important;
+}
+
+.chevron {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--text-muted);
+  display: flex;
+}
+
+.select-wrapper:hover .chevron,
+.select-wrapper:focus-within .chevron {
+  color: var(--text-primary);
 }

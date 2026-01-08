@@ -8,6 +8,7 @@ import HomeLayout from './pages/main/HomeLayout.tsx'
 import './App.css'
 
 const Dashboard = lazy(() => import('./pages/dashboard/Dashboard.tsx'));
+const Upload = lazy(() => import('./pages/upload/Upload.tsx'));
 
 function App() {
 
@@ -20,6 +21,7 @@ function App() {
 
       <Route path="/home" element={<HomeLayout />}>
         <Route index element={<Suspense fallback={<div>Loading...</div>}><Dashboard /></Suspense>} />
+        <Route path="upload" element={<Suspense fallback={<div>Loading...</div>}><Upload /></Suspense>} />
       </Route>
     </Routes>
   )

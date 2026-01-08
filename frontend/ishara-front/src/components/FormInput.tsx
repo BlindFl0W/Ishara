@@ -15,6 +15,7 @@ interface FormInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   icon?: LucideIcon; // Optional icon for left side
   type?: 'text' | 'email' | 'password' | 'select';
   options?: SelectOption[]; // For select type
+  children?: React.ReactNode;
 }
 
 const FormInput = ({
@@ -25,6 +26,7 @@ const FormInput = ({
   type = 'text',
   options,
   className = '',
+  children,
   ...props
 }: FormInputProps) => {
   // Internal state for password toggling
@@ -44,17 +46,33 @@ const FormInput = ({
 
         {isSelect ? (
           /* --- RENDER SELECT --- */
-          <select
-            className={`${error ? 'input-error' : ''} ${className}`}
-            {...registration}
-            {...props as React.SelectHTMLAttributes<HTMLSelectElement>}
-          >
-            {options?.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          <div className="select-wrapper">
+            <select
+              className={`${error ? 'input-error' : ''} ${className}`}
+              {...registration}
+              {...props as React.SelectHTMLAttributes<HTMLSelectElement>}
+            >
+              {options?.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <span className="chevron">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </span>
+          </div>
         ) : (
           /* --- RENDER INPUT --- */
           <input
@@ -76,6 +94,8 @@ const FormInput = ({
             {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
           </button>
         )}
+
+        {children}
       </div>
 
       {error && <span className="error-msg">{error}</span>}
