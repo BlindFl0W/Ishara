@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Join Meeting</title>
+    <link rel="stylesheet" href="lobby.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+  </head>
+
+  <body>
+    <!-- Animated Background -->
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+
+    <div class="app-container">
+      <header class="page-header">
+        <a href="../dashboard/dashboard.html" class="logo-link">
+          <i class="fa-solid fa-hands-asl-interpreting"></i>
+          <span class="logo-text">Ishara</span>
+        </a>
+      </header>
+
+      <main class="main-content">
+        <div class="nav-bar">
+          <a href="../dashboard/dashboard.html" class="btn-back">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M15 19.92L8.48 13.4C7.71 12.63 7.71 11.37 8.48 10.6L15 4.08"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>Back to Dashboard</span>
+          </a>
+        </div>
+        <div class="setup-grid">
+          <!-- Left: Video Preview -->
+          <div class="video-preview-card">
+            <div class="video-wrapper">
+              <!-- Real Video Element -->
+              <video
+                id="camera-stream"
+                autoplay
+                playsinline
+                muted
+                class="camera-feed hidden"
+              ></video>
+
+              <!-- Placeholder when cam is off -->
+              <div class="camera-placeholder" id="camera-placeholder">
+                <div class="avatar-preview">
+                  <span id="avatar-initial">Z</span>
+                </div>
+                <p>Camera is off</p>
+              </div>
+
+              <!-- Media Controls Overlay -->
+              <div class="media-controls-overlay">
+                <!-- Buttons injected by JS with Unified Icons -->
+                <button
+                  class="control-btn disabled"
+                  id="mic-btn"
+                  onclick="toggleMic()"
+                  data-tooltip="Unmute"
+                ></button>
+
+                <button
+                  class="control-btn disabled"
+                  id="cam-btn"
+                  onclick="toggleCam()"
+                  data-tooltip="Open Camera"
+                ></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Settings & Join -->
+          <div class="join-options-card">
+            <div class="card-header">
+              <h2>Ready to join?</h2>
+              <p>Check your settings below</p>
+            </div>
+
+            <div class="form-group">
+              <label>Display Name</label>
+              <div class="input-wrapper">
+                <input
+                  type="text"
+                  id="display-name"
+                  value="Ziad"
+                  oninput="updateAvatar()"
+                />
+              </div>
+            </div>
+
+            <div class="device-settings">
+              <div class="device-row">
+                <i class="fa-solid fa-microphone"></i>
+                <select id="mic-select">
+                  <option>Default Microphone</option>
+                  <option>External Mic (USB)</option>
+                </select>
+              </div>
+              <div class="device-row">
+                <i class="fa-solid fa-video"></i>
+                <select id="cam-select">
+                  <option>FaceTime Camera</option>
+                </select>
+              </div>
+            </div>
+
+            <a
+              href="../meeting-rooms/room.html"
+              class="btn btn--primary btn--full"
+            >
+              Join Now
+            </a>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="lobby.js"></script>
+  </body>
+</html>

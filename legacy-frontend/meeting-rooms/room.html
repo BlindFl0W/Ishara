@@ -21,11 +21,19 @@
       <div class="main-content">
         <div class="right-content">
           <div class="video-section">
-            <img
-              src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=2576&auto=format&fit=crop"
-              class="video-feed"
-              alt="Video Feed"
-            />
+            <!-- FIXED: Changed ID to 'local-video' to match JS -->
+            <video
+              id="local-video"
+              class="video-feed hidden"
+              autoplay
+              playsinline
+              muted
+            ></video>
+
+            <div class="camera-placeholder" id="camera-placeholder">
+              <div class="avatar-preview" id="placeholder-avatar">A</div>
+              <p>Your camera is off</p>
+            </div>
 
             <div class="badge-signing">
               <i class="fa-solid fa-hands-asl-interpreting"></i>
@@ -33,6 +41,7 @@
             </div>
 
             <div class="badge-hand-raised" id="handRaisedBadge">
+              <!-- SVG Icon -->
               <svg
                 width="20"
                 height="20"
@@ -69,12 +78,15 @@
                   stroke-linejoin="round"
                 />
               </svg>
-              <span>Ahmed Badrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr</span>
+              <!-- UPDATED: Added ID to target the text -->
+              <span id="handRaisedText">Ahmed Badr</span>
             </div>
 
             <div class="participant-label">
-              <span>Ahmed Badr</span>
+              <!-- UPDATED: Added ID to target the text -->
+              <span id="localParticipantName">You</span>
               <div class="mic-icon" id="mic-icon">
+                <!-- (SVG kept same) -->
                 <svg
                   width="16"
                   height="16"
@@ -277,9 +289,9 @@
             <div class="participant-container">
               <div class="participant-item">
                 <div class="avatar local-avatar">Y</div>
-              <div class="p-info">
-                <span class="p-name">You</span>
-              </div>
+                <div class="p-info">
+                  <span class="p-name">You</span>
+                </div>
               </div>
               <div class="p-icons">
                 <i class="fa-solid fa-microphone"></i>
@@ -965,7 +977,11 @@
             </div>
           </div>
 
-          <button class="btn-icon btn-end" data-tooltip="End Call">
+          <a
+            href="../dashboard/dashboard.html"
+            class="btn-icon btn-end"
+            data-tooltip="End Call"
+          >
             <svg
               width="20"
               height="20"
@@ -978,7 +994,7 @@
                 fill="#FAFBFC"
               />
             </svg>
-          </button>
+          </a>
         </div>
 
         <div class="controls-right">
