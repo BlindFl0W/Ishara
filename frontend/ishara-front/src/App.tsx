@@ -5,6 +5,7 @@ import Login from './pages/auth/Login.tsx'
 import Register from './pages/auth/Register.tsx'
 import ForgotPassword from './pages/auth/ForgotPassword.tsx'
 import HomeLayout from './pages/main/HomeLayout.tsx'
+import JoinMeeting from './pages/JoinMeeting/JoinMeeting.tsx';
 import './App.css'
 
 const Dashboard = lazy(() => import('./pages/dashboard/Dashboard.tsx'));
@@ -18,6 +19,7 @@ function App() {
       <Route path='/login' element={<Login />} />
       <Route path='/register' element={<Register />} />
       <Route path='/forgot-password' element={<ForgotPassword />} />
+      <Route path="/join-meeting" element={<JoinMeeting />} />
 
       <Route path="/home" element={<HomeLayout />}>
         <Route index element={<Suspense fallback={<div>Loading...</div>}><Dashboard /></Suspense>} />
