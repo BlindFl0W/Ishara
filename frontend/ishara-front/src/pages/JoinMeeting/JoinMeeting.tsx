@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import './JoinMeeting.css';
 
 export default function JoinMeeting() {
@@ -9,8 +9,12 @@ export default function JoinMeeting() {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [isVideoEnabled, setIsVideoEnabled] = useState(false);
   const [isAudioEnabled, setIsAudioEnabled] = useState(false);
-  const [displayName, setDisplayName] = useState("Ziad");
   const [permissionDenied, setPermissionDenied] = useState(false);
+  const location = useLocation();
+  const initialName = location.state?.userName || "Ziad"; 
+  const meetingCode = location.state?.meetingCode || ""; // Optional: if you want to use the code
+ 
+  const [displayName, setDisplayName] = useState(initialName);
 
   /* =========================
       Effect 1: Init lobby
@@ -210,7 +214,8 @@ export default function JoinMeeting() {
             {/* ✅ Validation & Data Passing Logic */}
             <Link 
                 to={isJoinDisabled ? "#" : "/meeting-room"} 
-                state={{ displayName }} /* ⬅️ Sending data to next page */
+                state={{ displayName: displayName, // Passes the (possibly edited) name
+                  meetingCode: meetingCode }} /* ⬅️ Sending data to next page */
                 className={`btn btn--primary btn--full ${isJoinDisabled ? "disabled-link" : ""}`}
                 onClick={(e) => {
                     if (isJoinDisabled) e.preventDefault();

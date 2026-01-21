@@ -2,11 +2,16 @@ import MeetingCard from "../meeting-card/MeetingCard"
 import styles from "./meetings.module.css"
 import { useNavigate } from "react-router-dom";
 
-const Meetings = () => {
+interface MeetingsProps {
+  userName: string;
+}
+
+const Meetings = ({ userName }: MeetingsProps) => {
   const navigate = useNavigate();
 
   const handleJoinMeeting = (meetingTitle: string) => {
-    navigate('/join-meeting', { state: { meetingCode: meetingTitle } });
+    navigate('/join-meeting', { state: { meetingCode: meetingTitle,
+        userName: userName } });
   };
   return (
     <section className={styles['meetings-section']}>

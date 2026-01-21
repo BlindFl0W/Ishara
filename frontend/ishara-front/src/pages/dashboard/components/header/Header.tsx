@@ -2,7 +2,11 @@ import React, { useState } from "react";
 import styles from "./header.module.css";
 import { useNavigate, Link } from "react-router-dom";
 
-const Header = () => {
+interface HeaderProps {
+  userName: string;
+}
+
+const Header = ({ userName }: HeaderProps) => {
   const [searchValue, setSearchValue] = useState("");
   const navigate = useNavigate();
 
@@ -11,7 +15,7 @@ const Header = () => {
     if (!code) return;
 
     navigate('/join-meeting', {
-      state: { meetingCode: code }
+      state: { meetingCode: code, userName: userName}
       ,replace: true, 
     });
   };
@@ -24,10 +28,11 @@ const Header = () => {
 
   return (
     <section className={styles['main-header']}>
-      <h1>Welcome back, Ziad</h1>
+      <h1>Welcome back, {userName}</h1>
       <div className={styles['header-actions']}>
         <Link 
             to="/join-meeting"
+            state={{ userName: userName }}
             className={`${styles.btn} ${styles['btn--primary']}`}
             style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }} 
         >
