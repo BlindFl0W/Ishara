@@ -1,19 +1,36 @@
 import React, { useState } from "react";
 import styles from "./header.module.css";
+import { useNavigate, Link } from "react-router-dom";
 
 const Header = () => {
   const [searchValue, setSearchValue] = useState("");
+  const navigate = useNavigate();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleJoin = () => {
+    const code = searchValue.trim();
+    if (!code) return;
+
+    navigate('/join-meeting', {
+      state: { meetingCode: code }
+      ,replace: true, 
+    });
+  };
+
+
+  const onFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Add join logic here, e.g., navigate to meeting
+    handleJoin();
   };
 
   return (
     <section className={styles['main-header']}>
       <h1>Welcome back, Ziad</h1>
       <div className={styles['header-actions']}>
-        <button className={`${styles.btn} ${styles['btn--primary']}`}>
+        <Link 
+            to="/join-meeting"
+            className={`${styles.btn} ${styles['btn--primary']}`}
+            style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }} 
+        >
           <svg
             width="24"
             height="24"
@@ -32,9 +49,9 @@ const Header = () => {
             />
           </svg>
           <span>New Meeting</span>
-        </button>
+        </Link>
 
-        <form className={styles['search-wrapper']} onSubmit={handleSubmit}>
+        <form className={styles['search-wrapper']} onSubmit={onFormSubmit}>
           <div className={styles['search-bar']}>
             <svg
               width="24"
