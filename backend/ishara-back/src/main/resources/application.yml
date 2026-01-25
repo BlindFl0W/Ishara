@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: ishara-back
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ishara
+    username: postgres
+    password: isharadatabase
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
