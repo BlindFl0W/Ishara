@@ -1133,7 +1133,7 @@ export default function MeetingRoom() {
 
           {/* SHARE SCREEN */}
           <button
-            className={`${styles["btn-icon"]} ${styles["share-screen"]} ${
+            className={`${styles["btn-icon"]} ${styles["share-screen"]} ${styles["desktop-only"]} ${
               isShareOpen && styles.clicked
             }`}
             data-tooltip="Share Screen" /* Add Tooltip if missing */
@@ -1152,7 +1152,7 @@ export default function MeetingRoom() {
 
           {/* REACTIONS */}
           <button
-            className={`${styles["btn-icon"]} ${isReactionsOpen && styles.clicked}`}
+            className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${isReactionsOpen && styles.clicked}`}
             data-tooltip="Reactions"
             onClick={() => setIsReactionsOpen((v) => !v)}
           >
@@ -1160,6 +1160,7 @@ export default function MeetingRoom() {
           </button>
 
           <div className={styles["separator"]} />
+          {/* CAPTIONS */}
           <button
             className={`${styles["btn-icon"]} ${isCaptionsOpen && styles.clicked}`}
             onClick={() => setIsCaptionsOpen((v) => !v)}
@@ -1167,8 +1168,9 @@ export default function MeetingRoom() {
             {CaptionsIcon}
           </button>
 
+          {/* SETTINGS */}
           <button
-            className={`${styles["btn-icon"]} ${isSettingsOpen && styles.clicked}`}
+            className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${isSettingsOpen && styles.clicked}`}
             data-tooltip="Settings"
             onClick={() => setIsSettingsOpen((v) => !v)}
           >
@@ -1199,7 +1201,10 @@ export default function MeetingRoom() {
             >
               <button
                 className={`${styles["menu-item"]} ${styles["width-600"]}`}
-                onClick={closeMenu}
+                onClick={() => {
+                  setIsShareOpen((v) => !v);
+                  closeMenu();
+                }}
               >
                 {Share_Screen_SVG}
                 <span>Share Screen</span>
@@ -1207,7 +1212,10 @@ export default function MeetingRoom() {
 
               <button
                 className={`${styles["menu-item"]} ${styles["width-600"]}`}
-                onClick={closeMenu}
+                onClick={() => {
+                  setIsReactionsOpen((v) => !v);
+                  closeMenu();
+                }}
               >
                 {Reactions_SVG}
                 <span>Reactions</span>
@@ -1218,7 +1226,7 @@ export default function MeetingRoom() {
               ></div>
 
               <button
-                className={`${styles["btn-icon"]} ${isParticipantsOpen && styles.clicked}`}
+                className={`${styles["menu-item"]} ${isParticipantsOpen && styles.clicked}`}
                 onClick={() => {
                   toggleParticipants();
                   closeMenu();
@@ -1229,7 +1237,7 @@ export default function MeetingRoom() {
               </button>
 
               <button
-                className={`${styles["btn-icon"]} ${isChatOpen && styles.clicked}`}
+                className={`${styles["menu-item"]} ${isChatOpen && styles.clicked}`}
                 onClick={() => {
                   toggleChat();
                   closeMenu();
@@ -1245,7 +1253,10 @@ export default function MeetingRoom() {
 
               <button
                 className={`${styles["menu-item"]} ${styles["width-600"]}`}
-                onClick={closeMenu}
+                onClick={() => {
+                  setIsSettingsOpen((v) => !v);
+                  closeMenu();
+                }}
               >
                 {SettingsIcon}
                 <span>Settings</span>
@@ -1263,8 +1274,7 @@ export default function MeetingRoom() {
         </div>
         <div className={styles["controls-right"]}>
           <button
-            className={styles["btn-icon"]}
-            id="btnParticipants"
+            className={`${styles["btn-icon"]}`}
             data-tooltip="Participants"
             onClick={() => toggleParticipants()}
           >
