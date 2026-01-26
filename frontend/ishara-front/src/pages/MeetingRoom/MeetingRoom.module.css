@@ -890,7 +890,7 @@
 }
 
 /* --- UTILITY: Stop Animations on Resize --- */
-.resize-animation-stopper * {
+:global(.resize-animation-stopper) * {
   animation: none !important;
   transition: none !important;
 }

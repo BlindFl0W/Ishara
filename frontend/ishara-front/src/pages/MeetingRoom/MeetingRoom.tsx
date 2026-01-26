@@ -1276,7 +1276,7 @@ export default function MeetingRoom() {
         </div>
         <div className={styles["controls-right"]}>
           <button
-            className={`${styles["btn-icon"]}`}
+            className={`${styles["btn-icon"]} ${isParticipantsOpen ? styles.clicked : ""}`}
             data-tooltip="Participants"
             onClick={() => toggleParticipants()}
           >
@@ -1284,7 +1284,7 @@ export default function MeetingRoom() {
           </button>
 
           <button
-            className={styles["btn-icon"]}
+            className={`${styles["btn-icon"]} ${isChatOpen ? styles.clicked : ""}`}
             id="chatBtn"
             data-tooltip="Chat"
             onClick={() => toggleChat()}
