@@ -1146,6 +1146,7 @@ export default function MeetingRoom() {
           <button
             className={`${styles["btn-icon"]} ${isHandRaised && styles.clicked}`}
             onClick={() => setIsHandRaised((v) => !v)}
+            data-tooltip="Raise Hand"
           >
             {Raise_Hand_SVG}
           </button>
@@ -1164,6 +1165,7 @@ export default function MeetingRoom() {
           <button
             className={`${styles["btn-icon"]} ${isCaptionsOpen && styles.clicked}`}
             onClick={() => setIsCaptionsOpen((v) => !v)}
+            data-tooltip="Captions"
           >
             {CaptionsIcon}
           </button>
