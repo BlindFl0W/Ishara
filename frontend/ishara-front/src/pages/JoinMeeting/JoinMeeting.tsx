@@ -141,6 +141,8 @@ export default function JoinMeeting() {
             setDisplayName={setDisplayName}
             meetingCode={meetingCode}
             isJoinDisabled={isJoinDisabled}
+            isAudioEnabled={isAudioEnabled}
+            isVideoEnabled={isVideoEnabled}
           />
         </div>
       </main>

@@ -6,6 +6,8 @@ interface JoinSettingsProps {
   setDisplayName: (name: string) => void;
   meetingCode: string;
   isJoinDisabled: boolean;
+  isAudioEnabled: boolean;
+  isVideoEnabled: boolean;
 }
 
 const JoinSettings = ({
@@ -13,6 +15,8 @@ const JoinSettings = ({
   setDisplayName,
   meetingCode,
   isJoinDisabled,
+  isAudioEnabled,
+  isVideoEnabled,
 }: JoinSettingsProps) => {
   return (
     <div className="join-options-card">
@@ -62,8 +66,10 @@ const JoinSettings = ({
       <Link
         to={isJoinDisabled ? "#" : "/meeting-room"}
         state={{
-          displayName: displayName, // Passes the (possibly edited) name
+          userName: displayName, // Passes the (possibly edited) name
           meetingCode: meetingCode,
+          micOn: isAudioEnabled,
+          camOn: isVideoEnabled,
         }} /* ⬅️ Sending data to next page */
         className={`btn btn--primary btn--full ${isJoinDisabled ? "disabled-link" : ""}`}
         onClick={(e) => {

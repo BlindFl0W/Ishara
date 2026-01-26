@@ -1,0 +1,1036 @@
+/* .meeting-room-page {
+  isolation: isolate;
+  contain: style;
+} */
+
+.meeting-room-page {
+  --g-900: #151616;
+  --g-900-hover: #242526;
+  --g-800: #27282b;
+  --g-800-hover: #3a3c42;
+  --g-700: #4d5159;
+  --g-700-hover: #626a73;
+  --g-600: #6f7580;
+  --g-600-hover: #8a9199;
+  --g-500: #d4d8df;
+  --g-500-hover: #e5e9f0;
+  --g-400: #edeff7;
+  --g-400-hover: #f5f7fc;
+  --g-300: #f7f7f7;
+  --g-300-hover: #ffffff;
+  --g-200: #fafbfc;
+  --g-200-hover: #ffffff;
+  --g-100: #ffffff;
+  --g-100-hover: #f2f2f2;
+  --bg-surface: #f2f2f2;
+  --bg-surface-hover: #e8e8e8;
+  --i-50: #eef2ff;
+  --i-50-hover: #e5ebff;
+  --i-100: #e0e7ff;
+  --i-100-hover: #d4deff;
+  --i-200: #c7d2fe;
+  --i-200-hover: #b8c5fd;
+  --i-300: #a5b4fc;
+  --i-300-hover: #96a5fb;
+  --i-400: #818cf8;
+  --i-400-hover: #7279f7;
+  --i-500: #6366f1;
+  --i-500-hover: #5558e3;
+  --i-600: #4f46e5;
+  --i-600-hover: #4338ca;
+  --i-700: #4338ca;
+  --i-700-hover: #3730a3;
+  --i-800: #3730a3;
+  --i-800-hover: #2d2582;
+  --i-900: #312e81;
+  --i-900-hover: #251d60;
+  --green: #22c55e;
+  --green-hover: #16a34a;
+  --red: #e7000b;
+  --red-hover: #c40009;
+  --blue: #0a50b8;
+
+  /* Hover States */
+  --btn-hover: var(--g-900-hover);
+  --accent-hover: var(--i-500-hover);
+
+  /* Semantic Mappings */
+  --bg-app: var(--g-900);
+  --bg-panel: var(--g-800);
+  --text-main: var(--g-100);
+  --text-muted: var(--g-500);
+
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  height: 100vh;
+  overflow: hidden;
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box; /* Fixes padding calc */
+  position: relative;
+}
+
+/*  
+.meeting-room-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+ */
+
+.meeting-room-page * {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Poppins", sans-serif;
+}
+
+/* --- Main Layout Wrapper --- */
+.meeting-room-page .app-container {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  gap: 16px;
+  min-height: 0;
+}
+
+/* --- Main Content Area --- */
+.meeting-room-page .main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  min-height: 0; /* Prevents overflow issues in flex children */
+  position: relative;
+  overflow: hidden; /* Ensures smooth clipping */
+  width: 100%;
+}
+
+/* --- Content Area (Video + Captions) --- */
+.meeting-room-page .right-content {
+  flex: 1; /* Takes remaining height */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* min-width: 320px; */
+  min-height: 0; /* Prevents overflow issues in flex children */
+
+  /* Prevent video collapse but allow resizing */
+  min-width: 300px;
+  position: relative;
+}
+
+/* 1. Video Section (65% of content area) */
+.meeting-room-page .video-section {
+  width: 100%;
+
+  flex: 1;
+
+  /* max-height: calc(100vh - 200px); */
+  min-height: 200px; /* Prevent video from getting too small */
+
+  background-color: var(--g-800);
+  border-radius: 8px;
+  position: relative;
+  overflow: hidden;
+}
+
+.meeting-room-page .video-feed {
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* Use 'cover' for a fuller look */
+  transform: scaleX(-1); /* Mirror your own video */
+  background-color: #111; /* Fallback for when video is loading */
+}
+
+.meeting-room-page .camera-placeholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #1a1a1a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  z-index: 5;
+  color: var(--text-muted);
+}
+
+.meeting-room-page .camera-placeholder .avatar-preview {
+  width: 120px;
+  height: 120px;
+  background-color: var(--g-700); /* Or your preferred color for "You" */
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  font-weight: 600;
+  color: var(--g-100);
+}
+
+/* 3. Utility Class */
+.meeting-room-page .hidden {
+  display: none !important;
+}
+
+/* Video Overlays */
+.meeting-room-page .badge-signing {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  background-color: var(--blue);
+  color: var(--g-100);
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meeting-room-page .badge-hand-raised {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background-color: var(--i-600);
+  color: var(--g-100);
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transform: scale(0.8) translateY(-10px);
+  pointer-events: none;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+  z-index: 10;
+}
+
+.meeting-room-page .badge-hand-raised.visible {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  pointer-events: auto;
+}
+
+.meeting-room-page .badge-hand-raised.visible svg {
+  animation: waveHand 0.6s ease-in-out 2;
+  transform-origin: bottom center;
+}
+
+.meeting-room-page .badge-hand-raised span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100px;
+  display: block;
+}
+
+.meeting-room-page .participant-label {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  background-color: var(--g-900);
+  color: var(--g-100);
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meeting-room-page .participant-label span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100px;
+  min-width: 0px;
+  display: block;
+}
+
+.meeting-room-page .mic-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 2. Captions/Chat Section (Remaining height) */
+.meeting-room-page .captions-section {
+  width: 100%;
+  max-width: 900px;
+
+  /* Default Closed State */
+  max-height: 0;
+  opacity: 0;
+
+  /* Layout Internals */
+  padding: 0 16px; /* Keep horizontal padding, animate vertical only */
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  /* Handle Overflow */
+  overflow-y: hidden; /* Hide scrollbar during animation */
+
+  /* Smooth Transitions */
+  transition:
+    max-height 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    opacity 0.4s ease-in-out,
+    padding 0.4s ease;
+}
+
+/* The Active State */
+.meeting-room-page .captions-section.active {
+  /* Set a fixed height or comfortable percentage when open */
+  max-height: 35%;
+  opacity: 1;
+
+  margin-top: 16px;
+
+  /* Restore Scroll logic */
+  overflow-y: auto;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+/* Custom Scrollbar Styling (Fixes "Bad" Scrollbar) */
+.meeting-room-page .captions-section::-webkit-scrollbar {
+  width: 6px; /* Thin width */
+}
+
+.meeting-room-page .captions-section::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.meeting-room-page .captions-section::-webkit-scrollbar-thumb {
+  background-color: var(--g-600);
+  border-radius: 10px;
+}
+
+.meeting-room-page .captions-section::-webkit-scrollbar-thumb:hover {
+  background-color: var(--g-500);
+}
+
+.meeting-room-page .message-row {
+  display: flex;
+  gap: 8px;
+  max-width: 80%;
+}
+
+.meeting-room-page .message-row.remote {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.meeting-room-page .message-row.local {
+  align-self: flex-start;
+  text-align: left;
+}
+
+.meeting-room-page .avatar {
+  width: 48px;
+  height: 48px;
+  background-color: var(--g-600);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--g-100);
+  flex-shrink: 0;
+}
+
+.meeting-room-page .local-avatar {
+  background-color: var(--g-700);
+}
+
+.meeting-room-page .sender-name {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  display: block;
+}
+
+.meeting-room-page .message-text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--g-200);
+}
+
+/* --- Sidebar (Shared Styles for Chat & Participants) --- */
+.meeting-room-page .sidebar {
+  background-color: var(--g-800);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  flex-shrink: 0;
+  z-index: 50; /* Always on top */
+}
+
+/* NEW: This forces the internal content to stay full width 
+   so it looks like it's sliding behind a mask, rather than shrinking */
+.meeting-room-page .sidebar > * {
+  min-width: 320px; /* Must match the responsive width */
+}
+
+.meeting-room-page .sidebar.open {
+  /* DESKTOP OPEN */
+  width: 320px; /* Fixed width */
+  opacity: 1;
+  margin-left: 16px; /* Gap between video and sidebar */
+
+  visibility: visible;
+  box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
+}
+
+.meeting-room-page .sidebar-header {
+  padding: 8px 16px; /* Increased slightly */
+  border-bottom: 1px solid var(--g-900);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0; /* Prevent header from shrinking */
+}
+
+.meeting-room-page .sidebar-header h2 {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.meeting-room-page .btn-close-sidebar {
+  width: 32px; /* Good touch target size */
+  height: 32px;
+  background: transparent;
+  border: none;
+  color: var(--g-500);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: background-color 0.2s; /* Only animate background */
+}
+
+.meeting-room-page .btn-close-sidebar:hover {
+  background-color: var(--g-700);
+  color: var(--g-100);
+}
+
+/* Rotate ONLY the icon, not the button container */
+.meeting-room-page .btn-close-sidebar svg {
+  transition: transform 0.5s ease;
+}
+
+.meeting-room-page .btn-close-sidebar:hover svg {
+  transform: rotate(90deg);
+}
+
+.meeting-room-page .messages-list {
+  flex: 1; /* Takes available space */
+  overflow-y: auto; /* Internal scroll */
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--g-600) var(--g-800);
+}
+
+.meeting-room-page .messages-list > :first-child {
+  margin-top: auto; /* Pushes messages to bottom if list is short */
+}
+
+.meeting-room-page .message-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.meeting-room-page .message-group:has(.outgoing) {
+  align-items: flex-end;
+}
+
+.meeting-room-page .msg-meta {
+  display: flex;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.meeting-room-page .msg-meta span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--g-100);
+}
+
+.meeting-room-page .msg-meta .time {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--g-500);
+}
+
+.meeting-room-page .msg-bubble {
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  display: inline-block;
+  max-width: 90%;
+  word-wrap: break-word;
+}
+
+.meeting-room-page .msg-bubble.incoming {
+  background-color: var(--g-900);
+  color: var(--g-200);
+  border-top-left-radius: 2px;
+}
+
+.meeting-room-page .msg-bubble.outgoing {
+  background-color: var(--i-600); /* Adjusted to standard purple */
+  color: var(--g-100);
+  border-top-right-radius: 2px;
+  text-align: left;
+}
+
+/* Fix the Main Content Area to prevent Video Squashing */
+.meeting-room-page .right-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  /* CRITICAL FIX: Prevent video from becoming 0px width */
+  min-width: 300px;
+
+  min-height: 0;
+  position: relative;
+}
+
+.meeting-room-page .input-area {
+  padding: 16px;
+  flex-shrink: 0; /* Prevent input from squishing */
+}
+
+.meeting-room-page .input-wrapper {
+  display: flex;
+  gap: 8px;
+  background-color: transparent;
+  border: 1px solid var(--g-700);
+  border-radius: 8px;
+  padding-left: 16px;
+  align-items: center;
+}
+
+.meeting-room-page .input-wrapper input {
+  flex: 1;
+  background-color: transparent;
+  font-size: 14px;
+  border: none;
+  color: var(--g-100);
+  outline: none;
+
+  padding: 8px 0; /* Add padding to prevent text hitting the edge */
+}
+
+.meeting-room-page .btn-send {
+  background-color: transparent;
+  border: none;
+  border-radius: 6px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--i-500);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.meeting-room-page .btn-send:hover:not(:disabled) {
+  background-color: var(--i-900);
+  color: var(--i-300);
+}
+
+.meeting-room-page .btn-send:disabled {
+  color: var(--g-600);
+  cursor: default;
+}
+
+/* Participants Panel Specifics */
+.meeting-room-page .participants-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.meeting-room-page .participant-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.meeting-room-page .participant-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: default;
+}
+
+.meeting-room-page .participant-item .avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.meeting-room-page .p-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.meeting-room-page .p-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--g-100);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meeting-room-page .p-status {
+  font-size: 11px;
+  color: var(--g-500);
+}
+
+.meeting-room-page .p-icons {
+  display: flex;
+  gap: 12px;
+  color: var(--g-500);
+  font-size: 14px;
+}
+
+.meeting-room-page .text-red {
+  color: var(--red);
+}
+
+/* --- Control Bar --- */
+.meeting-room-page .control-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.meeting-room-page .meeting-info {
+  font-size: 14px;
+  color: var(--g-100);
+  font-weight: 500;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.meeting-room-page .meeting-info .divider {
+  color: var(--g-600);
+}
+
+.meeting-room-page .controls-center {
+  background-color: var(--g-800);
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border-radius: 16px;
+  gap: 8px;
+}
+
+.meeting-room-page .btn-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  border: none;
+  background-color: var(--g-900);
+  color: var(--g-100);
+  font-size: 18px;
+  cursor: pointer;
+  transition: background 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.meeting-room-page .btn-icon:hover {
+  background-color: var(--g-800-hover);
+}
+
+.meeting-room-page .btn-icon:not(.disabled) {
+  background-color: var(--g-900);
+}
+
+.meeting-room-page .btn-icon:not(.disabled):hover {
+  background-color: var(--g-800-hover);
+}
+
+.meeting-room-page .btn-icon.disabled {
+  background-color: var(--red);
+}
+
+.meeting-room-page .btn-icon.disabled:hover {
+  background-color: var(--red-hover);
+}
+
+.meeting-room-page .btn-icon.share-screen {
+  width: 60px;
+}
+
+.meeting-room-page .btn-icon.clicked {
+  background-color: var(--i-600);
+}
+
+.meeting-room-page .btn-icon.clicked:hover {
+  background-color: var(--i-600-hover);
+}
+
+.meeting-room-page .desktop-only {
+  display: flex;
+}
+
+.meeting-room-page .more-options-wrapper {
+  position: relative;
+}
+
+.meeting-room-page .more-options {
+  width: 32px;
+}
+
+.meeting-room-page .more-menu-popup {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+  width: 220px;
+  bottom: 60px;
+  right: 0;
+  background-color: var(--g-800);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  z-index: 1000;
+  animation: popUp 0.2s ease-out;
+}
+
+.meeting-room-page .more-menu-popup.hidden {
+  display: none;
+}
+
+.meeting-room-page .menu-item {
+  background-color: var(--g-800);
+  border: none;
+  padding: 12px 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 4. FIX MENU ICON COLLAPSE */
+.meeting-room-page .menu-item svg {
+  flex-shrink: 0; /* Prevents icons from disappearing/squashing */
+  width: 20px;
+  height: 20px;
+}
+
+.meeting-room-page .menu-item:hover {
+  background-color: var(--g-700);
+}
+
+.meeting-room-page .menu-item span {
+  color: var(--g-100);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.meeting-room-page .hr-separator {
+  height: 1px;
+  background-color: var(--g-700);
+  margin: 8px 0;
+}
+
+.meeting-room-page .width-900,
+.meeting-room-page .width-600 {
+  display: none !important;
+}
+
+.meeting-room-page .btn-icon.btn-end {
+  background-color: var(--red);
+  width: 60px;
+}
+
+.meeting-room-page .btn-icon.btn-end:hover {
+  background-color: var(--red-hover);
+}
+
+.meeting-room-page .separator {
+  width: 1px;
+  height: 32px;
+  background-color: var(--g-700);
+}
+
+.meeting-room-page .controls-right {
+  background-color: var(--g-800);
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 16px;
+  gap: 8px;
+}
+
+/* --- Smart Tooltip CSS (Fixed) --- */
+
+/* 1. Base Tooltip Style */
+.meeting-room-page [data-tooltip] {
+  position: relative;
+}
+
+.meeting-room-page [data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 125%; /* Position above button */
+  left: 50%;
+  transform: translateX(-50%) translateY(8px); /* Start slightly lower */
+
+  background-color: var(--g-900);
+  color: var(--g-100);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--g-700);
+
+  /* Hidden State */
+  opacity: 0;
+  visibility: hidden;
+
+  /* DEFAULT (Cold): Wait 0.5s before showing */
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0s linear 0.2s;
+  transition-delay: 0.5s;
+}
+
+/* 2. Show on Hover (The Trigger) */
+.meeting-room-page [data-tooltip]:hover::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 3. WARM STATE (Triggered by JS adding class to body) */
+/* When body is 'warm', remove the delay! */
+.meeting-room-page.tooltips-warm [data-tooltip]::after {
+  transition-delay: 0s;
+}
+
+/* Hide tooltips on touch devices to prevent stuck tooltips */
+@media (hover: none) {
+  .meeting-room-page [data-tooltip]::after {
+    display: none;
+  }
+}
+
+/* --- UTILITY: Stop Animations on Resize --- */
+.meeting-room-page .resize-animation-stopper * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* --- Responsive Sidebars --- */
+
+/* =========================================
+  Strategy A: DESKTOP (> 768px) 
+  Behavior: Push the video content
+ ========================================= */
+@media (min-width: 769px) {
+  .meeting-room-page .sidebar {
+    width: 0;
+    opacity: 0;
+    margin-left: 0;
+    border-radius: 8px;
+
+    /* Animate Width only on Desktop */
+    transition:
+      width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+      opacity 0.2s ease-in-out,
+      margin-left 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .meeting-room-page .sidebar.open {
+    width: 360px; /* Fixed Desktop Width */
+    opacity: 1;
+    margin-left: 16px;
+    box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
+  }
+}
+
+/* =========================================
+    Strategy B: MOBILE (< 768px) 
+    Changed from 900px to 768px 
+   ========================================= */
+
+/* --- Responsive Behavior --- */
+@media (max-width: 900px) {
+  .meeting-room-page .meeting-info,
+  .meeting-room-page .controls-right {
+    display: none;
+  }
+
+  .meeting-room-page .width-900 {
+    display: flex !important;
+  }
+
+  .meeting-room-page .control-bar {
+    justify-content: center;
+    position: relative;
+  }
+}
+
+@media (max-width: 768px) {
+  .meeting-room-page .app-container {
+    padding: 16px;
+  }
+
+  .meeting-room-page .main-content {
+    position: relative; /* Needed for absolute positioning context */
+  }
+
+  .meeting-room-page .sidebar {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+
+    /* Force Full Width/Height Overlay */
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    border-radius: 0;
+    /* Start Off-screen to the right */
+    transform: translateX(100%);
+    opacity: 1; /* Always visible to renderer */
+
+    /* Animate Transform only on Mobile */
+    transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .meeting-room-page .sidebar.open {
+    transform: translateX(0); /* Slide In */
+  }
+}
+
+/* Animation for smooth popup */
+@keyframes popUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .meeting-room-page .controls-center {
+    background-color: transparent;
+  }
+
+  /* Hide less important buttons on mobile to fit screen */
+  .meeting-room-page .desktop-only {
+    display: none;
+  }
+
+  .meeting-room-page .width-600 {
+    display: flex !important;
+  }
+
+  .meeting-room-page .btn-icon {
+    background-color: var(--g-800);
+  }
+}
+
+@keyframes tooltipFadeIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+@keyframes waveHand {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(25deg);
+  }
+  50% {
+    transform: rotate(0deg);
+  }
+  75% {
+    transform: rotate(-15deg);
+  }
+}
+
+.meeting-room-page ::-webkit-scrollbar {
+  width: 0 !important; /* Hide unwanted global scrollbar */
+  background: transparent !important;
+}
+
+.meeting-room-page,
+.meeting-room-page * {
+  margin: 0 !important; /* Override global margins aggressively */
+}
+
+/* Extra Small Mobile */
+@media (max-width: 480px) {
+  .meeting-room-page .sidebar.open {
+    width: 100%;
+    max-width: 100%; /* Truly full screen */
+  }
+}
