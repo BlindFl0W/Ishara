@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import "./MeetingRoom.css";
-
+import styles from "./MeetingRoom.module.css"; // Now scoped as object
 // --- SVG CONSTANTS (Extracted from Vanilla JS) ---
 
 const Share_Screen_SVG = (
@@ -163,24 +162,25 @@ const CAM_OFF_SVG = (
   <svg
     width="20"
     height="20"
-    viewBox="0 0 24 24"
+    viewBox="0 0 20 20"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
   >
     <path
-      d="M10.6602 6H14.0002C14.5306 6 15.0393 6.21071 15.4144 6.58579C15.7894 6.96086 16.0002 7.46957 16.0002 8V10.5L21.2482 7.438C21.3241 7.39366 21.4105 7.37015 21.4985 7.36985C21.5864 7.36956 21.6729 7.39248 21.7492 7.4363C21.8255 7.48012 21.8889 7.5433 21.9329 7.61945C21.977 7.6956 22.0002 7.78202 22.0002 7.87V16.066"
+      d="M13.3335 10.8334L17.686 13.7351C17.7487 13.7768 17.8216 13.8008 17.8969 13.8044C17.9722 13.808 18.0471 13.7911 18.1135 13.7555C18.1799 13.7199 18.2355 13.667 18.2742 13.6024C18.313 13.5377 18.3335 13.4638 18.3335 13.3884V6.55839C18.3335 6.48508 18.3142 6.41306 18.2775 6.3496C18.2408 6.28614 18.188 6.23349 18.1244 6.19697C18.0608 6.16045 17.9887 6.14136 17.9154 6.1416C17.8421 6.14185 17.7702 6.16144 17.7068 6.19839L13.3335 8.75006"
       stroke="#FAFBFC"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
     />
     <path
-      d="M16 16C16 16.5304 15.7893 17.0391 15.4142 17.4142C15.0391 17.7893 14.5304 18 14 18H4C3.46957 18 2.96086 17.7893 2.58579 17.4142C2.21071 17.0391 2 16V8C2 7.46957 2.21071 6.96086 2.58579 6.58579C2.96086 6.21071 3.46957 6 4 6H6"
+      d="M11.6665 5H3.33317C2.4127 5 1.6665 5.74619 1.6665 6.66667V13.3333C1.6665 14.2538 2.4127 15 3.33317 15H11.6665C12.587 15 13.3332 14.2538 13.3332 13.3333V6.66667C13.3332 5.74619 12.587 5 11.6665 5Z"
       stroke="#FAFBFC"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
     />
+
     <path
       d="M2 2L22 22"
       stroke="#FAFBFC"
@@ -738,521 +738,547 @@ export default function MeetingRoom() {
      RETURN
   =============================== */
   return (
-    <div className="meeting-room-page" style={{ margin: 0, padding: 0 }}>
-      <div className="app-container">
-        <div className="main-content">
-          <div className={`right-content ${isDimmed ? "dimmed" : ""}`}>
-            <div className="video-section">
-              {/* Local Video */}
-              <video
-                id="local-video"
-                className={`video-feed ${isCamOn ? "" : "hidden"}`}
-                autoPlay
-                playsInline
-                muted
-                ref={localVideoRef}
+    <div className={styles["app-container"]}>
+      <div className={styles["main-content"]}>
+        <div
+          className={`${styles["right-content"]} ${isDimmed ? styles.dimmed : ""}`}
+        >
+          <div className={styles["video-section"]}>
+            {/* Local Video */}
+            <video
+              id="local-video"
+              // Correct version after CSS Modules
+              className={`${styles["video-feed"]} ${isCamOn ? "" : styles.hidden}`}
+              autoPlay
+              playsInline
+              muted
+              ref={localVideoRef}
+            />
+
+            {/* Camera Placeholder */}
+            <div
+              className={`${styles["camera-placeholder"]} ${isCamOn ? styles.hidden : ""}`}
+              id="camera-placeholder"
+              ref={camPlaceholderRef}
+            >
+              <div className={styles["avatar-preview"]} id="placeholder-avatar">
+                A
+              </div>
+              <p>Your camera is off</p>
+            </div>
+
+            {/* Signing Badge */}
+            <div className={styles["badge-signing"]}>
+              <i className="fa-solid fa-hands-asl-interpreting"></i>
+              <span>Signing Active</span>
+            </div>
+
+            {/* Hand Raised Badge */}
+            <div
+              className={`${styles["badge-hand-raised"]} ${isHandRaised ? styles.visible : ""}`}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M14.9998 9.16634V4.99967C14.9998 4.55765 14.8242 4.13372 14.5117 3.82116C14.1991 3.5086 13.7752 3.33301 13.3332 3.33301C12.8911 3.33301 12.4672 3.5086 12.1547 3.82116C11.8421 4.13372 11.6665 4.55765 11.6665 4.99967"
+                  stroke="#FAFBFC"
+                  strokeWidth="1.33333"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M11.6668 8.33366V3.33366C11.6668 2.89163 11.4912 2.46771 11.1787 2.15515C10.8661 1.84259 10.4422 1.66699 10.0002 1.66699C9.55814 1.66699 9.13421 1.84259 8.82165 2.15515C8.50909 2.46771 8.3335 2.89163 8.3335 3.33366V5.00033"
+                  stroke="#FAFBFC"
+                  strokeWidth="1.33333"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M8.33333 8.74967V4.99967C8.33333 4.55765 8.15774 4.13372 7.84518 3.82116C7.53262 3.5086 7.10869 3.33301 6.66667 3.33301C6.22464 3.33301 5.80072 3.5086 5.48816 3.82116C5.17559 4.13372 5 4.55765 5 4.99967V11.6663"
+                  stroke="#FAFBFC"
+                  strokeWidth="1.33333"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M14.9999 6.66667C14.9999 6.22464 15.1755 5.80072 15.4881 5.48816C15.8006 5.17559 16.2246 5 16.6666 5C17.1086 5 17.5325 5.17559 17.8451 5.48816C18.1577 5.80072 18.3333 6.22464 18.3333 6.66667V11.6667C18.3333 13.4348 17.6309 15.1305 16.3806 16.3807C15.1304 17.631 13.4347 18.3333 11.6666 18.3333H9.99992C7.66659 18.3333 6.24992 17.6167 5.00826 16.3833L2.00826 13.3833C1.72154 13.0658 1.56791 12.6501 1.57919 12.2225C1.59047 11.7948 1.7658 11.3878 2.06886 11.0858C2.37192 10.7838 2.77951 10.6099 3.20723 10.6002C3.63496 10.5904 4.05006 10.7455 4.36659 11.0333L5.83326 12.5"
+                  stroke="#FAFBFC"
+                  strokeWidth="1.33333"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span id="handRaisedText">Ahmed Badr</span>
+            </div>
+
+            {/* Participant Label */}
+            <div className={styles["participant-label"]}>
+              <span id="localParticipantName">You</span>
+              <div className={styles["mic-icon"]} id="mic-icon">
+                {/* SVG unchanged */}
+                {MIC_OFF_SVG}
+              </div>
+            </div>
+          </div>
+          {/* Captions Section */}
+          <div
+            className={`${styles["captions-section"]} ${isCaptionsOpen && styles.active}`}
+            id="captionsPanel"
+            ref={captionsPanelRef}
+          >
+            {/* static messages kept exactly */}
+            <div className={`${styles["message-row"]} ${styles.remote}`.trim()}>
+              <div className={styles["avatar"]}>A</div>
+              <div className={styles["message-content"]}>
+                <span className={styles["sender-name"]}>Ahmed Omar</span>
+                <div className={styles["message-text"]}>
+                  shdbvk lsndkgn sdfbjbk sdb sdkjb sdjkb njdsgkb
+                </div>
+              </div>
+            </div>
+
+            <div className={`${styles["message-row"]} ${styles.remote}`}>
+              <div className={styles["avatar"]}>A</div>
+              <div className={styles["message-content"]}>
+                <span className={styles["sender-name"]}>Ahmed Omar</span>
+                <div className={styles["message-text"]}>
+                  shdbvk lsndkgn sdfbjbk sdb sdkjb sdjkb njdsgkb
+                </div>
+              </div>
+            </div>
+            <div className={`${styles["message-row"]} ${styles.local}`}>
+              <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
+                Y
+              </div>
+
+              <div className={styles["message-content"]}>
+                <span className={styles["sender-name"]}>You</span>
+                <div className={styles["message-text"]}>
+                  sdljbf sd nsdklng sdg nskdlgn ksdlg sdkl ngsdl ngds
+                </div>
+              </div>
+            </div>
+
+            {/* <!-- NEW Message 4 --> */}
+            <div className={`${styles["message-row"]} ${styles.remote}`}>
+              <div className={styles["avatar"]}>S</div>
+              <div className={styles["message-content"]}>
+                <span className={styles["sender-name"]}>Sarah Doe</span>
+                <div className={styles["message-text"]}>
+                  Agreed, let's move forward with that plan.
+                </div>
+              </div>
+            </div>
+
+            {/* <!-- NEW Message 5 --> */}
+            <div className={`${styles["message-row"]} ${styles.local}`}>
+              <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
+                Y
+              </div>
+              <div className={styles["message-content"]}>
+                <span className={styles["sender-name"]}>You</span>
+                <div className={styles["message-text"]}>
+                  Okay, I will update the timeline accordingly.
+                </div>
+              </div>
+            </div>
+
+            {/* <!-- NEW Message 6 --> */}
+            <div className={`${styles["message-row"]} ${styles.remote}`}>
+              <div className={styles["avatar"]}>S</div>
+              <div className={styles["message-content"]}>
+                <span className={styles["sender-name"]}>Sarah Doe</span>
+                <div className={styles["message-text"]}>
+                  Agreed, let's move forward with that plan.
+                </div>
+              </div>
+            </div>
+
+            {/* <!-- NEW Message 7 --> */}
+            <div className={`${styles["message-row"]} ${styles.local}`}>
+              <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
+                Y
+              </div>
+              <div className={styles["message-content"]}>
+                <span className={styles["sender-name"]}>You</span>
+                <div className={styles["message-text"]}>
+                  Okay, I will update the timeline accordingly.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside
+          className={`${styles.sidebar} ${isParticipantsOpen && styles.open}`}
+        >
+          <div className={styles["sidebar-header"]}>
+            <h2>Participants (4)</h2>
+
+            <button
+              className={styles["btn-close-sidebar"]}
+              onClick={closeParticipants}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M15 5L5 15"
+                  stroke="currentColor"
+                  strokeWidth="1.66667"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M5 5L15 15"
+                  stroke="currentColor"
+                  strokeWidth="1.66667"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+
+          <div className={styles["participants-list"]}>
+            {/* Participant 1 */}
+            <div className={styles["participant-container"]}>
+              <div className={styles["participant-item"]}>
+                <div className={styles["avatar"]}>A</div>
+                <div className={styles["p-info"]}>
+                  <span className={styles["p-name"]}>Ahmed Badr (Host)</span>
+                  <span className={styles["p-status"]}>Meeting Host</span>
+                </div>
+              </div>
+              <div className={styles["p-icons"]}>
+                <i className="fa-solid fa-microphone"></i>
+                <i className="fa-solid fa-video"></i>
+              </div>
+            </div>
+
+            {/* Participant 2 */}
+            <div className={styles["participant-container"]}>
+              <div className={styles["participant-item"]}>
+                <div
+                  className={styles["avatar"]}
+                  style={{ backgroundColor: "#eab308" }}
+                >
+                  S
+                </div>
+                <div className={styles["p-info"]}>
+                  <span className={styles["p-name"]}>Sarah Doe</span>
+                </div>
+              </div>
+              <div className={styles["p-icons"]}>
+                <i className="fa-solid fa-microphone-slash text-red"></i>
+                <i className="fa-solid fa-video"></i>
+              </div>
+            </div>
+
+            {/* Participant 3 */}
+            <div className={styles["participant-container"]}>
+              <div className={styles["participant-item"]}>
+                <div className={styles["avatar"]}>A</div>
+                <div className={styles["p-info"]}>
+                  <span className={styles["p-name"]}>Ahmed Omar</span>
+                </div>
+              </div>
+              <div className={styles["p-icons"]}>
+                <i className="fa-solid fa-microphone"></i>
+                <i className="fa-solid fa-video-slash text-red"></i>
+              </div>
+            </div>
+
+            {/* Participant 4 (You) */}
+            <div className={styles["participant-container"]}>
+              <div className={styles["participant-item"]}>
+                <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
+                  Y
+                </div>
+                <div className={styles["p-info"]}>
+                  <span className={styles["p-name"]}>You</span>
+                </div>
+              </div>
+              <div className={styles["p-icons"]}>
+                <i className="fa-solid fa-microphone"></i>
+                <i className="fa-solid fa-video"></i>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <aside className={`${styles.sidebar} ${isChatOpen && styles.open}`}>
+          <div className={styles["sidebar-header"]}>
+            <h2>In-call Messages</h2>
+            <button className={styles["btn-close-sidebar"]} onClick={closeChat}>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M15 5L5 15"
+                  stroke="currentColor"
+                  strokeWidth="1.66667"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M5 5L15 15"
+                  stroke="currentColor"
+                  strokeWidth="1.66667"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+
+          <div className={styles["messages-list"]} ref={messagesListRef}>
+            <div className={styles["message-group"]}>
+              <div className={styles["msg-meta"]}>
+                <span>Ahmed Omar</span>
+                <span className={styles["time"]}>10:10 AM</span>
+              </div>
+              <div className={`${styles["msg-bubble"]} ${styles.incoming}`}>
+                Lorem ipsum dolor sit amet consectetur.
+              </div>
+            </div>
+            {messages.map((msg) => (
+              <div key={msg.id} className={styles["message-group"]}>
+                <div className={styles["msg-meta"]}>
+                  <span>{msg.author}</span>
+                  <span className={styles["time"]}>{msg.time}</span>
+                </div>
+                <div className={`${styles["msg-bubble"]} ${styles.outgoing}`}>
+                  {msg.text}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className={styles["input-area"]}>
+            <div className={styles["input-wrapper"]}>
+              <input
+                type="text"
+                placeholder="Type message here..."
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && chatInput.trim()) {
+                    sendMessage();
+                  }
+                }}
               />
 
-              {/* Camera Placeholder */}
-              <div
-                className={`camera-placeholder ${isCamOn ? "hidden" : ""}`}
-                id="camera-placeholder"
-                ref={camPlaceholderRef}
-              >
-                <div className="avatar-preview" id="placeholder-avatar">
-                  A
-                </div>
-                <p>Your camera is off</p>
-              </div>
-
-              {/* Signing Badge */}
-              <div className="badge-signing">
-                <i className="fa-solid fa-hands-asl-interpreting"></i>
-                <span>Signing Active</span>
-              </div>
-
-              {/* Hand Raised Badge */}
-              <div
-                className={`badge-hand-raised ${isHandRaised ? "visible" : ""}`}
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M14.9998 9.16634V4.99967C14.9998 4.55765 14.8242 4.13372 14.5117 3.82116C14.1991 3.5086 13.7752 3.33301 13.3332 3.33301C12.8911 3.33301 12.4672 3.5086 12.1547 3.82116C11.8421 4.13372 11.6665 4.55765 11.6665 4.99967"
-                    stroke="#FAFBFC"
-                    strokeWidth="1.33333"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M11.6668 8.33366V3.33366C11.6668 2.89163 11.4912 2.46771 11.1787 2.15515C10.8661 1.84259 10.4422 1.66699 10.0002 1.66699C9.55814 1.66699 9.13421 1.84259 8.82165 2.15515C8.50909 2.46771 8.3335 2.89163 8.3335 3.33366V5.00033"
-                    stroke="#FAFBFC"
-                    strokeWidth="1.33333"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M8.33333 8.74967V4.99967C8.33333 4.55765 8.15774 4.13372 7.84518 3.82116C7.53262 3.5086 7.10869 3.33301 6.66667 3.33301C6.22464 3.33301 5.80072 3.5086 5.48816 3.82116C5.17559 4.13372 5 4.55765 5 4.99967V11.6663"
-                    stroke="#FAFBFC"
-                    strokeWidth="1.33333"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M14.9999 6.66667C14.9999 6.22464 15.1755 5.80072 15.4881 5.48816C15.8006 5.17559 16.2246 5 16.6666 5C17.1086 5 17.5325 5.17559 17.8451 5.48816C18.1577 5.80072 18.3333 6.22464 18.3333 6.66667V11.6667C18.3333 13.4348 17.6309 15.1305 16.3806 16.3807C15.1304 17.631 13.4347 18.3333 11.6666 18.3333H9.99992C7.66659 18.3333 6.24992 17.6167 5.00826 16.3833L2.00826 13.3833C1.72154 13.0658 1.56791 12.6501 1.57919 12.2225C1.59047 11.7948 1.7658 11.3878 2.06886 11.0858C2.37192 10.7838 2.77951 10.6099 3.20723 10.6002C3.63496 10.5904 4.05006 10.7455 4.36659 11.0333L5.83326 12.5"
-                    stroke="#FAFBFC"
-                    strokeWidth="1.33333"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <span id="handRaisedText">Ahmed Badr</span>
-              </div>
-
-              {/* Participant Label */}
-              <div className="participant-label">
-                <span id="localParticipantName">You</span>
-                <div className="mic-icon" id="mic-icon">
-                  {/* SVG unchanged */}
-                </div>
-              </div>
-            </div>
-
-            {/* Captions Section */}
-            <div
-              className={`captions-section ${isCaptionsOpen ? "active" : ""}`} /* ADD logic for 'active' */
-              id="captionsPanel"
-              ref={captionsPanelRef}
-            >
-              {/* static messages kept exactly */}
-              <div className="message-row remote">
-                <div className="avatar">A</div>
-                <div className="message-content">
-                  <span className="sender-name">Ahmed Omar</span>
-                  <div className="message-text">
-                    shdbvk lsndkgn sdfbjbk sdb sdkjb sdjkb njdsgkb
-                  </div>
-                </div>
-              </div>
-
-              <div className="message-row remote">
-                <div className="avatar">A</div>
-                <div className="message-content">
-                  <span className="sender-name">Ahmed Omar</span>
-                  <div className="message-text">
-                    shdbvk lsndkgn sdfbjbk sdb sdkjb sdjkb njdsgkb
-                  </div>
-                </div>
-              </div>
-
-              <div className="message-row local">
-                <div className="avatar local-avatar">Y</div>
-                <div className="message-content">
-                  <span className="sender-name">You</span>
-                  <div className="message-text">
-                    sdljbf sd nsdklng sdg nskdlgn ksdlg sdkl ngsdl ngds
-                  </div>
-                </div>
-              </div>
-
-              {/* <!-- NEW Message 4 --> */}
-              <div className="message-row remote">
-                <div className="avatar">S</div>
-                <div className="message-content">
-                  <span className="sender-name">Sarah Doe</span>
-                  <div className="message-text">
-                    Agreed, let's move forward with that plan.
-                  </div>
-                </div>
-              </div>
-
-              {/* <!-- NEW Message 5 --> */}
-              <div className="message-row local">
-                <div className="avatar local-avatar">Y</div>
-                <div className="message-content">
-                  <span className="sender-name">You</span>
-                  <div className="message-text">
-                    Okay, I will update the timeline accordingly.
-                  </div>
-                </div>
-              </div>
-
-              {/* <!-- NEW Message 6 --> */}
-              <div className="message-row remote">
-                <div className="avatar">S</div>
-                <div className="message-content">
-                  <span className="sender-name">Sarah Doe</span>
-                  <div className="message-text">
-                    Agreed, let's move forward with that plan.
-                  </div>
-                </div>
-              </div>
-
-              {/* <!-- NEW Message 7 --> */}
-              <div className="message-row local">
-                <div className="avatar local-avatar">Y</div>
-                <div className="message-content">
-                  <span className="sender-name">You</span>
-                  <div className="message-text">
-                    Okay, I will update the timeline accordingly.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <aside className={`sidebar ${isParticipantsOpen ? "open" : ""}`}>
-            <div className="sidebar-header">
-              <h2>Participants (4)</h2>
-
-              <button className="btn-close-sidebar" onClick={closeParticipants}>
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M15 5L5 15"
-                    stroke="currentColor"
-                    strokeWidth="1.66667"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M5 5L15 15"
-                    stroke="currentColor"
-                    strokeWidth="1.66667"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="participants-list">
-              {/* Participant 1 */}
-              <div className="participant-container">
-                <div className="participant-item">
-                  <div className="avatar">A</div>
-                  <div className="p-info">
-                    <span className="p-name">Ahmed Badr (Host)</span>
-                    <span className="p-status">Meeting Host</span>
-                  </div>
-                </div>
-                <div className="p-icons">
-                  {/* REPLACE <i className="fa-microphone"></i> WITH: */}
-                  <div style={{ width: 14, height: 14 }}>{MIC_ON_SVG}</div>
-
-                  {/* REPLACE <i className="fa-video"></i> WITH: */}
-                  <div style={{ width: 14, height: 14 }}>{CAM_ON_SVG}</div>
-                </div>
-              </div>
-
-              {/* Participant 2 */}
-              <div className="participant-container">
-                <div className="participant-item">
-                  <div
-                    className="avatar"
-                    style={{ backgroundColor: "#eab308" }}
-                  >
-                    S
-                  </div>
-                  <div className="p-info">
-                    <span className="p-name">Sarah Doe</span>
-                  </div>
-                </div>
-                <div className="p-icons">
-                  {/* REPLACE <i className="fa-microphone"></i> WITH: */}
-                  <div style={{ width: 14, height: 14 }}>{MIC_OFF_SVG}</div>
-
-                  {/* REPLACE <i className="fa-video"></i> WITH: */}
-                  <div style={{ width: 14, height: 14 }}>{CAM_ON_SVG}</div>
-                </div>
-              </div>
-
-              {/* Participant 3 */}
-              <div className="participant-container">
-                <div className="participant-item">
-                  <div className="avatar">A</div>
-                  <div className="p-info">
-                    <span className="p-name">Ahmed Omar</span>
-                  </div>
-                </div>
-                <div className="p-icons">
-                  {/* REPLACE <i className="fa-microphone"></i> WITH: */}
-                  <div style={{ width: 14, height: 14 }}>{MIC_ON_SVG}</div>
-
-                  {/* REPLACE <i className="fa-video"></i> WITH: */}
-                  <div style={{ width: 14, height: 14 }}>{CAM_OFF_SVG}</div>
-                </div>
-              </div>
-
-              {/* Participant 4 (You) */}
-              <div className="participant-container">
-                <div className="participant-item">
-                  <div className="avatar local-avatar">Y</div>
-                  <div className="p-info">
-                    <span className="p-name">You</span>
-                  </div>
-                </div>
-                <div className="p-icons">
-                  {/* REPLACE <i className="fa-microphone"></i> WITH: */}
-                  <div style={{ width: 14, height: 14 }}>{MIC_OFF_SVG}</div>
-
-                  {/* REPLACE <i className="fa-video"></i> WITH: */}
-                  <div style={{ width: 14, height: 14 }}>{CAM_OFF_SVG}</div>
-                </div>
-              </div>
-            </div>
-          </aside>
-
-          <aside className={`sidebar ${isChatOpen ? "open" : ""}`}>
-            <div className="sidebar-header">
-              <h2>In-call Messages</h2>
-              <button className="btn-close-sidebar" onClick={closeChat}>
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M15 5L5 15"
-                    stroke="currentColor"
-                    strokeWidth="1.66667"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M5 5L15 15"
-                    stroke="currentColor"
-                    strokeWidth="1.66667"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="messages-list" ref={messagesListRef}>
-              <div className="message-group">
-                <div className="msg-meta">
-                  <span>Ahmed Omar</span>
-                  <span className="time">10:10 AM</span>
-                </div>
-                <div className="msg-bubble incoming">
-                  Lorem ipsum dolor sit amet consectetur.
-                </div>
-              </div>
-              {messages.map((msg) => (
-                <div key={msg.id} className="message-group">
-                  <div className="msg-meta">
-                    <span>{msg.author}</span>
-                    <span className="time">{msg.time}</span>
-                  </div>
-                  <div className="msg-bubble outgoing">{msg.text}</div>
-                </div>
-              ))}
-            </div>
-
-            <div className="input-area">
-              <div className="input-wrapper">
-                <input
-                  type="text"
-                  placeholder="Type message here..."
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && chatInput.trim()) {
-                      sendMessage();
-                    }
-                  }}
-                />
-
-                <button
-                  className="btn-send"
-                  onClick={sendMessage}
-                  disabled={!chatInput.trim()}
-                >
-                  <svg
-                    width="22"
-                    height="22"
-                    viewBox="0 0 22 22"
-                    fill="currentColor"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <path d="M13.035 19.8279C11.9533 19.8279 10.4225 19.067 9.21247 15.4279L8.55247 13.4479L6.57247 12.7879C2.94247 11.5779 2.18164 10.047 2.18164 8.96537C2.18164 7.89287 2.94247 6.35287 6.57247 5.1337L14.355 2.53954C16.2983 1.8887 17.9208 2.0812 18.92 3.0712C19.9191 4.0612 20.1116 5.69287 19.4608 7.6362L16.8666 15.4187C15.6475 19.067 14.1166 19.8279 13.035 19.8279Z" />
-                    <path d="M9.26773 13.1997C9.09356 13.1997 8.91939 13.1355 8.78189 12.998C8.51606 12.7322 8.51606 12.2922 8.78189 12.0263L12.0636 8.73551C12.3294 8.46967 12.7694 8.46967 13.0352 8.73551C13.3011 9.00134 13.3011 9.44134 13.0352 9.70717L9.75356 12.998C9.62523 13.1355 9.44189 13.1997 9.26773 13.1997Z" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          </aside>
-        </div>
-        <div className="control-bar">
-          <div className="meeting-info">
-            <span id="clock">{time}</span>
-            <span className="divider">|</span> abc-defg-hij
-          </div>
-
-          <div className="controls-center">
-            {/* MIC */}
-            <button
-              className={`btn-icon ${isMicOn ? "enabled clicked" : "disabled"}`}
-              data-tooltip={isMicOn ? "Mute" : "Unmute"}
-              onClick={toggleMic}
-            >
-              {isMicOn ? MIC_ON_SVG : MIC_OFF_SVG}
-            </button>
-
-            {/* CAMERA */}
-            <button
-              className={`btn-icon ${isCamOn ? "enabled clicked" : "disabled"}`}
-              data-tooltip={isCamOn ? "Close Camera" : "Open Camera"}
-              onClick={toggleCam}
-            >
-              {isCamOn ? CAM_ON_SVG : CAM_OFF_SVG}
-            </button>
-
-            {/* SHARE SCREEN */}
-            <button
-              className={`btn-icon share-screen ${isShareOpen ? "clicked" : ""}`} /* ADD 'share-screen' */
-              data-tooltip="Share Screen" /* Add Tooltip if missing */
-              onClick={() => setIsShareOpen((v) => !v)}
-            >
-              {Share_Screen_SVG}
-            </button>
-
-            {/* RAISE HAND */}
-            <button
-              className={`btn-icon ${isHandRaised ? "clicked" : ""}`}
-              onClick={() => setIsHandRaised((v) => !v)}
-            >
-              {Raise_Hand_SVG}
-            </button>
-
-            {/* REACTIONS */}
-            <button
-              className={`btn-icon ${isReactionsOpen ? "clicked" : ""}`}
-              data-tooltip="Reactions"
-              onClick={() => setIsReactionsOpen((v) => !v)}
-            >
-              {Reactions_SVG}
-            </button>
-
-            <div className="separator" />
-            <button
-              className={`btn-icon ${isCaptionsOpen ? "clicked" : ""}`}
-              onClick={() => setIsCaptionsOpen((v) => !v)}
-            >
-              {CaptionsIcon}
-            </button>
-
-            <button
-              className={`btn-icon ${isSettingsOpen ? "clicked" : ""}`}
-              data-tooltip="Settings"
-              onClick={() => setIsSettingsOpen((v) => !v)}
-            >
-              {SettingsIcon}
-            </button>
-
-            <div className="separator"></div>
-
-            <div className="more-options-wrapper" ref={moreOptionsWrapperRef}>
               <button
-                className="btn-icon more-options"
-                data-tooltip="More Options"
-                aria-expanded={isMenuOpen}
-                onClick={toggleMenu}
-                ref={moreOptionsButtonRef}
+                className={styles["btn-send"]}
+                onClick={sendMessage}
+                disabled={!chatInput.trim()}
               >
-                {MoreOptionsIcon}
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 22 22"
+                  fill="currentColor"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path d="M13.035 19.8279C11.9533 19.8279 10.4225 19.067 9.21247 15.4279L8.55247 13.4479L6.57247 12.7879C2.94247 11.5779 2.18164 10.047 2.18164 8.96537C2.18164 7.89287 2.94247 6.35287 6.57247 5.1337L14.355 2.53954C16.2983 1.8887 17.9208 2.0812 18.92 3.0712C19.9191 4.0612 20.1116 5.69287 19.4608 7.6362L16.8666 15.4187C15.6475 19.067 14.1166 19.8279 13.035 19.8279Z" />
+                  <path d="M9.26773 13.1997C9.09356 13.1997 8.91939 13.1355 8.78189 12.998C8.51606 12.7322 8.51606 12.2922 8.78189 12.0263L12.0636 8.73551C12.3294 8.46967 12.7694 8.46967 13.0352 8.73551C13.3011 9.00134 13.3011 9.44134 13.0352 9.70717L9.75356 12.998C9.62523 13.1355 9.44189 13.1997 9.26773 13.1997Z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <div className={styles["control-bar"]}>
+        <div className={styles["meeting-info"]}>
+          <span id="clock">{time}</span>
+          <span className={styles["divider"]}>|</span> abc-defg-hij
+        </div>
+
+        <div className={styles["controls-center"]}>
+          {/* MIC */}
+          <button
+            className={`${styles["btn-icon"]} ${
+              isMicOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
+            }`}
+            data-tooltip={isMicOn ? "Mute" : "Unmute"}
+            onClick={toggleMic}
+          >
+            {isMicOn ? MIC_ON_SVG : MIC_OFF_SVG}
+          </button>
+
+          {/* CAMERA */}
+          <button
+            className={`${styles["btn-icon"]} ${
+              isCamOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
+            }`}
+            data-tooltip={isCamOn ? "Close Camera" : "Open Camera"}
+            onClick={toggleCam}
+          >
+            {isCamOn ? CAM_ON_SVG : CAM_OFF_SVG}
+          </button>
+
+          {/* SHARE SCREEN */}
+          <button
+            className={`${styles["btn-icon"]} ${styles["share-screen"]} ${
+              isShareOpen && styles.clicked
+            }`}
+            data-tooltip="Share Screen" /* Add Tooltip if missing */
+            onClick={() => setIsShareOpen((v) => !v)}
+          >
+            {Share_Screen_SVG}
+          </button>
+
+          {/* RAISE HAND */}
+          <button
+            className={`${styles["btn-icon"]} ${isHandRaised && styles.clicked}`}
+            onClick={() => setIsHandRaised((v) => !v)}
+          >
+            {Raise_Hand_SVG}
+          </button>
+
+          {/* REACTIONS */}
+          <button
+            className={`${styles["btn-icon"]} ${isReactionsOpen && styles.clicked}`}
+            data-tooltip="Reactions"
+            onClick={() => setIsReactionsOpen((v) => !v)}
+          >
+            {Reactions_SVG}
+          </button>
+
+          <div className={styles["separator"]} />
+          <button
+            className={`${styles["btn-icon"]} ${isCaptionsOpen && styles.clicked}`}
+            onClick={() => setIsCaptionsOpen((v) => !v)}
+          >
+            {CaptionsIcon}
+          </button>
+
+          <button
+            className={`${styles["btn-icon"]} ${isSettingsOpen && styles.clicked}`}
+            data-tooltip="Settings"
+            onClick={() => setIsSettingsOpen((v) => !v)}
+          >
+            {SettingsIcon}
+          </button>
+
+          <div className={styles["separator"]} />
+
+          <div
+            className={styles["more-options-wrapper"]}
+            ref={moreOptionsWrapperRef}
+          >
+            <button
+              className={`${styles["btn-icon"]} ${styles["more-options"]}`}
+              data-tooltip="More Options"
+              aria-expanded={isMenuOpen}
+              onClick={toggleMenu}
+              ref={moreOptionsButtonRef}
+            >
+              {MoreOptionsIcon}
+            </button>
+
+            <div
+              className={`${styles["more-menu-popup"]} ${!isMenuOpen && styles.hidden}`}
+              id="moreMenu"
+              ref={moreMenuRef}
+              aria-hidden={!isMenuOpen}
+            >
+              <button
+                className={`${styles["menu-item"]} ${styles["width-600"]}`}
+                onClick={closeMenu}
+              >
+                {Share_Screen_SVG}
+                <span>Share Screen</span>
+              </button>
+
+              <button
+                className={`${styles["menu-item"]} ${styles["width-600"]}`}
+                onClick={closeMenu}
+              >
+                {Reactions_SVG}
+                <span>Reactions</span>
               </button>
 
               <div
-                className={`more-menu-popup ${isMenuOpen ? "" : "hidden"}`}
-                id="moreMenu"
-                ref={moreMenuRef}
-                aria-hidden={!isMenuOpen}
+                className={`${styles["hr-separator"]} ${styles["width-600"]}`}
+              ></div>
+
+              <button
+                className={`${styles["btn-icon"]} ${isParticipantsOpen && styles.clicked}`}
+                onClick={() => {
+                  toggleParticipants();
+                  closeMenu();
+                }}
               >
-                <button className="menu-item width-600" onClick={closeMenu}>
-                  {Share_Screen_SVG}
-                  <span>Share Screen</span>
-                </button>
+                {Participants_SVG}
+                <span>Participants</span>
+              </button>
 
-                <button className="menu-item width-600" onClick={closeMenu}>
-                  {Reactions_SVG}
-                  <span>Reactions</span>
-                </button>
+              <button
+                className={`${styles["btn-icon"]} ${isChatOpen && styles.clicked}`}
+                onClick={() => {
+                  toggleChat();
+                  closeMenu();
+                }}
+              >
+                {Chat_SVG}
+                <span>Chat</span>
+              </button>
 
-                <div className="hr-separator width-600"></div>
+              <div
+                className={`${styles["hr-separator"]} ${styles["width-600"]}`}
+              ></div>
 
-                <button
-                  className={`btn-icon ${isParticipantsOpen ? "clicked" : ""}`}
-                  onClick={() => {
-                    toggleParticipants();
-                    closeMenu();
-                  }}
-                >
-                  {Participants_SVG}
-                  <span>Participants</span>
-                </button>
-
-                <button
-                  className={`btn-icon ${isChatOpen ? "clicked" : ""}`}
-                  onClick={() => {
-                    toggleChat();
-                    closeMenu();
-                  }}
-                >
-                  {Chat_SVG}
-                  <span>Chat</span>
-                </button>
-
-                <div className="hr-separator width-600"></div>
-
-                <button className="menu-item width-600" onClick={closeMenu}>
-                  {SettingsIcon}
-                  <span>Settings</span>
-                </button>
-              </div>
+              <button
+                className={`${styles["menu-item"]} ${styles["width-600"]}`}
+                onClick={closeMenu}
+              >
+                {SettingsIcon}
+                <span>Settings</span>
+              </button>
             </div>
-
-            <a
-              href="../dashboard/dashboard.html"
-              className="btn-icon btn-end"
-              data-tooltip="End Call"
-            >
-              {EndCallIcon}
-            </a>
           </div>
-          <div className="controls-right">
-            <button
-              className="btn-icon"
-              id="btnParticipants"
-              data-tooltip="Participants"
-              onClick={() => toggleParticipants()}
-            >
-              {Participants_SVG}
-            </button>
 
-            <button
-              className="btn-icon"
-              id="chatBtn"
-              data-tooltip="Chat"
-              onClick={() => toggleChat()}
-            >
-              {Chat_SVG}
-            </button>
-          </div>
+          <a
+            href="../dashboard/dashboard.html"
+            className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
+            data-tooltip="End Call"
+          >
+            {EndCallIcon}
+          </a>
+        </div>
+        <div className={styles["controls-right"]}>
+          <button
+            className={styles["btn-icon"]}
+            id="btnParticipants"
+            data-tooltip="Participants"
+            onClick={() => toggleParticipants()}
+          >
+            {Participants_SVG}
+          </button>
+
+          <button
+            className={styles["btn-icon"]}
+            id="chatBtn"
+            data-tooltip="Chat"
+            onClick={() => toggleChat()}
+          >
+            {Chat_SVG}
+          </button>
         </div>
       </div>
     </div>
