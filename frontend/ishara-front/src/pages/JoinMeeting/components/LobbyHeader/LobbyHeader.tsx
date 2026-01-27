@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
-import "./LobbyHeader.css";
+import styles from "./LobbyHeader.module.css";
 
 const LobbyHeader = () => {
   return (
-    <header className="page-header">
-      <Link to="/home" className="logo-link">
+    <header className={styles["page-header"]}>
+      <Link to="/home" className={styles["logo-link"]}>
         <i className="fa-solid fa-hands-asl-interpreting"></i>
         <span className="logo-text">Ishara</span>
       </Link>
