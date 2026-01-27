@@ -63,3 +63,8 @@ server:
     enabled: true
   http2:
     enabled: true
+
+jwt:
+  secret: +r18ZYe5Z2L2QeFhXolsGNyjljK1H7KScjAmbSsuABba/JAZnWGDoI8wim2QSRSlizzlcf/vZ+Z6B5dIxv44/A==
+  expiration: 86400000  # 24 hours
+  refresh-expiration: 604800000  # 7 days
