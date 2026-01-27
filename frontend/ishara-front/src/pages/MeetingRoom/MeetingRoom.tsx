@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, Link } from "react-router-dom";
 import styles from "./MeetingRoom.module.css"; // Now scoped as object
 // --- SVG CONSTANTS (Extracted from Vanilla JS) ---
 
@@ -1281,13 +1281,15 @@ export default function MeetingRoom() {
             </div>
           </div>
 
-          <a
-            href="../dashboard/dashboard.html"
+          {/* Find the <a> tag at the bottom of controls-center and replace it with this: */}
+
+          <Link
+            to="/dashboard" /* or "/" */
             className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
             data-tooltip="End Call"
           >
             {EndCallIcon}
-          </a>
+          </Link>
         </div>
         <div className={styles["controls-right"]}>
           <button
