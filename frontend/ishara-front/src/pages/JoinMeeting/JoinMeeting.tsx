@@ -82,7 +82,7 @@ export default function JoinMeeting() {
   // Check if name is not empty/spaces
   const isNameValid = displayName.trim().length > 0;
   // Button is disabled if: Permission denied OR Name is invalid
-  const isJoinDisabled = permissionDenied || !isNameValid;
+  const isJoinDisabled = !isNameValid;
 
   /* =========================
       UI Icons (SVGs)
