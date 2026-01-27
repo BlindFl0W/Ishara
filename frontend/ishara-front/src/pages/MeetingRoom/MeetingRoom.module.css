@@ -59,17 +59,6 @@
   --bg-panel: var(--g-800);
   --text-main: var(--g-100);
   --text-muted: var(--g-500);
-
-  background-color: var(--bg-app);
-  color: var(--text-main);
-  height: 100vh;
-  overflow: hidden;
-
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  box-sizing: border-box; /* Fixes padding calc */
-  position: relative;
 }
 
 /*  
@@ -96,6 +85,12 @@
   padding: 24px;
   gap: 16px;
   min-height: 0;
+
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  overflow: hidden;
+  box-sizing: border-box; /* Fixes padding calc */
+  position: relative;
 }
 
 /* --- Main Content Area --- */
