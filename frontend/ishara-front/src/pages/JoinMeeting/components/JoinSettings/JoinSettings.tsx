@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import  "./JoinSettings.css";
+import styles from "./JoinSettings.module.css";
 
 interface JoinSettingsProps {
   displayName: string;
@@ -19,8 +19,8 @@ const JoinSettings = ({
   isVideoEnabled,
 }: JoinSettingsProps) => {
   return (
-    <div className="join-options-card">
-      <div className="card-header">
+    <div className={styles["join-options-card"]}>
+      <div className={styles["card-header"]}>
         <h2>Ready to join?</h2>
         <p>Check your settings below</p>
       </div>
@@ -36,7 +36,7 @@ const JoinSettings = ({
         >
           Display Name
         </label>
-        <div className="input-wrapper">
+        <div className={styles["input-wrapper"]}>
           <input
             type="text"
             value={displayName}
@@ -46,15 +46,15 @@ const JoinSettings = ({
         </div>
       </div>
 
-      <div className="device-settings">
-        <div className="device-row">
+      <div className={styles["device-settings"]}>
+        <div className={styles["device-row"]}>
           <i className="fa-solid fa-microphone"></i>
           <select defaultValue="Default Microphone">
             <option>Default Microphone</option>
             <option>External Mic (USB)</option>
           </select>
         </div>
-        <div className="device-row">
+        <div className={styles["device-row"]}>
           <i className="fa-solid fa-video"></i>
           <select defaultValue="FaceTime Camera">
             <option>FaceTime Camera</option>
@@ -71,7 +71,9 @@ const JoinSettings = ({
           micOn: isAudioEnabled,
           camOn: isVideoEnabled,
         }} /* ⬅️ Sending data to next page */
-        className={`btn btn--primary btn--full ${isJoinDisabled ? "disabled-link" : ""}`}
+        className={`btn btn--primary ${styles["btn--full"]} ${
+          isJoinDisabled ? styles["disabled-link"] : ""
+        }`}
         onClick={(e) => {
           if (isJoinDisabled) e.preventDefault();
         }}
