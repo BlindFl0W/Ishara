@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import LobbyHeader from "./components/LobbyHeader/LobbyHeader";
 import VideoPreview from "./components/VideoPreview/VideoPreview";
 import JoinSettings from "./components/JoinSettings/JoinSettings";
-import "./JoinMeeting.css";
+import styles from "./JoinMeeting.module.css";
 
 export default function JoinMeeting() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -106,24 +106,24 @@ export default function JoinMeeting() {
   );
 
   return (
-    <div className="app-container">
+    <div className={styles["app-container"]}>
       {/* Background Effects */}
-      <div className="glow-orb orb-1" />
-      <div className="glow-orb orb-2" />
+      <div className={`${styles["glow-orb"]} ${styles["orb-1"]}`} />
+      <div className={`${styles["glow-orb"]} ${styles["orb-2"]}`} />
 
       {/* 1. Header Component */}
       <LobbyHeader />
-      <main className="main-content">
+      <main className={styles["main-content"]}>
         {/* Navigation */}
-        <div className="nav-bar">
-          <Link to="/home" className="btn-back">
+        <div className={styles["nav-bar"]}>
+          <Link to="/home" className={styles["btn-back"]}>
             <IconBackArrow />
             <span>Back to Dashboard</span>
           </Link>
         </div>
 
         {/* Content Grid */}
-        <div className="setup-grid">
+        <div className={styles["setup-grid"]}>
           {/* 2. Left: Video Preview Component */}
           <VideoPreview
             videoRef={videoRef}
