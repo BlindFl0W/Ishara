@@ -1,5 +1,5 @@
 import React from "react";
-import "./VideoPreview.css";
+import styles from "./VideoPreview.module.css";
 
 // --- Local Icons ---
 
@@ -131,8 +131,8 @@ const VideoPreview = ({
   onToggleCam,
 }: VideoPreviewProps) => {
   return (
-    <div className="video-preview-card">
-      <div className="video-wrapper">
+    <div className={styles["video-preview-card"]}>
+      <div className={styles["video-wrapper"]}>
         {/* 1. Camera Feed */}
         {!permissionDenied && (
           <video
@@ -140,13 +140,15 @@ const VideoPreview = ({
             autoPlay
             playsInline
             muted
-            className={`camera-feed ${isVideoEnabled ? "" : "hidden"}`}
+            className={`${styles["camera-feed"]} ${
+              isVideoEnabled ? "" : styles["hidden"]
+            }`}
           />
         )}
         {/* 2. Placeholder (Avatar) */}
         {!permissionDenied && !isVideoEnabled && (
-          <div className="camera-placeholder">
-            <div className="avatar-preview">
+          <div className={styles["camera-placeholder"]}>
+            <div className={styles["avatar-preview"]}>
               {/* Handle potential empty string for index [0] */}
               <span>
                 {displayName.length > 0 ? displayName[0].toUpperCase() : "U"}
@@ -158,15 +160,17 @@ const VideoPreview = ({
 
         {/* 3. Permission Error UI */}
         {permissionDenied && (
-          <div className="permission-error-overlay">
-            <i className="fa-solid fa-triangle-exclamation warning-icon"></i>
+          <div className={styles["permission-error-overlay"]}>
+            <i
+              className={`fa-solid fa-triangle-exclamation ${styles["warning-icon"]}`}
+            />
             <h3>Access Denied</h3>
             <p>
               Please allow access to both your camera and microphone to
               continue.
             </p>
             <button
-              className="btn-retry"
+              className={styles["btn-retry"]}
               onClick={() => window.location.reload()}
             >
               Try Again
@@ -176,16 +180,20 @@ const VideoPreview = ({
 
         {/* 4. Controls */}
         {!permissionDenied && (
-          <div className="media-controls-overlay">
+          <div className={styles["media-controls-overlay"]}>
             <button
-              className={`control-btn ${isAudioEnabled ? "enabled" : "disabled"}`}
+              className={`${styles["control-btn"]} ${
+                isAudioEnabled ? styles["enabled"] : styles["disabled"]
+              }`}
               onClick={onToggleMic}
               data-tooltip={isAudioEnabled ? "Mute" : "Unmute"}
             >
               {isAudioEnabled ? <IconMicOn /> : <IconMicOff />}
             </button>
             <button
-              className={`control-btn ${isVideoEnabled ? "enabled" : "disabled"}`}
+              className={`${styles["control-btn"]} ${
+                isVideoEnabled ? styles["enabled"] : styles["disabled"]
+              }`}
               onClick={onToggleCam}
               data-tooltip={isVideoEnabled ? "Close Camera" : "Open Camera"}
             >
