@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useLocation } from "react-router-dom";
 import styles from "./MeetingRoom.module.css"; // Now scoped as object
 // --- SVG CONSTANTS (Extracted from Vanilla JS) ---
 
@@ -430,6 +431,12 @@ type Message = {
 
 export default function MeetingRoom() {
   /* ===============================
+      --- ROUTER STATE ---
+   =============================== */
+  const location = useLocation();
+  const { userName, micOn, camOn } = location.state || {};
+
+  /* ===============================
       --- STATE ---
    =============================== */
 
@@ -441,8 +448,9 @@ export default function MeetingRoom() {
   const [isHandRaised, setIsHandRaised] = useState(false);
   const [isCaptionsOpen, setIsCaptionsOpen] = useState(false);
 
-  const [isMicOn, setIsMicOn] = useState(false);
-  const [isCamOn, setIsCamOn] = useState(false);
+  const [isMicOn, setIsMicOn] = useState(micOn !== undefined ? micOn : true);
+  const [isCamOn, setIsCamOn] = useState(camOn !== undefined ? camOn : true);
+  const [displayName] = useState(userName || "You"); // Store the name
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false);
@@ -473,8 +481,6 @@ export default function MeetingRoom() {
   const camPlaceholderRef = useRef<HTMLDivElement | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
 
-  //   const micBtnRef = useRef<HTMLButtonElement | null>(null);
-  //   const camBtnRef = useRef<HTMLButtonElement | null>(null);
   const captionsPanelRef = useRef<HTMLDivElement | null>(null);
   const messagesListRef = useRef<HTMLDivElement | null>(null);
 
@@ -511,8 +517,6 @@ export default function MeetingRoom() {
 
     async function initMeetingMedia() {
       if (!localVideoRef.current || !camPlaceholderRef.current) return;
-      setIsMicOn(true);
-      setIsCamOn(true);
 
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -521,6 +525,13 @@ export default function MeetingRoom() {
         });
 
         if (!mounted) return;
+
+        stream
+          .getAudioTracks()
+          .forEach((t) => (t.enabled = micOn !== undefined ? micOn : true));
+        stream
+          .getVideoTracks()
+          .forEach((t) => (t.enabled = camOn !== undefined ? camOn : true));
 
         localStreamRef.current = stream;
         localVideoRef.current.srcObject = stream;
@@ -537,10 +548,10 @@ export default function MeetingRoom() {
         localStreamRef.current.getTracks().forEach((t) => t.stop());
       }
     };
-  }, []);
+  }, [micOn, camOn]);
 
   function toggleMic() {
-    setIsMicOn((prev) => {
+    setIsMicOn((prev: boolean) => {
       const next = !prev;
 
       localStreamRef.current
@@ -552,7 +563,7 @@ export default function MeetingRoom() {
   }
 
   function toggleCam() {
-    setIsCamOn((prev) => {
+    setIsCamOn((prev: boolean) => {
       const next = !prev;
 
       localStreamRef.current
@@ -762,7 +773,7 @@ export default function MeetingRoom() {
               ref={camPlaceholderRef}
             >
               <div className={styles["avatar-preview"]} id="placeholder-avatar">
-                A
+                {displayName.charAt(0).toUpperCase()}
               </div>
               <p>Your camera is off</p>
             </div>
@@ -813,15 +824,15 @@ export default function MeetingRoom() {
                   strokeLinejoin="round"
                 />
               </svg>
-              <span id="handRaisedText">Ahmed Badr</span>
+              <span id="handRaisedText">{displayName}</span>
             </div>
 
             {/* Participant Label */}
             <div className={styles["participant-label"]}>
-              <span id="localParticipantName">You</span>
+              <span id="localParticipantName">{displayName}</span>
               <div className={styles["mic-icon"]} id="mic-icon">
                 {/* SVG unchanged */}
-                {MIC_OFF_SVG}
+                {isMicOn ? MIC_ON_SVG : MIC_OFF_SVG}{" "}
               </div>
             </div>
           </div>
@@ -853,7 +864,7 @@ export default function MeetingRoom() {
             </div>
             <div className={`${styles["message-row"]} ${styles.local}`}>
               <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
-                Y
+                {displayName.charAt(0).toUpperCase()}{" "}
               </div>
 
               <div className={styles["message-content"]}>
@@ -878,7 +889,7 @@ export default function MeetingRoom() {
             {/* <!-- NEW Message 5 --> */}
             <div className={`${styles["message-row"]} ${styles.local}`}>
               <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
-                Y
+                {displayName.charAt(0).toUpperCase()}{" "}
               </div>
               <div className={styles["message-content"]}>
                 <span className={styles["sender-name"]}>You</span>
@@ -902,7 +913,7 @@ export default function MeetingRoom() {
             {/* <!-- NEW Message 7 --> */}
             <div className={`${styles["message-row"]} ${styles.local}`}>
               <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
-                Y
+                {displayName.charAt(0).toUpperCase()}
               </div>
               <div className={styles["message-content"]}>
                 <span className={styles["sender-name"]}>You</span>
@@ -1002,15 +1013,19 @@ export default function MeetingRoom() {
             <div className={styles["participant-container"]}>
               <div className={styles["participant-item"]}>
                 <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
-                  Y
+                  {displayName.charAt(0).toUpperCase()}{" "}
                 </div>
                 <div className={styles["p-info"]}>
-                  <span className={styles["p-name"]}>You</span>
+                  <span className={styles["p-name"]}>{displayName} (YOU)</span>
                 </div>
               </div>
               <div className={styles["p-icons"]}>
-                <i className="fa-solid fa-microphone"></i>
-                <i className="fa-solid fa-video"></i>
+                <i
+                  className={`fa-solid ${isMicOn ? "fa-microphone" : "fa-microphone-slash text-red"}`}
+                ></i>
+                <i
+                  className={`fa-solid ${isCamOn ? "fa-video" : "fa-video-slash text-red"}`}
+                ></i>
               </div>
             </div>
           </div>
