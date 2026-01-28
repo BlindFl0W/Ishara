@@ -1,0 +1,23 @@
+html {
+  scroll-padding-block-start: 1.25rem;
+}
+
+a {
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+
+.landing-page {
+  padding-top: 7.75rem;
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}
+
+/* --- 5. Mobile Responsiveness --- */
+@media (max-width: 900px) {
+  html {
+    scroll-padding-block-start: 6.25rem;
+  }
+}

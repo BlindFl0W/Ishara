@@ -1,0 +1,283 @@
+/* --- Content Area (Video + Captions) --- */
+.video-stage {
+  flex: 1; /* Takes remaining height */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* min-width: 320px; */
+  min-height: 0; /* Prevents overflow issues in flex children */
+
+  /* Prevent video collapse but allow resizing */
+  min-width: 300px;
+  position: relative;
+}
+
+/* 1. Video Section (65% of content area) */
+.video-section {
+  width: 100%;
+
+  flex: 1;
+
+  /* max-height: calc(100vh - 200px); */
+  min-height: 200px; /* Prevent video from getting too small */
+
+  background-color: var(--g-800);
+  border-radius: 8px;
+  position: relative;
+  overflow: hidden;
+}
+
+.video-feed {
+  width: 100%;
+  height: 100%;
+  object-fit: contain; /* Use 'cover' for a fuller look */
+  transform: scaleX(-1); /* Mirror your own video */
+  background-color: #111; /* Fallback for when video is loading */
+}
+
+.camera-placeholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #1a1a1a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  z-index: 5;
+  color: var(--text-muted);
+}
+
+.camera-placeholder .avatar-preview {
+  width: 120px;
+  height: 120px;
+  background-color: var(--g-700); /* Or your preferred color for "You" */
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  font-weight: 600;
+  color: var(--g-100);
+}
+
+/* 3. Utility Class */
+.hidden {
+  display: none !important;
+}
+
+/* Video Overlays */
+.badge-signing {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  background-color: var(--blue);
+  color: var(--g-100);
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge-hand-raised {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background-color: var(--i-600);
+  color: var(--g-100);
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transform: scale(0.8) translateY(-10px);
+  pointer-events: none;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+  z-index: 10;
+}
+
+.badge-hand-raised.visible {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  pointer-events: auto;
+}
+
+.badge-hand-raised.visible svg {
+  animation: waveHand 0.6s ease-in-out 2;
+  transform-origin: bottom center;
+}
+
+.badge-hand-raised span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100px;
+  display: block;
+}
+
+.participant-label {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  background-color: var(--g-900);
+  color: var(--g-100);
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.participant-label span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100px;
+  min-width: 0px;
+  display: block;
+}
+
+.mic-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 2. Captions/Chat Section (Remaining height) */
+.captions-section {
+  width: 100%;
+  max-width: 900px;
+
+  /* Default Closed State */
+  max-height: 0;
+  opacity: 0;
+
+  /* Layout Internals */
+  padding: 0 16px; /* Keep horizontal padding, animate vertical only */
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--g-600) transparent;
+
+  /* Handle Overflow */
+  overflow-y: hidden; /* Hide scrollbar during animation */
+
+  /* Smooth Transitions */
+  transition:
+    max-height 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    opacity 0.4s ease-in-out,
+    padding 0.4s ease;
+}
+
+/* The Active State */
+.captions-section.active {
+  /* Set a fixed height or comfortable percentage when open */
+  max-height: 35%;
+  opacity: 1;
+
+  margin-top: 16px;
+
+  /* Restore Scroll logic */
+  overflow-y: auto;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+/* Custom Scrollbar Styling (Fixes "Bad" Scrollbar) */
+.captions-section::-webkit-scrollbar {
+  width: 6px !important; /* Thin width */
+  /* height: 6px !important; Ensure horizontal scrollbar is also styled if needed */
+}
+
+.captions-section::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.captions-section::-webkit-scrollbar-thumb {
+  background-color: var(--g-600);
+  border-radius: 10px;
+}
+
+.captions-section::-webkit-scrollbar-thumb:hover {
+  background-color: var(--g-500);
+}
+
+.message-row {
+  display: flex;
+  gap: 8px;
+  max-width: 80%;
+}
+
+.message-row.remote {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.message-row.local {
+  align-self: flex-start;
+  text-align: left;
+}
+
+.avatar {
+  width: 48px;
+  height: 48px;
+  background-color: var(--g-600);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--g-100);
+  flex-shrink: 0;
+}
+
+.local-avatar {
+  background-color: var(--g-700);
+}
+
+.sender-name {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  display: block;
+}
+
+.message-text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--g-200);
+}
+
+@keyframes waveHand {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(25deg);
+  }
+  50% {
+    transform: rotate(0deg);
+  }
+  75% {
+    transform: rotate(-15deg);
+  }
+}

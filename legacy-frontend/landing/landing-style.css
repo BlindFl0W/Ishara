@@ -122,7 +122,7 @@ header {
   animation: shine 4s linear infinite;
 }
 
-.header-nav {
+.nav-list {
   justify-self: center;
   display: flex;
   align-items: center;
@@ -130,13 +130,13 @@ header {
   gap: 24px;
 }
 
-.header-nav a {
+.nav-list a {
   font-size: 18px;
   font-weight: 400;
 }
 
-.header-nav a:hover,
-.header-nav a:active {
+.nav-list a:hover,
+.nav-list a:active {
   color: var(--accent-color);
 }
 
@@ -415,7 +415,7 @@ footer {
 
   /* Reset grid properties so they don't interfere */
   .logo, 
-  .header-nav, 
+  .nav-list,
   .header-actions {
     justify-self: auto; 
     width: 100%;

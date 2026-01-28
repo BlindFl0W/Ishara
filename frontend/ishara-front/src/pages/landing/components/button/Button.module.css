@@ -1,0 +1,32 @@
+.btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background-color: transparent;
+  border: none;
+  border-radius: 0.5rem;
+  color: var(--text-primary);
+  font-size: 1rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.2s ease;
+  font-family: inherit;
+}
+
+:global(.log-in:hover) {
+  background-color: var(--hover-bg);
+}
+
+:global(.sign-up) {
+  background-color: var(--color-primary-600);
+}
+
+:global(.sign-up:hover) {
+  background-color: var(--color-primary-700);
+}
+
+:global(.btn-large) {
+  padding: 0.75rem 2.5rem;
+  font-size: 1.125rem;
+}

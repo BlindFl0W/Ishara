@@ -1,0 +1,236 @@
+/* --- Control Bar --- */
+.control-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  width: 100%;
+}
+
+.meeting-info {
+  font-size: 14px;
+  color: var(--g-100);
+  font-weight: 500;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.meeting-info .divider {
+  color: var(--g-600);
+}
+
+.controls-center {
+  background-color: var(--g-800);
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border-radius: 16px;
+  gap: 8px;
+}
+
+.btn-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  border: none;
+  background-color: var(--g-900);
+  color: var(--g-100);
+  font-size: 18px;
+  cursor: pointer;
+  transition: background 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-icon:hover {
+  background-color: var(--g-800-hover);
+}
+
+.btn-icon:not(.disabled) {
+  background-color: var(--g-900);
+}
+
+.btn-icon:not(.disabled):hover {
+  background-color: var(--g-800-hover);
+}
+
+.btn-icon.disabled {
+  background-color: var(--red);
+}
+
+.btn-icon.disabled:hover {
+  background-color: var(--red-hover);
+}
+
+.btn-icon.share-screen {
+  width: 60px;
+}
+
+.btn-icon.clicked {
+  background-color: var(--i-600);
+}
+
+.btn-icon.clicked:hover {
+  background-color: var(--i-600-hover);
+}
+
+.desktop-only {
+  display: flex;
+}
+
+.more-options-wrapper {
+  position: relative;
+}
+
+.more-options {
+  width: 32px;
+}
+
+.more-menu-popup {
+  position: absolute !important;
+  bottom: 100% !important; /* Position above button */
+  display: flex;
+  flex-direction: column !important;
+  padding: 8px 0 !important; /* Vertical padding, no horizontal clip */
+  width: 220px;
+  right: 0 !important;
+  background-color: var(--g-800) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
+  overflow: visible !important; /* Ensure no content cutoff */
+  z-index: 100 !important;
+  animation: popUp 0.2s ease-out;
+  min-width: 220px !important; /* Wider to prevent clipping */
+  gap: 4px !important; /* Space between items */
+}
+
+.more-menu-popup.hidden {
+  display: none;
+}
+
+.menu-item {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important; /* Icon + text spacing – fix left shift */
+  padding: 10px 16px !important; /* Inner padding – prevent clipping/edge touch */
+  width: 100% !important; /* Full width for click area */
+  justify-content: flex-start !important; /* Align left properly */
+  border-radius: 8px !important; /* Consistent rounded look */
+  cursor: pointer !important;
+  transition: background 0.2s ease !important;
+  pointer-events: auto !important; /* Ensure whole button clickable */
+
+  background: transparent;
+  border: none;
+  color: inherit;
+}
+
+/* 4. FIX MENU ICON COLLAPSE */
+.menu-item svg {
+  width: 20px !important;
+  height: 20px !important;
+  flex-shrink: 0 !important; /* Prevent icon squash */
+}
+
+.menu-item:hover {
+  background-color: var(--g-700) !important;
+}
+
+.menu-item span {
+  white-space: nowrap !important; /* Prevent text wrap/clip */
+  overflow: visible !important; /* No cutoff */
+  color: var(--g-100);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.menu-item.width-900 {
+  /* Inherit from .menu-item – no overrides needed unless special */
+  gap: 12px !important;
+  padding: 10px 16px !important;
+}
+
+.hr-separator {
+  height: 1px;
+  background-color: var(--g-700);
+  margin: 8px 0;
+}
+
+.width-900,
+.width-600 {
+  display: none !important;
+}
+
+.btn-icon.btn-end {
+  background-color: var(--red);
+  width: 60px;
+}
+
+.btn-icon.btn-end:hover {
+  background-color: var(--red-hover);
+}
+
+.separator {
+  width: 1px;
+  height: 32px;
+  background-color: var(--g-700);
+}
+
+.controls-right {
+  background-color: var(--g-800);
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 16px;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .meeting-info,
+  .controls-right {
+    display: none;
+  }
+
+  .width-900 {
+    display: flex !important;
+  }
+
+  .control-bar {
+    justify-content: center;
+    position: relative;
+  }
+}
+
+@media (max-width: 600px) {
+  .controls-center {
+    background-color: transparent;
+  }
+
+  .desktop-only {
+    display: none;
+  }
+
+  .width-600 {
+    display: flex !important;
+  }
+
+  .btn-icon {
+    background-color: var(--g-800);
+  }
+}
+
+/* 5. Animation Keyframes */
+
+@keyframes popUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

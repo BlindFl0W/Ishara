@@ -1,0 +1,80 @@
+.join-options-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+}
+
+.card-header h2 {
+  font-size: 28px;
+  margin-bottom: 4px;
+}
+.card-header p {
+  color: var(--text-muted);
+}
+
+.input-wrapper input {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border-color);
+  padding: 14px;
+  border-radius: 12px;
+  color: white;
+  font-size: 16px;
+  outline: none;
+}
+.input-wrapper input:focus {
+  border-color: var(--primary);
+}
+
+.device-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+}
+.device-row select {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+.device-row select option {
+  background: #222;
+}
+
+.btn--full {
+  width: 100%;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: white;
+  text-align: center;
+  font-weight: 600;
+  margin-top: auto;
+  transition: 0.2s;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn--full:hover {
+  background: var(--primary-hover);
+  transform: translateY(-2px);
+}
+
+.disabled-link {
+  opacity: 0.5;
+  pointer-events: none;
+  background: #333;
+}
