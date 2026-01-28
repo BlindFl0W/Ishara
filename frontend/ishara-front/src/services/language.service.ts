@@ -1,0 +1,24 @@
+import { apiClient } from './api';
+import type {Language} from '../types/language.types';
+
+export const languageService = {
+  getAllLanguages: async (): Promise<Language[]> => {
+    const response = await apiClient.get<Language[]>('/languages');
+    return response.data;
+  },
+
+  getSignLanguages: async (): Promise<Language[]> => {
+    const response = await apiClient.get<Language[]>('/languages/sign');
+    return response.data;
+  },
+
+  getSpokenLanguages: async (): Promise<Language[]> => {
+    const response = await apiClient.get<Language[]>('/languages/spoken');
+    return response.data;
+  },
+
+  getLanguage: async (code: string): Promise<Language> => {
+    const response = await apiClient.get<Language>(`/languages/${code}`);
+    return response.data;
+  },
+};

@@ -5,7 +5,66 @@ spring:
     url: jdbc:postgresql://localhost:5432/ishara
     username: postgres
     password: isharadatabase
+
+    # HikariCP Connection Pool Configuration
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      pool-name: IsharaHikariPool
+      auto-commit: true
+      connection-test-query: SELECT 1
+      leak-detection-threshold: 60000
+
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        # Format SQL for readability (disable in production)
+        format_sql: true
+        use_sql_comments: false
+
+        # Performance Optimizations - Batch Processing
+        jdbc:
+          batch_size: 20
+          batch_versioned_data: true
+          fetch_size: 50
+        order_inserts: true
+        order_updates: true
+
+        # Query optimization
+        query:
+          in_clause_parameter_padding: true
+          plan_cache_max_size: 2048
+          fail_on_pagination_over_collection_fetch: true
+
+# Logging Configuration
+logging:
+  level:
+    root: INFO
+    com.ss: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+    org.springframework.jdbc.core: DEBUG
+    com.zaxxer.hikari: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+# Server Configuration
+server:
+  port: 8080
+  compression:
+    enabled: true
+  http2:
+    enabled: true
+
+jwt:
+  secret: +r18ZYe5Z2L2QeFhXolsGNyjljK1H7KScjAmbSsuABba/JAZnWGDoI8wim2QSRSlizzlcf/vZ+Z6B5dIxv44/A==
+  expiration: 86400000  # 24 hours
+  refresh-expiration: 604800000  # 7 days

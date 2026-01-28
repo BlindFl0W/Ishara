@@ -1,8 +1,15 @@
 import { NavLink } from "react-router-dom";
 import Logo from "../../../components/Logo.tsx";
 import styles from "./Sidebar.module.css";
+import {authService} from "../../../services/auth.service.ts";
 
 const Sidebar = () => {
+  const handleLogout = () => {
+    if (window.confirm('Are you sure you want to logout?')) {
+      authService.logout();
+    }
+  };
+
   return (
     <aside className={styles.sidebar} role="navigation" aria-label="Main navigation">
       <Logo
@@ -44,6 +51,15 @@ const Sidebar = () => {
           {icons.settings}
           <span className={styles['nav-text']}>Settings</span>
         </NavLink>
+
+        <button
+          onClick={handleLogout}
+          className={styles['logout-btn']}
+          aria-label="Logout"
+        >
+          {icons.logout}
+          <span className={styles['nav-text']}>Logout</span>
+        </button>
       </nav>
     </aside>
   );
@@ -143,5 +159,27 @@ const icons = {
         fill="currentColor"
       />
     </svg>
-  )
+  ),
+  logout: (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M15.24 22.2705H15.11C10.67 22.2705 8.53002 20.5205 8.16002 16.6005C8.12002 16.1905 8.42002 15.8205 8.84002 15.7805C9.24002 15.7405 9.62002 16.0505 9.66002 16.4605C9.95002 19.6005 11.43 20.7705 15.12 20.7705H15.25C19.32 20.7705 20.76 19.3305 20.76 15.2605V8.74047C20.76 4.67047 19.32 3.23047 15.25 3.23047H15.12C11.41 3.23047 9.93002 4.42047 9.66002 7.62047C9.61002 8.03047 9.26002 8.34047 8.84002 8.30047C8.42002 8.27047 8.12001 7.90047 8.15001 7.49047C8.49001 3.51047 10.64 1.73047 15.11 1.73047H15.24C20.15 1.73047 22.25 3.83047 22.25 8.74047V15.2605C22.25 20.1705 20.15 22.2705 15.24 22.2705Z"
+        fill="currentColor"
+      />
+      <path
+        d="M15.0001 12.75H3.62012C3.21012 12.75 2.87012 12.41 2.87012 12C2.87012 11.59 3.21012 11.25 3.62012 11.25H15.0001C15.4101 11.25 15.7501 11.59 15.7501 12C15.7501 12.41 15.4101 12.75 15.0001 12.75Z"
+        fill="currentColor"
+      />
+      <path
+        d="M5.85 16.1C5.66 16.1 5.47 16.03 5.32 15.88L1.97 12.53C1.68 12.24 1.68 11.76 1.97 11.47L5.32 8.12C5.61 7.83 6.09 7.83 6.38 8.12C6.67 8.41 6.67 8.89 6.38 9.18L3.56 12L6.38 14.82C6.67 15.11 6.67 15.59 6.38 15.88C6.24 16.03 6.04 16.1 5.85 16.1Z"
+        fill="currentColor"
+      />
+    </svg>
+  ),
 }
