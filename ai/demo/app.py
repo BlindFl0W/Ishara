@@ -152,13 +152,14 @@ def extract_features_from_video(video_path: str, progress_callback=None) -> np.n
     
     mp_holistic = mp.solutions.holistic
     holistic = mp_holistic.Holistic(
-        static_image_mode=False,
-        model_complexity=1,
-        min_detection_confidence=0.5,
-        min_tracking_confidence=0.5
+        static_image_mode=False, 
+        model_complexity=1, 
+        smooth_landmarks=True, 
+        min_detection_confidence=0.3, 
+        min_tracking_confidence=0.4
     )
     
-    all_features = []
+    all_landmarks = []
     frame_idx = 0
     
     while cap.isOpened():
@@ -171,13 +172,7 @@ def extract_features_from_video(video_path: str, progress_callback=None) -> np.n
         
         # Extract landmarks (258 features: pose + hands)
         landmarks = extract_landmarks_from_frame(frame_rgb, holistic)
-        
-        # Extract only the 65 key landmarks (x, y) = 130 features
-        # Pose: 23 upper body landmarks (indices 0-22) -> x, y from first 132 values
-        # Left Hand: 21 landmarks
-        # Right Hand: 21 landmarks
-        features = extract_key_features(landmarks)
-        all_features.append(features)
+        all_landmarks.append(landmarks)
         
         frame_idx += 1
         if progress_callback:
@@ -186,10 +181,13 @@ def extract_features_from_video(video_path: str, progress_callback=None) -> np.n
     cap.release()
     holistic.close()
     
-    # Apply smart interpolation for missing hand data
-    features_array = np.array(all_features)
+    # Apply smart interpolation for missing hand data (on 258-dim features)
+    landmarks_array = smart_interpolate(np.array(all_landmarks))
     
-    return features_array
+    # Extract only the 65 key landmarks (x, y) = 130 features
+    all_features = [extract_key_features(lm) for lm in landmarks_array]
+    
+    return np.array(all_features)
 
 
 def extract_key_features(landmarks: np.ndarray) -> np.ndarray:
