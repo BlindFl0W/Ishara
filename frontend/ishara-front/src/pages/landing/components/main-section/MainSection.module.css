@@ -1,0 +1,107 @@
+/* --- 4. Main Layout --- */
+.main-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6.25rem;
+  padding: 0 min(5rem, 5%) 3.75rem;
+  max-width: 90rem;
+  margin: 0 auto;
+}
+
+/* Hero Section */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: min(6.25rem, 8%) min(3.75rem, 5%);
+  border: 1px solid var(--border-color);
+  border-radius: 1rem;
+  gap: 1.5rem;
+  width: 100%;
+}
+
+h1 {
+  font-size: clamp(1.5rem, 5vw, 3.5rem);
+  font-weight: 600;
+}
+
+/* Features Section */
+.features {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  gap: 2.5rem;
+  width: 100%;
+  scroll-margin-top: 6.25rem;
+}
+
+h2 {
+  font-size: clamp(1.2rem, 3.5vw, 2rem);
+  font-weight: 600;
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr));
+  gap: 1.875rem;
+  width: 100%;
+}
+
+/* Mission Section */
+.mission {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  gap: 2.5rem;
+}
+
+.mission-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  flex: 1; /* Takes up remaining space */
+}
+
+.mission-text p {
+  text-align: left;
+}
+
+.mission-img {
+  width: 100%;
+  max-width: 25rem; /* Constraint */
+  height: 15.625rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  background-color: var(--bg-card); /* Placeholder color so it's visible */
+  flex: 1;
+}
+
+/* --- 5. Responsive Adjustments --- */
+@media (max-width: 900px) {
+  .main-container {
+    gap: 3.75rem;
+  }
+
+  .features {
+    scroll-margin-top: 1.25rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .mission {
+    flex-direction: column-reverse;
+    text-align: center;
+  }
+
+  .mission-text p {
+    text-align: center;
+  }
+
+  .mission-img {
+    width: 100%;
+    max-width: 100%;
+  }
+}
