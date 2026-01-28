@@ -79,6 +79,13 @@ export default function Login() {
     }
   };
 
+  // Clear apiError when user starts typing in any input
+  const handleInputChange = () => {
+    if (apiError) {
+      setApiError('');
+    }
+  };
+
   return (
     <AuthLayout title="Login">
       {/* API Error Message */}
@@ -99,7 +106,7 @@ export default function Login() {
           type="email"
           placeholder="Enter Your E-mail"
           error={errors.email?.message}
-          registration={register("email")}
+          registration={register("email", { onChange: handleInputChange })}
         />
 
         <FormInput
@@ -108,7 +115,7 @@ export default function Login() {
           type="password"
           placeholder="Enter Your Password"
           error={errors.password?.message}
-          registration={register("password")}
+          registration={register("password", { onChange: handleInputChange })}
         />
 
         <Link to="/forgot-password" className={styles['forgot-link']}>

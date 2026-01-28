@@ -1,6 +1,6 @@
 import axios, { AxiosError, type AxiosInstance, type AxiosResponse } from 'axios';
 import type {ApiResponse, ErrorResponse} from '../types/api.types';
-import type {LoginRequest, RegisterRequest} from "../types/auth.types.ts";
+import type {AuthResponse} from "../types/auth.types.ts";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
 
@@ -32,10 +32,43 @@ class ApiClient {
       (response) => response,
       async (error: AxiosError<ErrorResponse>) => {
         if (error.response?.status === 401) {
-          // Token expired, try to refresh or logout
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
-          window.location.href = '/login';
+          // Skip for login endpoint
+          if (error.config?.url?.includes('/auth/login')) {
+            return Promise.reject(error);
+          }
+
+          const refreshToken = localStorage.getItem('refreshToken');
+          if (!refreshToken) {
+            // No refresh token, logout
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('refreshToken');
+            window.location.href = '/login';
+            return Promise.reject(error);
+          }
+
+          try {
+            // Attempt to refresh token
+            const refreshResponse = await axios.post<AuthResponse>(
+              `${API_BASE_URL}/auth/refresh`,
+              { refreshToken }
+            );
+
+            // Update tokens
+            localStorage.setItem('accessToken', refreshResponse.data.accessToken);
+            localStorage.setItem('refreshToken', refreshResponse.data.refreshToken);
+
+            // Retry original request with new token
+            if (error.config) {
+              error.config.headers.Authorization = `Bearer ${refreshResponse.data.accessToken}`;
+              return axios.request(error.config);
+            }
+          } catch (refreshError) {
+            // Refresh failed, logout
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('refreshToken');
+            window.location.href = '/login';
+            return Promise.reject(refreshError);
+          }
         }
         return Promise.reject(error);
       }
@@ -47,12 +80,12 @@ class ApiClient {
     return response.data;
   }
 
-  async post<T>(url: string, data?: LoginRequest): Promise<ApiResponse<T>> {
+  async post<T>(url: string, data?: any): Promise<ApiResponse<T>> {
     const response: AxiosResponse<ApiResponse<T>> = await this.client.post(url, data);
     return response.data;
   }
 
-  async put<T>(url: string, data?: never): Promise<ApiResponse<T>> {
+  async put<T>(url: string, data?: any): Promise<ApiResponse<T>> {
     const response: AxiosResponse<ApiResponse<T>> = await this.client.put(url, data);
     return response.data;
   }
