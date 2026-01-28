@@ -92,7 +92,7 @@
 .btn--join {
   background-color: transparent;
   font-size: 1.125rem;
-  color: var(--text-muted);
+  color: var(--g-700);
   height: 3rem;
   padding: 0 1rem;
   cursor: default;
