@@ -1,6 +1,9 @@
 """
 Word Error Rate (WER) metric for sign language recognition.
 WER is calculated using the Levenshtein distance between predicted and reference sequences.
+
+FIX: Updated to use label_lengths instead of filtering by pad_id
+     This properly handles the case where blank_id (0) and pad value (0) are the same
 """
 import torch
 
@@ -23,7 +26,7 @@ def ctc_greedy_decode(predictions: torch.Tensor, blank_id: int = 0):
     for i in range(preds.size(0)):
         # Remove consecutive duplicates
         p = preds[i].unique_consecutive()
-        # Remove blank tokens
+        # Remove blank tokens (CTC blank = 0)
         decoded = p[p != blank_id].tolist()
         decoded_sequences.append(decoded)
     
@@ -92,15 +95,18 @@ def levenshtein_distance(ref: list, hyp: list) -> tuple[int, int, int]:
     return (substitutions, insertions, deletions)
 
 
-def calculate_wer(predictions: torch.Tensor, labels: torch.Tensor, blank_id: int = 0, pad_id: int = 0) -> dict:
+def calculate_wer(predictions: torch.Tensor, labels: torch.Tensor, label_lengths: torch.Tensor, blank_id: int = 0) -> dict:
     """
     Calculate Word Error Rate (WER) for a batch of predictions.
+    
+    FIX: Now uses label_lengths to extract true labels instead of filtering by pad_id.
+         This correctly handles the vocabulary where words start at index 1.
     
     Args:
         predictions: Tensor of shape (Batch, Time, Classes) with logits
         labels: Tensor of shape (Batch, MaxSeqLen) with padded label sequences
-        blank_id: ID of the blank token (default: 0)
-        pad_id: ID of the padding token (default: 0)
+        label_lengths: Tensor of shape (Batch,) with actual length of each label
+        blank_id: ID of the CTC blank token (default: 0)
     
     Returns:
         Dictionary with WER metrics:
@@ -111,13 +117,15 @@ def calculate_wer(predictions: torch.Tensor, labels: torch.Tensor, blank_id: int
         - total_insertions: Total insertions
         - total_deletions: Total deletions
     """
-    # Decode predictions
+    # Decode predictions using CTC greedy decoding
     decoded_preds = ctc_greedy_decode(predictions, blank_id=blank_id)
     
-    # Process labels (remove padding)
+    # FIX: Extract true labels using label_lengths (not by filtering pad values)
+    # This is the correct way since we know exactly how long each label is
     decoded_labels = []
     for i in range(labels.size(0)):
-        label = labels[i][labels[i] != pad_id].tolist()
+        length = label_lengths[i].item()
+        label = labels[i][:length].tolist()  # Get only the actual label, ignore padding
         decoded_labels.append(label)
     
     # Calculate WER for each sequence

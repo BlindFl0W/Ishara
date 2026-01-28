@@ -2,18 +2,17 @@ import torch
 import torch.nn as nn
 from torch.amp import autocast, GradScaler
 from torch.utils.data import DataLoader
-from tqdm import tqdm
+from tqdm.auto import tqdm
 import os
 from metrics import calculate_wer
 
 
-def train(model: nn.Module, train_loader: DataLoader, dev_loader: DataLoader, epochs: int = 20, grad_accum_steps: int = 2, lr: float = 0.001, save_dir: str = "checkpoints"):
+def train(model: nn.Module, train_loader: DataLoader, dev_loader: DataLoader, epochs: int = 20, grad_accum_steps: int = 2, lr: float = 0.0001, save_dir: str = "checkpoints"):
     # Clear GPU cache/memory before starting training
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
         torch.cuda.ipc_collect()
         torch.cuda.synchronize()  # Ensure all operations complete before proceeding
-        print("GPU cache cleared and synchronized")
     
     # --- 1. Static Setup ---
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -26,10 +25,16 @@ def train(model: nn.Module, train_loader: DataLoader, dev_loader: DataLoader, ep
     criterion = nn.CTCLoss(blank=0, zero_infinity=True)
     optimizer = torch.optim.AdamW(model.parameters(), lr=max_lr)
 
-
-    # Scheduler: Adjusts LR every batch for a smooth "One Cycle" curve
+    # FIX: Calculate actual optimizer steps per epoch (accounting for gradient accumulation)
+    # With grad_accum_steps=2 and 10 batches, we only call optimizer.step() 5 times per epoch
+    optimizer_steps_per_epoch = len(train_loader) // grad_accum_steps
+    
+    # Scheduler: Adjusts LR every OPTIMIZER step (not every batch)
     scheduler = torch.optim.lr_scheduler.OneCycleLR(
-        optimizer, max_lr=max_lr, steps_per_epoch=len(train_loader), epochs=epochs
+        optimizer, 
+        max_lr=max_lr, 
+        steps_per_epoch=optimizer_steps_per_epoch,  # Fixed: use actual optimizer steps
+        epochs=epochs
     )
 
     # Create save directory if it doesn't exist
@@ -59,6 +64,8 @@ def train(model: nn.Module, train_loader: DataLoader, dev_loader: DataLoader, ep
             'total_deletions': 0
         }
         
+        optimizer.zero_grad()  # Zero gradients at start of epoch
+        
         pbar = tqdm(train_loader, desc=f"Epoch {epoch+1}")
         for batch_idx, batch in enumerate(pbar):
             inputs, labels, label_lengths = batch
@@ -86,10 +93,11 @@ def train(model: nn.Module, train_loader: DataLoader, dev_loader: DataLoader, ep
                 scaler.unscale_(optimizer)
                 torch.nn.utils.clip_grad_norm_(model.parameters(), clip_value)
                 
+                # IMPORTANT: optimizer.step() MUST come before scheduler.step()
                 scaler.step(optimizer)
                 scaler.update()
+                scheduler.step()  # Now correctly after optimizer.step()
                 optimizer.zero_grad()
-                scheduler.step() # Update LR every step
 
             total_train_loss += loss.item() * grad_accum_steps
             
@@ -103,15 +111,16 @@ def train(model: nn.Module, train_loader: DataLoader, dev_loader: DataLoader, ep
                     p = preds[i].unique_consecutive()
                     decoded_pred = p[p != 0].tolist()
                     
-                    # Filter out padding/zeros from truth
-                    truth = labels[i][labels[i] != 0].tolist()
+                    # FIX: Use label_lengths to get true label (not filtering by !=0)
+                    length = label_lengths[i].item()
+                    truth = labels[i][:length].tolist()
                     
                     if decoded_pred == truth:
                         train_correct_sentences += 1
                     train_total_sentences += 1
                 
-                # Calculate WER for this batch
-                batch_wer = calculate_wer(outputs, labels, blank_id=0, pad_id=0)
+                # Calculate WER for this batch (now with label_lengths parameter)
+                batch_wer = calculate_wer(outputs, labels, label_lengths, blank_id=0)
                 train_wer_metrics['total_words'] += batch_wer['total_words']
                 train_wer_metrics['total_errors'] += batch_wer['total_errors']
                 train_wer_metrics['total_substitutions'] += batch_wer['total_substitutions']
@@ -167,15 +176,16 @@ def train(model: nn.Module, train_loader: DataLoader, dev_loader: DataLoader, ep
                     p = preds[i].unique_consecutive()
                     decoded_pred = p[p != 0].tolist()
                     
-                    # Filter out padding/zeros from truth
-                    truth = labels[i][labels[i] != 0].tolist()
+                    # FIX: Use label_lengths to get true label (not filtering by !=0)
+                    length = label_lengths[i].item()
+                    truth = labels[i][:length].tolist()
                     
                     if decoded_pred == truth:
                         val_correct_sentences += 1
                     val_total_sentences += 1
                 
-                # Calculate WER for this batch
-                batch_wer = calculate_wer(outputs, labels, blank_id=0, pad_id=0)
+                # Calculate WER for this batch (now with label_lengths parameter)
+                batch_wer = calculate_wer(outputs, labels, label_lengths, blank_id=0)
                 val_wer_metrics['total_words'] += batch_wer['total_words']
                 val_wer_metrics['total_errors'] += batch_wer['total_errors']
                 val_wer_metrics['total_substitutions'] += batch_wer['total_substitutions']
