@@ -1,6 +1,6 @@
 """
-Isharah - Arabic Sign Language Recognition Demo
-================================================
+Ishara - Arabic Sign Language Recognition Demo
+===============================================
 A Streamlit app for recognizing Arabic Sign Language from video input.
 """
 
@@ -312,10 +312,13 @@ def translate_gloss_to_text(
 def main():
     # Page config
     st.set_page_config(
-        page_title="إشارة - Isharah",
-        page_icon="🤟",
+        page_title="Ishara Demo",
+        page_icon=str(ASSETS_DIR / "favicon.svg"),
         layout="wide"
     )
+    
+    # Load Font Awesome
+    st.markdown('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">', unsafe_allow_html=True)
     
     # Custom CSS
     st.markdown("""
@@ -342,6 +345,29 @@ def main():
         text-align: center;
         padding: 2rem 0;
         animation: fadeIn 1s ease-out;
+    }
+    
+    .title-container .main-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 3.5rem;
+        margin-bottom: 0.5rem;
+        background: none;
+        -webkit-text-fill-color: unset;
+    }
+    
+    .title-container .main-title .icon {
+        color: #6366f1;
+        font-size: 3rem;
+    }
+    
+    .title-container .main-title .text {
+        background: linear-gradient(90deg, #6366f1, #818cf8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        font-weight: 700;
     }
     
     @keyframes fadeIn {
@@ -417,7 +443,10 @@ def main():
     # Header
     st.markdown("""
     <div class="title-container">
-        <h1 style="font-size: 3.5rem; margin-bottom: 0.5rem;">🤟 إشارة</h1>
+        <div class="main-title">
+            <i class="fa-solid fa-hands-asl-interpreting icon"></i>
+            <span class="text">Ishara Demo</span>
+        </div>
         <h2 style="font-size: 1.5rem; font-weight: 400;">Arabic Sign Language Recognition</h2>
     </div>
     """, unsafe_allow_html=True)
@@ -548,7 +577,7 @@ def main():
     with st.sidebar:
         st.markdown("### ℹ️ About")
         st.markdown("""
-        **Isharah** (إشارة) is an Arabic Sign Language recognition system that:
+        **Ishara** (إشارة) is an Arabic Sign Language recognition system that:
         
         1. 📹 **Captures** video of sign language
         2. 🦴 **Extracts** pose landmarks using MediaPipe
@@ -567,7 +596,7 @@ def main():
         
         st.markdown("---")
         st.markdown("### 📚 Supported Signs")
-        st.markdown("The model is trained on the Isharah-500 dataset containing everyday Arabic phrases and sentences.")
+        st.markdown("The model is trained on the Ishara-500 dataset containing everyday Arabic phrases and sentences.")
 
 
 if __name__ == "__main__":
