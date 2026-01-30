@@ -77,14 +77,32 @@ export default function MeetingRoom() {
   // Media Refs
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const camPlaceholderRef = useRef<HTMLDivElement | null>(null);
-  const localStreamRef = useRef<MediaStream | null>(null);
-
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   // Scroll Refs
   const captionsPanelRef = useRef<HTMLDivElement | null>(null);
   const messagesListRef = useRef<HTMLDivElement | null>(null);
 
   const wasSmallScreenRef = useRef(isMobile);
 
+
+
+  /* ===============================
+      --- MEDIA HELPERS ---
+   =============================== */
+  // Updates the stream by stopping removed tracks and adding new ones
+  const updateStream = (newTrack: MediaStreamTrack | null, type: 'video' | 'audio') => {
+    setLocalStream((prevStream) => {
+      const currentStream = prevStream || new MediaStream();
+      const tracksToKeep = currentStream.getTracks().filter((t) => t.kind !== type);
+      const tracksToStop = currentStream.getTracks().filter((t) => t.kind === type);
+
+      tracksToStop.forEach((t) => t.stop()); // Stop hardware
+
+      const newStream = new MediaStream(tracksToKeep);
+      if (newTrack) newStream.addTrack(newTrack);
+      return newStream;
+    });
+  };
   /* ===============================
       --- TIMER ---
    =============================== */
@@ -169,61 +187,72 @@ export default function MeetingRoom() {
     };
   }, [isMenuOpen, isReactionsOpen]);
 
-  /* ===============================
-      --- MEDIA INIT (No Changes) ---
+/* ===============================
+      --- MEDIA INIT & HANDLE ---
    =============================== */
 
+  // 1. Initial Setup: Request only what was enabled in the lobby
   useEffect(() => {
-    let mounted = true;
-    async function initMeetingMedia() {
-      if (!localVideoRef.current || !camPlaceholderRef.current) return;
+    async function initMedia() {
+      // If both are off, do nothing
+      if (!isMicOn && !isCamOn) return;
+
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: true,
-          audio: true,
-        });
-        if (!mounted) return;
-        stream
-          .getAudioTracks()
-          .forEach((t) => (t.enabled = micOn !== undefined ? micOn : true));
-        stream
-          .getVideoTracks()
-          .forEach((t) => (t.enabled = camOn !== undefined ? camOn : true));
-        localStreamRef.current = stream;
-        localVideoRef.current.srcObject = stream;
+        const constraints = {
+          audio: isMicOn,
+          video: isCamOn,
+        };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        setLocalStream(stream);
       } catch (error) {
-        console.error("Media Error:", error);
+        console.error("Initial Media Error:", error);
       }
     }
-    initMeetingMedia();
-    return () => {
-      mounted = false;
-      if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach((t) => t.stop());
+    initMedia();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Run once on mount
+
+  // 2. Sync Stream to Video Element
+  useEffect(() => {
+    if (localVideoRef.current && localStream) {
+      localVideoRef.current.srcObject = localStream;
+      localVideoRef.current.play().catch((e) => console.error("Play error:", e));
+    }
+  }, [localStream, isCamOn]);
+
+  const toggleMic = async () => {
+    if (isMicOn) {
+      // Turn OFF: Stop hardware
+      updateStream(null, 'audio');
+      setIsMicOn(false);
+    } else {
+      // Turn ON: Request hardware
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        updateStream(stream.getAudioTracks()[0], 'audio');
+        setIsMicOn(true);
+      } catch (err) {
+        console.error("Mic permission denied:", err);
       }
-    };
-  }, [micOn, camOn]);
+    }
+  };
 
-  function toggleMic() {
-    setIsMicOn((prev: boolean) => {
-      const next = !prev;
-      localStreamRef.current
-        ?.getAudioTracks()
-        .forEach((t) => (t.enabled = next));
-      return next;
-    });
-  }
-
-  function toggleCam() {
-    setIsCamOn((prev: boolean) => {
-      const next = !prev;
-      localStreamRef.current
-        ?.getVideoTracks()
-        .forEach((t) => (t.enabled = next));
-      return next;
-    });
-  }
-
+  const toggleCam = async () => {
+    if (isCamOn) {
+      // Turn OFF: Stop hardware
+      updateStream(null, 'video');
+      setIsCamOn(false);
+    } else {
+      // Turn ON: Request hardware
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        updateStream(stream.getVideoTracks()[0], 'video');
+        setIsCamOn(true);
+      } catch (err) {
+        console.error("Camera permission denied:", err);
+      }
+    }
+  };
   /* ===============================
       --- CHAT LOGIC (No Changes) ---
    =============================== */

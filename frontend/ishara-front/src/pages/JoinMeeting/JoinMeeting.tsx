@@ -7,6 +7,28 @@ import styles from "./JoinMeeting.module.css";
 import {useAuthCheck} from "../../components/useAuthCheck.tsx";
 import { authService } from "../../services/auth.service";
 
+  /* =========================
+      UI Icons (SVGs)
+     ========================= */
+  const IconBackArrow = () => (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M15 19.92L8.48 13.4C7.71 12.63 7.71 11.37 8.48 10.6L15 4.08"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+
+
 export default function JoinMeeting() {
   useAuthCheck();
 
@@ -24,46 +46,38 @@ export default function JoinMeeting() {
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [displayName, setDisplayName] = useState(initialName);
 
-  // --- Effect: Init Lobby Media ---
+  // --- Effect: Attach Stream to Video Element ---
   useEffect(() => {
-    let mounted = true;
-
-    async function initLobby() {
-      try {
-        setPermissionDenied(false);
-        // Request both audio and video
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: true,
-          audio: true,
-        });
-
-        if (!mounted) return;
-
-        // Start with tracks disabled (muted/off) according to initial state
-        stream.getVideoTracks().forEach((t) => (t.enabled = isVideoEnabled));
-        stream.getAudioTracks().forEach((t) => (t.enabled = isAudioEnabled));
-
-        // Attach stream to video element
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-
-        setLocalStream(stream);
-      } catch (err) {
-        console.error("Media error:", err);
-        if (mounted) setPermissionDenied(true);
-      }
+    // We run this when stream changes OR when video is enabled (element becomes available)
+    if (videoRef.current && localStream) {
+      videoRef.current.srcObject = localStream;
+      
+      // Safety: Explicitly call play() to ensure video restarts after a toggle
+      videoRef.current.play().catch(e => console.error("Video play failed:", e));
     }
+  }, [localStream, isVideoEnabled]);
+  // --- Helper: Update Stream Tracks ---
+  const updateStream = (newTrack: MediaStreamTrack | null, type: 'video' | 'audio') => {
+    setLocalStream((prevStream) => {
+      // 1. Get all current tracks
+      const currentTracks = prevStream ? prevStream.getTracks() : [];
 
-    initLobby();
+      // 2. Separate tracks to keep (different type) vs. tracks to stop (same type)
+      const tracksToKeep = currentTracks.filter((t) => t.kind !== type);
+      const tracksToStop = currentTracks.filter((t) => t.kind === type);
 
-    return () => {
-      mounted = false;
-      localStream?.getTracks().forEach((t) => t.stop());
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      // 3. Stop the hardware for the old tracks
+      tracksToStop.forEach((t) => t.stop());
 
+      // 4. Build the new list of tracks
+      if (newTrack) {
+        tracksToKeep.push(newTrack);
+      }
+
+      // 5. Create and return a BRAND NEW MediaStream object
+      return new MediaStream(tracksToKeep);
+    });
+  };
   // --- NEW: Fetch User Name on Mount ---
   useEffect(() => {
     console.log("Effect running. Location state:", location.state); // DEBUG LOG
@@ -92,22 +106,46 @@ export default function JoinMeeting() {
     fetchUserName();
   }, [location.state]);
   
-  // --- Controls Handlers ---
-  const toggleMic = () => {
-    if (!localStream) return;
-    const enabled = !isAudioEnabled;
-    localStream.getAudioTracks().forEach((t) => (t.enabled = enabled));
-    setIsAudioEnabled(enabled);
+   // --- Controls Handlers ---
+  const toggleMic = async () => {
+      if (isAudioEnabled) {
+        // Turn OFF: Stop hardware
+        updateStream(null, 'audio');
+        setIsAudioEnabled(false);
+      } else {
+        // Turn ON: Request hardware
+        try {
+          setPermissionDenied(false);
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          updateStream(stream.getAudioTracks()[0], 'audio');
+          setIsAudioEnabled(true);
+        } catch (err) {
+          console.error("Mic permission denied:", err);
+          setPermissionDenied(true);
+        }
+      }
   };
 
-  const toggleCam = () => {
-    if (!localStream) return;
-    const enabled = !isVideoEnabled;
-    localStream.getVideoTracks().forEach((t) => (t.enabled = enabled));
-    setIsVideoEnabled(enabled);
+  const toggleCam = async () => {
+    if (isVideoEnabled) {
+      // Turn OFF: Stop hardware
+      updateStream(null, 'video');
+      setIsVideoEnabled(false);
+    } else {
+      // Turn ON: Request hardware
+      try {
+        setPermissionDenied(false);
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        updateStream(stream.getVideoTracks()[0], 'video');
+        setIsVideoEnabled(true);
+      } catch (err) {
+        console.error("Camera permission denied:", err);
+        setPermissionDenied(true);
+      }
+    }
   };
 
-  /* =========================
+    /* =========================
       Validation Logic
      ========================= */
 
@@ -116,26 +154,6 @@ export default function JoinMeeting() {
   // Button is disabled if: Permission denied OR Name is invalid
   const isJoinDisabled = !isNameValid;
 
-  /* =========================
-      UI Icons (SVGs)
-     ========================= */
-  const IconBackArrow = () => (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path
-        d="M15 19.92L8.48 13.4C7.71 12.63 7.71 11.37 8.48 10.6L15 4.08"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
 
   return (
     <div className={styles["app-container"]}>
