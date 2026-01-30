@@ -254,7 +254,7 @@
 }
 
 /* FIX 2: Hide Desktop Reactions Menu on Mobile to prevent double-render */
-@media (max-width: 900px) {
+@media (max-width: 600px) {
   .reactions-menu {
     display: none !important;
   }
@@ -340,4 +340,11 @@
   .btn-icon {
     background-color: var(--g-800);
   }
+}
+
+.btn-icon.clicked[data-tooltip]::after {
+  display: none !important;
+  content: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
 }
