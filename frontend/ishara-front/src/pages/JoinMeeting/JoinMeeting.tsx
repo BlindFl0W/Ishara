@@ -5,6 +5,7 @@ import VideoPreview from "./components/VideoPreview/VideoPreview";
 import JoinSettings from "./components/JoinSettings/JoinSettings";
 import styles from "./JoinMeeting.module.css";
 import {useAuthCheck} from "../../components/useAuthCheck.tsx";
+import { authService } from "../../services/auth.service";
 
 export default function JoinMeeting() {
   useAuthCheck();
@@ -13,7 +14,7 @@ export default function JoinMeeting() {
   const location = useLocation();
 
   // --- Initial State Logic ---
-  const initialName = location.state?.userName || "Ziad";
+  const initialName = location.state?.userName || "Ba";
   const meetingCode = location.state?.meetingCode || "";
 
   // --- State ---
@@ -63,6 +64,34 @@ export default function JoinMeeting() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // --- NEW: Fetch User Name on Mount ---
+  useEffect(() => {
+    console.log("Effect running. Location state:", location.state); // DEBUG LOG
+
+    // If a name was passed via router state, keep it.
+    if (location.state?.userName) {
+        console.log("Skipping fetch, using location state name:", location.state.userName); // DEBUG LOG
+        return;
+    }
+
+    const fetchUserName = async () => {
+      console.log("Fetching user name..."); // DEBUG LOG
+      try {
+        const user = await authService.getCurrentUser();
+        console.log("Fetched user:", user); // DEBUG LOG
+        
+        if (user?.username) {
+          console.log("Setting display name to:", user.username); // DEBUG LOG
+          setDisplayName(user.username);
+        }
+      } catch (error) {
+        console.error("Failed to fetch user name:", error);
+      }
+    };
+
+    fetchUserName();
+  }, [location.state]);
+  
   // --- Controls Handlers ---
   const toggleMic = () => {
     if (!localStream) return;
