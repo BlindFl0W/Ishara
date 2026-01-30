@@ -1,6 +1,6 @@
-// Profile.tsx
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import styles from "./Profile.module.css";
+import { authService } from "../../services/auth.service"; // 1. Import Auth Service
 
 interface ProfileData {
   fullName: string;
@@ -11,19 +11,48 @@ interface ProfileData {
 }
 
 export default function Profile() {
+  // 1. Initialize with empty strings (will be filled by API)
   const [savedData, setSavedData] = useState<ProfileData>({
-    fullName: "Ziad",
-    email: "ziad@example.com",
+    fullName: "",
+    email: "",
     bio: "Passionate about accessible technology and bridging communication gaps.",
     role: "Product Designer",
     org: "Ishara",
   });
 
   const [formData, setFormData] = useState<ProfileData>(savedData);
+  const [isLoading, setIsLoading] = useState(true); // 2. Add loading state
+
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
   const [isAvatarDirty, setIsAvatarDirty] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [saveStatus, setSaveStatus] = useState("Save Changes");
+
+  // --- 3. Fetch Real User Data ---
+  useEffect(() => {
+    const fetchUserData = async () => {
+      try {
+        const user = await authService.getCurrentUser();
+        
+        const initialData: ProfileData = {
+          fullName: user.username || "User", // Map username from Auth
+          email: user.email || "",          // Map email from Auth
+          bio: "Passionate about accessible technology and bridging communication gaps.",
+          role: "Product Designer",
+          org: "Ishara"
+        };
+
+        setSavedData(initialData);
+        setFormData(initialData);
+      } catch (error) {
+        console.error("Failed to load profile:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchUserData();
+  }, []);
 
   const isDataDirty = JSON.stringify(formData) !== JSON.stringify(savedData);
   const isDirty = isDataDirty || isAvatarDirty;
@@ -68,12 +97,17 @@ export default function Profile() {
   };
 
   const getInputClass = (val: string) => {
-    return val.trim() !== "" ? styles["filled"] : "";
+    return val && val.trim() !== "" ? styles["filled"] : "";
   };
 
   const getInitials = (name: string) => {
-    return name.trim().length > 0 ? name.charAt(0).toUpperCase() : "U";
+    return name && name.trim().length > 0 ? name.charAt(0).toUpperCase() : "U";
   };
+
+  // Simple loading check to prevent empty form flash
+  if (isLoading) {
+    return <div style={{ padding: "40px", color: "#fafafa" }}>Loading...</div>;
+  }
 
   return (
     <div className={styles["profile-container"]}>
@@ -142,6 +176,7 @@ export default function Profile() {
             </div>
             <div className={styles["form-group"]}>
               <label htmlFor="email">Email Address</label>
+              {/* Added readOnly and style to indicate it's from Auth */}
               <input
                 type="email"
                 id="email"
@@ -150,6 +185,8 @@ export default function Profile() {
                 onChange={handleChange}
                 placeholder="name@company.com"
                 required
+                readOnly
+                style={{ opacity: 0.7, cursor: "not-allowed" }}
               />
             </div>
           </div>
