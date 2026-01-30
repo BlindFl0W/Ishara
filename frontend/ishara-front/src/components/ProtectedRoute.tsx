@@ -19,6 +19,7 @@ export default function ProtectedRoute({ redirectTo = '/login' }) {
       } catch (error) {
         authService.logout();
         setIsAuthenticated(false);
+        console.log(error);
       }
     };
     checkAuth();
