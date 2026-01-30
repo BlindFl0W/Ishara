@@ -1,0 +1,115 @@
+package com.ss.isharaback.mapper;
+
+import com.ss.isharaback.dto.user.UserRegistrationRequest;
+import com.ss.isharaback.dto.user.UserResponse;
+import com.ss.isharaback.dto.user.UserSummaryResponse;
+import com.ss.isharaback.dto.user.UserUpdateRequest;
+import com.ss.isharaback.model.User;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Component
+@RequiredArgsConstructor
+public class UserMapper {
+
+    private final LanguageMapper languageMapper;
+
+    /**
+     * Convert User entity to UserResponse DTO
+     */
+    public UserResponse toResponse(User user) {
+        if (user == null) {
+            return null;
+        }
+
+        return UserResponse.builder()
+                .id(user.getId())
+                .username(user.getUsername())
+                .email(user.getEmail())
+                .preferredSignLanguage(languageMapper.toDto(user.getPreferredSignLanguage()))
+                .preferredCaptionLanguage(languageMapper.toDto(user.getPreferredCaptionLanguage()))
+                .createdAt(user.getCreatedAt())
+                .updatedAt(user.getUpdatedAt())
+                .build();
+    }
+
+    /**
+     * Convert User entity to UserSummaryResponse DTO (lightweight)
+     */
+    public UserSummaryResponse toSummaryResponse(User user) {
+        if (user == null) {
+            return null;
+        }
+
+        return UserSummaryResponse.builder()
+                .id(user.getId())
+                .username(user.getUsername())
+                .email(user.getEmail())
+                .build();
+    }
+
+    /**
+     * Convert a list of User entities to list of UserResponse DTOs
+     */
+    public List<UserResponse> toResponseList(List<User> users) {
+        if (users == null) {
+            return null;
+        }
+
+        return users.stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Convert a list of User entities to list of UserSummaryResponse DTOs
+     */
+    public List<UserSummaryResponse> toSummaryResponseList(List<User> users) {
+        if (users == null) {
+            return null;
+        }
+
+        return users.stream()
+                .map(this::toSummaryResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Convert UserRegistrationRequest to User entity
+     * Note: Password should be hashed before calling this method
+     */
+    public User toEntity(UserRegistrationRequest request, String hashedPassword) {
+        if (request == null) {
+            return null;
+        }
+
+        return User.builder()
+                .username(request.getUsername())
+                .email(request.getEmail())
+                .passwordHash(hashedPassword)
+                .build();
+    }
+
+    /**
+     * Update existing User entity from UserUpdateRequest DTO
+     * Only updates non-null fields
+     */
+    public void updateEntityFromDto(UserUpdateRequest dto, User entity) {
+        if (dto == null || entity == null) {
+            return;
+        }
+
+        if (dto.getUsername() != null) {
+            entity.setUsername(dto.getUsername());
+        }
+
+        if (dto.getEmail() != null) {
+            entity.setEmail(dto.getEmail());
+        }
+
+        // Language preferences are handled separately with Language entities
+    }
+}

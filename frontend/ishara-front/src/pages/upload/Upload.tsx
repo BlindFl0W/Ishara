@@ -3,6 +3,7 @@ import { useDropzone } from 'react-dropzone';
 import { useForm } from 'react-hook-form';
 import styles from "./Upload.module.css";
 import FormInput from "../../components/FormInput.tsx";
+import {useAuthCheck} from "../../components/useAuthCheck.tsx";
 
 interface UploadFormData {
   signLanguage: string;
@@ -10,6 +11,8 @@ interface UploadFormData {
 }
 
 export default function Upload() {
+  useAuthCheck();
+
   const [file, setFile] = useState<File | null>(null);
 
   // Setup React Hook Form
