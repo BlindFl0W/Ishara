@@ -11,6 +11,7 @@ import {languageService} from "../../services/language.service.ts";
 import {authService} from "../../services/auth.service.ts";
 import type {AxiosError} from "axios";
 import type {ErrorResponse} from "../../types/api.types.ts";
+import LoadingSpinner from "../../components/LoadingSpinner.tsx";
 
 const FONT_SIZES = [
   { value: 'small', label: 'Small' },
@@ -154,10 +155,7 @@ export default function Register() {
     <AuthLayout title="Create Account">
       {/* Loading State */}
       {loadingLanguages && (
-        <div className={styles['loading-overlay']}>
-          <div className={styles['spinner']}></div>
-          <p>Loading languages...</p>
-        </div>
+        <LoadingSpinner />
       )}
 
       {/* API Error Message */}

@@ -12,11 +12,14 @@ import com.ss.isharaback.model.User;
 import com.ss.isharaback.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +33,10 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final UserService userService;
     private final UserMapper userMapper;
+    private final UserDetailsService userDetailsService;
+
+    @Value("${jwt.expiration}")
+    private Long jwtExpiration;
 
     /**
      * Authenticate user and generate JWT tokens
@@ -59,12 +66,13 @@ public class AuthService {
 
             log.info("User logged in successfully: {}", request.getEmail());
 
-            return new LoginResponse(
-                    accessToken,
-                    refreshToken,
-                    86400L, // 24 hours in seconds
-                    userResponse
-            );
+            return LoginResponse.builder()
+                    .accessToken(accessToken)
+                    .refreshToken(refreshToken)
+                    .tokenType("Bearer")
+                    .expiresIn(jwtExpiration / 1000) // Convert milliseconds to seconds
+                    .user(userResponse)
+                    .build();
 
         } catch (BadCredentialsException ex) {
             log.error("Invalid credentials for email: {}", request.getEmail());
@@ -96,12 +104,13 @@ public class AuthService {
 
         log.info("User registered and logged in successfully: {}", request.getEmail());
 
-        return new LoginResponse(
-                accessToken,
-                refreshToken,
-                86400L,
-                userResponse
-        );
+        return LoginResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .tokenType("Bearer")
+                .expiresIn(jwtExpiration / 1000)
+                .user(userResponse)
+                .build();
     }
 
     /**
@@ -112,37 +121,50 @@ public class AuthService {
 
         String refreshToken = request.getRefreshToken();
 
-        // Validate refresh token
+        // Validate refresh token structure and expiration
         if (!jwtTokenProvider.validateToken(refreshToken)) {
-            log.error("Invalid refresh token");
+            log.error("Invalid refresh token structure or expired");
             throw new UnauthorizedException("Invalid or expired refresh token");
         }
 
-        // Extract username from refresh token
-        String username = jwtTokenProvider.extractUsername(refreshToken);
+        // Extract email from refresh token (stored as username in JWT)
+        String email = jwtTokenProvider.extractUsername(refreshToken);
 
-        // Generate new access token
-        String newAccessToken = jwtTokenProvider.generateToken(username);
+        // Load user details from database
+        UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
-        // Get user details
-        User user = userService.findByEmail(username);
+        // Validate token against the actual user
+        if (!jwtTokenProvider.validateToken(refreshToken, userDetails)) {
+            log.error("Refresh token validation failed for user: {}", email);
+            throw new UnauthorizedException("Invalid refresh token");
+        }
+
+        // Generate new access token (using UserDetails for consistency)
+        String newAccessToken = jwtTokenProvider.generateToken(userDetails);
+
+        // Get user details for response
+        User user = userService.findByEmail(email);
         UserResponse userResponse = userMapper.toResponse(user);
 
-        log.info("Token refreshed successfully for user: {}", username);
+        log.info("Token refreshed successfully for user: {}", email);
 
-        return new LoginResponse(
-                newAccessToken,
-                refreshToken, // Keep the same refresh token
-                86400L,
-                userResponse
-        );
+        return LoginResponse.builder()
+                .accessToken(newAccessToken)
+                .refreshToken(refreshToken) // Keep the same refresh token
+                .tokenType("Bearer")
+                .expiresIn(jwtExpiration / 1000)
+                .user(userResponse)
+                .build();
     }
 
     /**
      * Logout user (client-side token deletion)
      */
     public void logout() {
-        log.info("User logout");
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null) {
+            log.info("User logout: {}", authentication.getName());
+        }
         SecurityContextHolder.clearContext();
     }
 

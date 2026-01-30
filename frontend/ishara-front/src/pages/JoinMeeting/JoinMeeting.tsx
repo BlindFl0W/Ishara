@@ -4,11 +4,8 @@ import LobbyHeader from "./components/LobbyHeader/LobbyHeader";
 import VideoPreview from "./components/VideoPreview/VideoPreview";
 import JoinSettings from "./components/JoinSettings/JoinSettings";
 import styles from "./JoinMeeting.module.css";
-import {useAuthCheck} from "../../components/useAuthCheck.tsx";
 
 export default function JoinMeeting() {
-  useAuthCheck();
-
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const location = useLocation();
 

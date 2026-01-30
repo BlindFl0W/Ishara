@@ -1,11 +1,16 @@
-import axios, { AxiosError, type AxiosInstance, type AxiosResponse } from 'axios';
+import axios, { AxiosError, type AxiosInstance, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import type {ApiResponse, ErrorResponse} from '../types/api.types';
 import type {AuthResponse} from "../types/auth.types.ts";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
 
 class ApiClient {
-  private client: AxiosInstance;
+  private readonly client: AxiosInstance;
+  private isRefreshing = false;
+  private failedQueue: Array<{
+    resolve: (value?: unknown) => void;
+    reject: (reason?: unknown) => void;
+  }> = [];
 
   constructor() {
     this.client = axios.create({
@@ -31,18 +36,48 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response) => response,
       async (error: AxiosError<ErrorResponse>) => {
+        const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+
         if (error.response?.status === 401) {
-          // Skip for login endpoint
-          if (error.config?.url?.includes('/auth/login')) {
+          // Skip for auth endpoints
+          if (originalRequest?.url?.includes('/auth/login') ||
+            originalRequest?.url?.includes('/auth/register')) {
             return Promise.reject(error);
           }
 
+          // If this is the refresh endpoint failing, logout immediately
+          if (originalRequest?.url?.includes('/auth/refresh')) {
+            this.logout();
+            return Promise.reject(error);
+          }
+
+          // If already retried, reject
+          if (originalRequest._retry) {
+            return Promise.reject(error);
+          }
+
+          // If already refreshing, queue this request
+          if (this.isRefreshing) {
+            return new Promise((resolve, reject) => {
+              this.failedQueue.push({ resolve, reject });
+            })
+              .then((token) => {
+                if (originalRequest.headers) {
+                  originalRequest.headers.Authorization = `Bearer ${token}`;
+                }
+                return this.client(originalRequest);
+              })
+              .catch((err) => {
+                return Promise.reject(err);
+              });
+          }
+
+          originalRequest._retry = true;
+          this.isRefreshing = true;
+
           const refreshToken = localStorage.getItem('refreshToken');
           if (!refreshToken) {
-            // No refresh token, logout
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('refreshToken');
-            window.location.href = '/login';
+            this.logout();
             return Promise.reject(error);
           }
 
@@ -53,26 +88,53 @@ class ApiClient {
               { refreshToken }
             );
 
+            const { accessToken, refreshToken: newRefreshToken } = refreshResponse.data;
+
             // Update tokens
-            localStorage.setItem('accessToken', refreshResponse.data.accessToken);
-            localStorage.setItem('refreshToken', refreshResponse.data.refreshToken);
+            localStorage.setItem('accessToken', accessToken);
+            if (newRefreshToken) {
+              localStorage.setItem('refreshToken', newRefreshToken);
+            }
+
+            // Process queued requests
+            this.processQueue(null, accessToken);
 
             // Retry original request with new token
-            if (error.config) {
-              error.config.headers.Authorization = `Bearer ${refreshResponse.data.accessToken}`;
-              return axios.request(error.config);
+            if (originalRequest.headers) {
+              originalRequest.headers.Authorization = `Bearer ${accessToken}`;
             }
+            return this.client(originalRequest);
           } catch (refreshError) {
-            // Refresh failed, logout
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('refreshToken');
-            window.location.href = '/login';
+            // Refresh failed, process queue with error and logout
+            this.processQueue(refreshError as AxiosError, null);
+            this.logout();
             return Promise.reject(refreshError);
+          } finally {
+            this.isRefreshing = false;
           }
         }
+
         return Promise.reject(error);
       }
     );
+  }
+
+  private processQueue(error: AxiosError | null, token: string | null = null) {
+    this.failedQueue.forEach((prom) => {
+      if (error) {
+        prom.reject(error);
+      } else {
+        prom.resolve(token);
+      }
+    });
+
+    this.failedQueue = [];
+  }
+
+  private logout() {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    window.location.href = '/login';
   }
 
   async get<T>(url: string): Promise<ApiResponse<T>> {
@@ -93,6 +155,16 @@ class ApiClient {
   async delete<T>(url: string): Promise<ApiResponse<T>> {
     const response: AxiosResponse<ApiResponse<T>> = await this.client.delete(url);
     return response.data;
+  }
+
+  async patch<T>(url: string, data?: unknown): Promise<ApiResponse<T>> {
+    const response: AxiosResponse<ApiResponse<T>> = await this.client.patch(url, data);
+    return response.data;
+  }
+
+  // Direct access to axios instance for special cases
+  getClient(): AxiosInstance {
+    return this.client;
   }
 }
 

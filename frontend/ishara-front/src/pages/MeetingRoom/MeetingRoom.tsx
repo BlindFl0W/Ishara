@@ -8,12 +8,8 @@ import MeetingSidebar, {
   type Message,
 } from "./components/MeetingSidebar/MeetingSidebar";
 import MeetingControlBar from "./components/MeetingControlBar/MeetingControlBar";
-import {useAuthCheck} from "../../components/useAuthCheck.tsx";
 
-export default function MeetingRoom() {
-  useAuthCheck();
-
-  /* ===============================
+export default function MeetingRoom() {/* ===============================
       --- ROUTER STATE ---
    =============================== */
   const location = useLocation();
