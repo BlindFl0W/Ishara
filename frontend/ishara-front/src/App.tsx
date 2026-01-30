@@ -1,5 +1,5 @@
 import { Route, Routes, Navigate } from 'react-router-dom'
-import { lazy, Suspense } from 'react';
+import {lazy, Suspense} from 'react';
 import Landing from './pages/landing/Landing'
 import Login from './pages/auth/Login.tsx'
 import Register from './pages/auth/Register.tsx'
@@ -13,6 +13,8 @@ import './App.css'
 
 const Dashboard = lazy(() => import('./pages/dashboard/Dashboard.tsx'));
 const Upload = lazy(() => import('./pages/upload/Upload.tsx'));
+const Settings = lazy(() => import('./pages/settings/Settings.tsx'));
+const Profile = lazy(() => import('./pages/profile/Profile.tsx'));
 
 // Loading component
 const LoadingFallback = () => (
@@ -48,6 +50,24 @@ function App() {
             element={
               <Suspense fallback={<LoadingFallback />}>
                 <Upload />
+              </Suspense>
+            }
+          />
+
+          <Route
+            path="profile"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <Profile />
+              </Suspense>
+            }
+          />
+
+          <Route
+            path="settings"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <Settings />
               </Suspense>
             }
           />
