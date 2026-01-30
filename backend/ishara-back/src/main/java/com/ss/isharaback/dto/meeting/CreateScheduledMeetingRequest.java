@@ -14,7 +14,7 @@ import java.time.OffsetDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class CreateMeetingRequest {
+public class CreateScheduledMeetingRequest {
 
     @NotBlank(message = "Title is required")
     @Size(max = 255, message = "Title must not exceed 255 characters")
@@ -23,9 +23,6 @@ public class CreateMeetingRequest {
     @Size(max = 2000, message = "Description must not exceed 2000 characters")
     private String description;
 
-    @Future(message = "Start time must be in the future")
-    private OffsetDateTime startTime;
-
-    @Future(message = "End time must be in the future")
-    private OffsetDateTime endTime;
+    private OffsetDateTime scheduledStartTime;
+    private OffsetDateTime scheduledEndTime;
 }
