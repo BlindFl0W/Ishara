@@ -13,6 +13,7 @@ import ProtectedRoute from "./components/ProtectedRoute.tsx";
 const Dashboard = lazy(() => import('./pages/dashboard/Dashboard.tsx'));
 const Upload = lazy(() => import('./pages/upload/Upload.tsx'));
 const Settings = lazy(() => import('./pages/settings/Settings.tsx'));
+const Profile = lazy(() => import('./pages/profile/Profile.tsx'));
 
 function App() {
 
@@ -32,6 +33,7 @@ function App() {
           <Route index element={<Suspense fallback={<div>Loading...</div>}><Dashboard /></Suspense>} />
           <Route path="upload" element={<Suspense fallback={<div>Loading...</div>}><Upload /></Suspense>} />
           <Route path="settings" element={<Suspense fallback={<div>Loading...</div>}><Settings /></Suspense>} />
+          <Route path="profile" element={<Suspense fallback={<div>Loading...</div>}><Profile /></Suspense>} />
         </Route>
       </Route>
     </Routes>
