@@ -10,6 +10,8 @@ import numpy as np
 import cv2
 import tempfile
 import mediapipe as mp
+import subprocess
+import shutil
 from pathlib import Path
 
 # Import local modules
@@ -215,6 +217,107 @@ def extract_key_features(landmarks: np.ndarray) -> np.ndarray:
     
     # Total: 46 + 42 + 42 = 130
     return np.concatenate([pose_xy, lh_xy, rh_xy])
+
+
+def create_landmark_video(video_path: str, features: np.ndarray) -> str:
+    """
+    Create a video with skeleton landmarks overlay and replace the original.
+    
+    The 130 features are structured as:
+    - Pose (23 upper body landmarks): indices 0-45 (x, y pairs)
+    - Left Hand (21 landmarks): indices 46-87 (x, y pairs)
+    - Right Hand (21 landmarks): indices 88-129 (x, y pairs)
+    
+    Args:
+        video_path: Path to the original video file
+        features: np.ndarray of shape (T, 130) with (x, y) coordinates
+        
+    Returns:
+        Path to the new video with landmarks (browser-compatible H.264)
+    """
+    cap = cv2.VideoCapture(video_path)
+    
+    # Get video properties
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    
+    # Create temporary output path for initial video
+    temp_output = video_path.replace('.mp4', '_landmarks_temp.mp4')
+    final_output = video_path.replace('.mp4', '_landmarks.mp4')
+    
+    # Write with mp4v first (then convert to H.264 for browser compatibility)
+    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+    out = cv2.VideoWriter(temp_output, fourcc, fps, (width, height))
+    
+    frame_idx = 0
+    while cap.isOpened():
+        ret, frame = cap.read()
+        if not ret:
+            break
+        
+        # Draw landmarks if we have features for this frame
+        if frame_idx < len(features):
+            feats = features[frame_idx]
+            
+            # Draw Pose landmarks (Blue) - 23 landmarks, indices 0-45 (pairs of x,y)
+            for j in range(0, 46, 2):
+                x, y = feats[j], feats[j + 1]
+                if x > 0 and y > 0:
+                    cv2.circle(frame, (int(x * width), int(y * height)), 2, (255, 0, 0), -1)
+            
+            # Draw Left Hand landmarks (Green) - 21 landmarks, indices 46-87
+            for j in range(46, 88, 2):
+                x, y = feats[j], feats[j + 1]
+                if x > 0 and y > 0:
+                    cv2.circle(frame, (int(x * width), int(y * height)), 1, (0, 255, 0), -1)
+            
+            # Draw Right Hand landmarks (Red) - 21 landmarks, indices 88-129
+            for j in range(88, 130, 2):
+                x, y = feats[j], feats[j + 1]
+                if x > 0 and y > 0:
+                    cv2.circle(frame, (int(x * width), int(y * height)), 1, (0, 0, 255), -1)
+        
+        out.write(frame)
+        frame_idx += 1
+    
+    cap.release()
+    out.release()
+    
+    # Convert to H.264 for browser compatibility using ffmpeg
+    try:
+        # Check if ffmpeg is available
+        ffmpeg_path = shutil.which('ffmpeg')
+        if ffmpeg_path:
+            subprocess.run([
+                'ffmpeg', '-y',
+                '-i', temp_output,
+                '-c:v', 'libx264',
+                '-preset', 'fast',
+                '-crf', '23',
+                '-pix_fmt', 'yuv420p',  # Required for browser compatibility
+                '-movflags', '+faststart',  # Enable progressive loading
+                final_output
+            ], check=True, capture_output=True)
+            
+            # Remove temp file and replace original
+            Path(temp_output).unlink(missing_ok=True)
+            
+            # Replace original video with landmark video
+            Path(video_path).unlink(missing_ok=True)
+            shutil.move(final_output, video_path)
+        else:
+            # ffmpeg not available, just use the mp4v version
+            Path(video_path).unlink(missing_ok=True)
+            shutil.move(temp_output, video_path)
+    except Exception as e:
+        # If ffmpeg fails, fall back to the mp4v version
+        print(f"Warning: H.264 encoding failed ({e}), using mp4v fallback")
+        Path(final_output).unlink(missing_ok=True)
+        Path(video_path).unlink(missing_ok=True)
+        shutil.move(temp_output, video_path)
+    
+    return video_path
 
 
 # =============================================================================
@@ -884,9 +987,20 @@ def main():
                     """, unsafe_allow_html=True)
                     
                     def update_progress(p):
-                        progress_bar.progress(int(p * 50))
+                        progress_bar.progress(int(p * 40))
                     
                     features = extract_features_from_video(video_path, update_progress)
+                    
+                    # Step 1.5: Create video with landmarks overlay
+                    status_text.markdown("""
+                    <div class="processing-status">
+                        <div class="processing-spinner"></div>
+                        <span class="processing-text">Rendering landmarks...</span>
+                    </div>
+                    """, unsafe_allow_html=True)
+                    progress_bar.progress(50)
+                    
+                    create_landmark_video(video_path, features)
                     
                     # Step 2: Run Conformer inference
                     status_text.markdown("""
@@ -924,6 +1038,14 @@ def main():
                     
                     progress_bar.progress(100)
                     status_text.empty()
+                    
+                    # Display the video with landmarks
+                    st.markdown("""
+                    <div class="result-card">
+                        <div class="result-label">Video with Landmarks</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                    st.video(video_path)
                     
                     # Display results
                     st.markdown("""
