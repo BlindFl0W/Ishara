@@ -2,7 +2,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {Link, useNavigate} from 'react-router-dom';
-import AuthLayout from './AuthLayout.tsx';
+import AuthLayout from '../../layouts/AuthLayout.tsx';
 import FormInput from '../../components/FormInput.tsx';
 import styles from './Auth.module.css';
 import type {Language} from "../../types/language.types.ts";

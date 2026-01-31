@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router-dom";
 import styles from "./MeetingControlBar.module.css";
 import {
   MIC_ON_SVG,
@@ -40,6 +39,7 @@ interface MeetingControlBarProps {
   toggleParticipants: () => void;
   isChatOpen: boolean;
   toggleChat: () => void;
+  endMeeting: () => void;
 
   moreOptionsWrapperRef: React.RefObject<HTMLDivElement | null>;
   moreOptionsButtonRef: React.RefObject<HTMLButtonElement | null>;
@@ -73,6 +73,7 @@ export default function MeetingControlBar({
   toggleParticipants,
   isChatOpen,
   toggleChat,
+  endMeeting,
   moreOptionsWrapperRef,
   moreOptionsButtonRef,
   moreMenuRef,
@@ -315,13 +316,14 @@ export default function MeetingControlBar({
           </div>
         </div>
 
-        <Link
-          to="/dashboard"
+        {/* END CALL */}
+        <button
           className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
           data-tooltip="End Call"
+          onClick={endMeeting}
         >
           {EndCallIcon}
-        </Link>
+        </button>
       </div>
 
       <div className={styles["controls-right"]}>

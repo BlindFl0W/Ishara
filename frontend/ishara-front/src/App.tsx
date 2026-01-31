@@ -9,6 +9,7 @@ import JoinMeeting from './pages/JoinMeeting/JoinMeeting.tsx';
 import MeetingRoom from './pages/MeetingRoom/MeetingRoom.tsx';
 import ProtectedRoute from "./components/ProtectedRoute.tsx";
 import LoadingSpinner from "./components/LoadingSpinner.tsx";
+import MeetingLayout from "./layouts/MeetingLayout.tsx";
 import './App.css'
 
 const Dashboard = lazy(() => import('./pages/dashboard/Dashboard.tsx'));
@@ -32,8 +33,10 @@ function App() {
 
       {/* Protected routes */}
       <Route element={<ProtectedRoute />}>
-        <Route path="/join-meeting" element={<JoinMeeting />} />
-        <Route path="/meeting-room" element={<MeetingRoom />} />
+        <Route element={<MeetingLayout />}>
+          <Route path="/join-meeting" element={<JoinMeeting />} />
+          <Route path="/meeting-room" element={<MeetingRoom />} />
+        </Route>
         <Route path="/dashboard" element={<Navigate to="/home" replace />} />
 
         <Route path="/home" element={<HomeLayout />}>

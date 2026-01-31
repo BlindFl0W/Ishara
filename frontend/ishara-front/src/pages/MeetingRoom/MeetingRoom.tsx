@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { useLocation } from "react-router-dom";
+import {useLocation, useNavigate} from "react-router-dom";
 import styles from "./MeetingRoom.module.css";
 
 // Child Components
 import MeetingStage from "./components/MeetingStage/MeetingStage";
-import MeetingSidebar, {
-  type Message,
-} from "./components/MeetingSidebar/MeetingSidebar";
+import MeetingSidebar, {type Message} from "./components/MeetingSidebar/MeetingSidebar";
 import MeetingControlBar from "./components/MeetingControlBar/MeetingControlBar";
+import {useMeetingMedia} from "../../contexts/MeetingMediaProvider.tsx";
 
 // Define Reaction Type
 type FloatingReaction = {
@@ -18,15 +17,17 @@ type FloatingReaction = {
 };
 
 export default function MeetingRoom() {
-  /* ===============================
-      --- ROUTER STATE ---
-   =============================== */
-  const location = useLocation();
-  const { userName, micOn, camOn } = location.state || {};
+  const {
+    localStream,
+    isMicOn,
+    isCamOn,
+    toggleMic,
+    toggleCam,
+    stopStream
+  } = useMeetingMedia();
 
-  /* ===============================
-      --- STATE ---
-   =============================== */
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatInput, setChatInput] = useState("");
@@ -36,9 +37,7 @@ export default function MeetingRoom() {
   const [isHandRaised, setIsHandRaised] = useState(false);
   const [isCaptionsOpen, setIsCaptionsOpen] = useState(false);
 
-  const [isMicOn, setIsMicOn] = useState(micOn !== undefined ? micOn : true);
-  const [isCamOn, setIsCamOn] = useState(camOn !== undefined ? camOn : true);
-  const [displayName] = useState(userName || "You");
+  const [displayName] = useState(location.state?.userName || "You");
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false);
@@ -59,10 +58,6 @@ export default function MeetingRoom() {
   const isDimmed = isMobile && (isChatOpen || isParticipantsOpen);
   const [seconds, setSeconds] = useState(0);
 
-  /* ===============================
-      --- REFS ---
-   =============================== */
-
   // Menu Refs
   const moreOptionsButtonRef = useRef<HTMLButtonElement | null>(null);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
@@ -74,35 +69,12 @@ export default function MeetingRoom() {
   // Media Refs
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const camPlaceholderRef = useRef<HTMLDivElement | null>(null);
-  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+
   // Scroll Refs
   const captionsPanelRef = useRef<HTMLDivElement | null>(null);
   const messagesListRef = useRef<HTMLDivElement | null>(null);
 
   const wasSmallScreenRef = useRef(isMobile);
-
-
-
-  /* ===============================
-      --- MEDIA HELPERS ---
-   =============================== */
-  // Updates the stream by stopping removed tracks and adding new ones
-  const updateStream = (newTrack: MediaStreamTrack | null, type: 'video' | 'audio') => {
-    setLocalStream((prevStream) => {
-      const currentStream = prevStream || new MediaStream();
-      const tracksToKeep = currentStream.getTracks().filter((t) => t.kind !== type);
-      const tracksToStop = currentStream.getTracks().filter((t) => t.kind === type);
-
-      tracksToStop.forEach((t) => t.stop()); // Stop hardware
-
-      const newStream = new MediaStream(tracksToKeep);
-      if (newTrack) newStream.addTrack(newTrack);
-      return newStream;
-    });
-  };
-  /* ===============================
-      --- TIMER ---
-   =============================== */
 
   useEffect(() => {
     const id = setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -110,10 +82,6 @@ export default function MeetingRoom() {
   }, []);
 
   const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-
-  /* ===============================
-      --- MENU & REACTIONS LOGIC ---
-   =============================== */
 
   const toggleMenu = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -184,32 +152,7 @@ export default function MeetingRoom() {
     };
   }, [isMenuOpen, isReactionsOpen]);
 
-/* ===============================
-      --- MEDIA INIT & HANDLE ---
-   =============================== */
-
-  // 1. Initial Setup: Request only what was enabled in the lobby
-  useEffect(() => {
-    async function initMedia() {
-      // If both are off, do nothing
-      if (!isMicOn && !isCamOn) return;
-
-      try {
-        const constraints = {
-          audio: isMicOn,
-          video: isCamOn,
-        };
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
-        setLocalStream(stream);
-      } catch (error) {
-        console.error("Initial Media Error:", error);
-      }
-    }
-    initMedia();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Run once on mount
-
-  // 2. Sync Stream to Video Element
+  // Sync Stream to Video Element
   useEffect(() => {
     if (localVideoRef.current && localStream) {
       localVideoRef.current.srcObject = localStream;
@@ -217,39 +160,10 @@ export default function MeetingRoom() {
     }
   }, [localStream, isCamOn]);
 
-  const toggleMic = async () => {
-    if (isMicOn) {
-      // Turn OFF: Stop hardware
-      updateStream(null, 'audio');
-      setIsMicOn(false);
-    } else {
-      // Turn ON: Request hardware
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        updateStream(stream.getAudioTracks()[0], 'audio');
-        setIsMicOn(true);
-      } catch (err) {
-        console.error("Mic permission denied:", err);
-      }
-    }
-  };
-
-  const toggleCam = async () => {
-    if (isCamOn) {
-      // Turn OFF: Stop hardware
-      updateStream(null, 'video');
-      setIsCamOn(false);
-    } else {
-      // Turn ON: Request hardware
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        updateStream(stream.getVideoTracks()[0], 'video');
-        setIsCamOn(true);
-      } catch (err) {
-        console.error("Camera permission denied:", err);
-      }
-    }
-  };
+  const endMeeting = () => {
+    stopStream();
+    navigate("/home");
+  }
   /* ===============================
       --- CHAT LOGIC (No Changes) ---
    =============================== */
@@ -409,6 +323,7 @@ export default function MeetingRoom() {
         toggleParticipants={toggleParticipants}
         isChatOpen={isChatOpen}
         toggleChat={toggleChat}
+        endMeeting={endMeeting}
         moreOptionsWrapperRef={moreOptionsWrapperRef}
         moreOptionsButtonRef={moreOptionsButtonRef}
         moreMenuRef={moreMenuRef}
