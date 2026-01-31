@@ -954,8 +954,9 @@ def main():
                 tmp.write(uploaded_file.read())
                 video_path = tmp.name
             
-            # Display video
-            st.video(uploaded_file)
+            # Display video using placeholder (so we can replace it later)
+            video_placeholder = st.empty()
+            video_placeholder.video(uploaded_file)
             
             st.markdown("<div style='height: 1rem'></div>", unsafe_allow_html=True)
             
@@ -1002,6 +1003,9 @@ def main():
                     
                     create_landmark_video(video_path, features)
                     
+                    # Replace original video with landmark video
+                    video_placeholder.video(video_path)
+                    
                     # Step 2: Run Conformer inference
                     status_text.markdown("""
                     <div class="processing-status">
@@ -1038,14 +1042,6 @@ def main():
                     
                     progress_bar.progress(100)
                     status_text.empty()
-                    
-                    # Display the video with landmarks
-                    st.markdown("""
-                    <div class="result-card">
-                        <div class="result-label">Video with Landmarks</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                    st.video(video_path)
                     
                     # Display results
                     st.markdown("""
