@@ -23,7 +23,10 @@ export default function MeetingRoom() {
     isCamOn,
     toggleMic,
     toggleCam,
-    stopStream
+    stopStream,
+    micError,
+    camError,
+    resetError,
   } = useMeetingMedia();
 
   const navigate = useNavigate();
@@ -75,6 +78,31 @@ export default function MeetingRoom() {
   const messagesListRef = useRef<HTMLDivElement | null>(null);
 
   const wasSmallScreenRef = useRef(isMobile);
+
+
+  // --- 2. ANTI-FLICKER FIX ---
+  // Sync Stream to Video Element (Smartly)
+  useEffect(() => {
+    const videoEl = localVideoRef.current;
+    if (!videoEl) return;
+
+    if (localStream) {
+      // Check if the video track is actually different
+      const currentStream = videoEl.srcObject as MediaStream;
+      const currentVideoTrack = currentStream?.getVideoTracks()[0];
+      const newVideoTrack = localStream.getVideoTracks()[0];
+
+      // If video track ID matches, SKIP update (prevents black screen flash)
+      if (newVideoTrack && currentVideoTrack && newVideoTrack.id === currentVideoTrack.id) {
+        return; 
+      }
+
+      videoEl.srcObject = localStream;
+      videoEl.play().catch((e) => console.error("Play error:", e));
+    } else {
+      videoEl.srcObject = null;
+    }
+  }, [localStream, isCamOn]);
 
   useEffect(() => {
     const id = setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -152,13 +180,6 @@ export default function MeetingRoom() {
     };
   }, [isMenuOpen, isReactionsOpen]);
 
-  // Sync Stream to Video Element
-  useEffect(() => {
-    if (localVideoRef.current && localStream) {
-      localVideoRef.current.srcObject = localStream;
-      localVideoRef.current.play().catch((e) => console.error("Play error:", e));
-    }
-  }, [localStream, isCamOn]);
 
   const endMeeting = () => {
     stopStream();
@@ -281,6 +302,11 @@ export default function MeetingRoom() {
           isHandRaised={isHandRaised}
           isCaptionsOpen={isCaptionsOpen}
           captionsPanelRef={captionsPanelRef}
+          micError={micError}
+          camError={camError}
+          onResetError={resetError}
+          onRetryMic={toggleMic}      
+          onRetryCam={toggleCam}      
         />
 
         <MeetingSidebar

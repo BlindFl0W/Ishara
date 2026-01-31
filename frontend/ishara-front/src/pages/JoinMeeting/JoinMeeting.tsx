@@ -43,7 +43,10 @@ export default function JoinMeeting() {
     isMicOn,
     isCamOn,
     toggleMic,
-    toggleCam
+    toggleCam,
+    micError,
+    camError,
+    resetError,
   } = useMeetingMedia();
 
   // const [permissionDenied, setPermissionDenied] = useState(false);
@@ -51,13 +54,30 @@ export default function JoinMeeting() {
 
   // --- Effect: Attach Stream to Video Element ---
   useEffect(() => {
-    if (videoRef.current && localStream) {
-      videoRef.current.srcObject = localStream;
-      videoRef.current.play().catch(e => console.error("Video play failed:", e));
-    } else if (videoRef.current) {
-      videoRef.current.srcObject = null;
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+
+    if (localStream) {
+      // 1. Check if we already have a stream playing
+      const currentStream = videoEl.srcObject as MediaStream;
+      const currentVideoTrack = currentStream?.getVideoTracks()[0];
+      const newVideoTrack = localStream.getVideoTracks()[0];
+
+      // 2. PREVENT FLICKER: If the video track hasn't changed, don't reset the source.
+      // (Changing audio should not restart the video player)
+      if (newVideoTrack && currentVideoTrack && newVideoTrack.id === currentVideoTrack.id) {
+        return;
+      }
+
+      // 3. Otherwise, assign the new stream and play
+      videoEl.srcObject = localStream;
+      videoEl.play().catch(e => console.error("Video play failed:", e));
+      
+    } else {
+      // If stream is null, clear the video
+      videoEl.srcObject = null;
     }
-  }, [localStream, isCamOn]);
+  }, [localStream]);
 
   // --- NEW: Fetch User Name on Mount ---
   useEffect(() => {
@@ -121,10 +141,13 @@ export default function JoinMeeting() {
             videoRef={videoRef}
             isVideoEnabled={isCamOn}
             isAudioEnabled={isMicOn}
+            micError={micError}
+            camError={camError}
             permissionDenied={false}
             displayName={displayName}
             onToggleMic={toggleMic}
             onToggleCam={toggleCam}
+            onResetError={resetError}
           />
 
           {/* 3. Right: Join Settings Component */}

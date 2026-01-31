@@ -282,3 +282,43 @@
     transform: rotate(-15deg);
   }
 }
+
+
+/* Add this at the end of the file */
+
+.permission-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(20, 20, 20, 0.9); /* Dark background */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 6; /* Higher than placeholder(5) but lower than labels(10) */
+  color: var(--text-muted);
+  text-align: center;
+  padding: 20px;
+}
+
+.permission-overlay i {
+  font-size: 32px;
+  color: #ff4d4d; /* Red warning color */
+  margin-bottom: 4px;
+}
+
+.permission-overlay h3 {
+  color: var(--g-100);
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.permission-overlay p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--g-300);
+}
