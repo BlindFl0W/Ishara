@@ -2,9 +2,9 @@ spring:
   application:
     name: ishara-back
   datasource:
-    url: jdbc:postgresql://localhost:5432/ishara
-    username: postgres
-    password: isharadatabase
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASS}
 
     # HikariCP Connection Pool Configuration
     hikari:
