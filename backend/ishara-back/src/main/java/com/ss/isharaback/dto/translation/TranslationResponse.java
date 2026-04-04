@@ -1,0 +1,23 @@
+package com.ss.isharaback.dto.translation;
+
+import com.ss.isharaback.model.enums.TranslationStatus;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class TranslationResponse {
+    private Long translationId;
+    private TranslationStatus status;
+    private String translatedText;
+    private List<String> glosses;
+    private OffsetDateTime createdAt;
+    private String errorMessage;
+}
