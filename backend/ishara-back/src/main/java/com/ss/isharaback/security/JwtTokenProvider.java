@@ -47,6 +47,14 @@ public class JwtTokenProvider {
     }
 
     /**
+     * Generate access token for user
+     */
+    public String generateToken(UserDetails userDetails) {
+        Map<String, Object> claims = new HashMap<>();
+        return createToken(claims, userDetails.getUsername(), jwtExpirationMs);
+    }
+
+    /**
      * Generate JWT access token with custom claims
      */
     public String generateToken(String username, Map<String, Object> extraClaims) {

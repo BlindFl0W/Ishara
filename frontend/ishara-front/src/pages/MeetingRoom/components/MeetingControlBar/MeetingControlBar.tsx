@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router-dom";
 import styles from "./MeetingControlBar.module.css";
 import {
   MIC_ON_SVG,
@@ -40,11 +39,15 @@ interface MeetingControlBarProps {
   toggleParticipants: () => void;
   isChatOpen: boolean;
   toggleChat: () => void;
+  endMeeting: () => void;
 
-  // Refs for the popup menu click-outside logic
   moreOptionsWrapperRef: React.RefObject<HTMLDivElement | null>;
   moreOptionsButtonRef: React.RefObject<HTMLButtonElement | null>;
   moreMenuRef: React.RefObject<HTMLDivElement | null>;
+
+  // NEW: Props for Reactions
+  reactionsWrapperRef: React.RefObject<HTMLDivElement | null>;
+  onSendReaction: (emoji: string) => void;
 }
 
 export default function MeetingControlBar({
@@ -70,10 +73,16 @@ export default function MeetingControlBar({
   toggleParticipants,
   isChatOpen,
   toggleChat,
+  endMeeting,
   moreOptionsWrapperRef,
   moreOptionsButtonRef,
   moreMenuRef,
+  reactionsWrapperRef,
+  onSendReaction,
 }: MeetingControlBarProps) {
+  // Available Emojis
+  const emojis = ["👍", "❤️", "😂", "👏", "🎉", "😮"];
+
   return (
     <div className={styles["control-bar"]}>
       <div className={styles["meeting-info"]}>
@@ -109,7 +118,7 @@ export default function MeetingControlBar({
           className={`${styles["btn-icon"]} ${styles["share-screen"]} ${styles["desktop-only"]} ${
             isShareOpen && styles.clicked
           }`}
-          data-tooltip="Share Screen" /* Add Tooltip if missing */
+          data-tooltip="Share Screen"
           onClick={() => setIsShareOpen(!isShareOpen)}
         >
           {Share_Screen_SVG}
@@ -124,14 +133,33 @@ export default function MeetingControlBar({
           {Raise_Hand_SVG}
         </button>
 
-        {/* REACTIONS */}
-        <button
-          className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${isReactionsOpen && styles.clicked}`}
-          data-tooltip="Reactions"
-          onClick={() => setIsReactionsOpen(!isReactionsOpen)}
-        >
-          {Reactions_SVG}
-        </button>
+        {/* REACTIONS (Wrapped for popup) */}
+        <div className={styles["reactions-wrapper"]} ref={reactionsWrapperRef}>
+          <button
+            className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${
+              isReactionsOpen && styles.clicked
+            }`}
+            data-tooltip="Reactions"
+            onClick={() => setIsReactionsOpen(!isReactionsOpen)}
+          >
+            {Reactions_SVG}
+          </button>
+
+          {/* Reactions Popup Menu */}
+          {isReactionsOpen && (
+            <div className={styles["reactions-menu"]}>
+              {emojis.map((emoji) => (
+                <button
+                  key={emoji}
+                  className={styles["emoji-btn"]}
+                  onClick={() => onSendReaction(emoji)}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         <div className={styles["separator"]} />
 
@@ -146,7 +174,9 @@ export default function MeetingControlBar({
 
         {/* SETTINGS */}
         <button
-          className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${isSettingsOpen && styles.clicked}`}
+          className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${
+            isSettingsOpen && styles.clicked
+          }`}
           data-tooltip="Settings"
           onClick={() => setIsSettingsOpen(!isSettingsOpen)}
         >
@@ -154,6 +184,9 @@ export default function MeetingControlBar({
         </button>
 
         <div className={styles["separator"]} />
+
+        {/* MORE OPTIONS MENU */}
+        {/* ... existing code ... */}
 
         {/* MORE OPTIONS MENU */}
         <div
@@ -171,11 +204,14 @@ export default function MeetingControlBar({
           </button>
 
           <div
-            className={`${styles["more-menu-popup"]} ${!isMenuOpen && styles.hidden}`}
+            className={`${styles["more-menu-popup"]} ${
+              !isMenuOpen && styles.hidden
+            }`}
             id="moreMenu"
             ref={moreMenuRef}
             aria-hidden={!isMenuOpen}
           >
+            {/* 1. Share Screen (Standard Item) */}
             <button
               className={`${styles["menu-item"]} ${styles["width-600"]}`}
               onClick={() => {
@@ -187,23 +223,60 @@ export default function MeetingControlBar({
               <span>Share Screen</span>
             </button>
 
-            <button
-              className={`${styles["menu-item"]} ${styles["width-600"]}`}
-              onClick={() => {
-                setIsReactionsOpen(!isReactionsOpen);
-                closeMenu();
-              }}
-            >
-              {Reactions_SVG}
-              <span>Reactions</span>
-            </button>
+            {/* 2. REACTIONS (Mobile Logic) */}
+            {/* If reactions are open, show the EMOJI GRID inside the menu */}
+            {isReactionsOpen ? (
+              <div className={styles["mobile-reactions-grid"]}>
+                {emojis.map((emoji) => (
+                  <button
+                    key={emoji}
+                    className={styles["emoji-btn"]}
+                    onClick={() => {
+                      onSendReaction(emoji);
+                      closeMenu(); // Close the entire menu after clicking
+                    }}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+                {/* Back button to close reactions view */}
+                <button
+                  className={styles["menu-item-back"]}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsReactionsOpen(false);
+                  }}
+                >
+                  <i className="fa-solid fa-arrow-left"></i> Back
+                </button>
+              </div>
+            ) : (
+              /* If closed, show the standard button to OPEN them */
+              <button
+                className={`${styles["menu-item"]} ${styles["width-600"]}`}
+                onClick={(e) => {
+                  e.stopPropagation(); // Prevent menu close
+                  setIsReactionsOpen(true);
+                }}
+              >
+                {Reactions_SVG}
+                <span>Reactions</span>
+                <i
+                  className="fa-solid fa-chevron-right"
+                  style={{ marginLeft: "auto", fontSize: "12px" }}
+                ></i>
+              </button>
+            )}
 
             <div
               className={`${styles["hr-separator"]} ${styles["width-600"]}`}
             ></div>
 
+            {/* ... Rest of menu items (Participants, Chat, Settings) ... */}
             <button
-              className={`${styles["menu-item"]} ${isParticipantsOpen && styles.clicked}`}
+              className={`${styles["menu-item"]} ${
+                isParticipantsOpen && styles.clicked
+              }`}
               onClick={() => {
                 toggleParticipants();
                 closeMenu();
@@ -214,7 +287,9 @@ export default function MeetingControlBar({
             </button>
 
             <button
-              className={`${styles["menu-item"]} ${isChatOpen && styles.clicked}`}
+              className={`${styles["menu-item"]} ${
+                isChatOpen && styles.clicked
+              }`}
               onClick={() => {
                 toggleChat();
                 closeMenu();
@@ -241,19 +316,21 @@ export default function MeetingControlBar({
           </div>
         </div>
 
-        {/* Find the <a> tag at the bottom of controls-center and replace it with this: */}
-
-        <Link
-          to="/dashboard" /* or "/" */
+        {/* END CALL */}
+        <button
           className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
           data-tooltip="End Call"
+          onClick={endMeeting}
         >
           {EndCallIcon}
-        </Link>
+        </button>
       </div>
+
       <div className={styles["controls-right"]}>
         <button
-          className={`${styles["btn-icon"]} ${isParticipantsOpen ? styles.clicked : ""}`}
+          className={`${styles["btn-icon"]} ${
+            isParticipantsOpen ? styles.clicked : ""
+          }`}
           data-tooltip="Participants"
           onClick={() => toggleParticipants()}
         >
@@ -261,7 +338,9 @@ export default function MeetingControlBar({
         </button>
 
         <button
-          className={`${styles["btn-icon"]} ${isChatOpen ? styles.clicked : ""}`}
+          className={`${styles["btn-icon"]} ${
+            isChatOpen ? styles.clicked : ""
+          }`}
           id="chatBtn"
           data-tooltip="Chat"
           onClick={() => toggleChat()}

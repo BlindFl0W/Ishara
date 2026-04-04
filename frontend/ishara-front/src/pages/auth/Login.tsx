@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
 import FormInput from '../../components/FormInput.tsx';
-import AuthLayout from './AuthLayout.tsx';
+import AuthLayout from '../../layouts/AuthLayout.tsx';
 import styles from './Auth.module.css';
 import {useState} from "react";
 import {authService} from "../../services/auth.service.ts";

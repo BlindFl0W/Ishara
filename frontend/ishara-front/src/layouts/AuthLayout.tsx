@@ -1,7 +1,7 @@
 import React from 'react';
 import { KeyRound } from "lucide-react";
-import Logo from '../../components/Logo.tsx';
-import styles from './Auth.module.css';
+import Logo from '../components/Logo.tsx';
+import styles from '../pages/auth/Auth.module.css';
 
 interface AuthLayoutProps {
   title: string;

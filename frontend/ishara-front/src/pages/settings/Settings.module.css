@@ -1,0 +1,83 @@
+/* Reuse header styles from your Upload style logic if applicable, 
+   or define specific ones here */
+
+.header-section {
+  margin-bottom: 24px;
+}
+
+.header-title {
+  font-size: 24px;
+  color: #fafafa; /* Assuming --text-primary is white/light */
+  font-weight: 600;
+  margin-bottom: 20px;
+}
+
+/* Settings List */
+.settings-list {
+  max-width: 800px;
+  display: flex;
+  flex-direction: column;
+}
+
+.setting-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 24px 0;
+  border-bottom: 1px solid #2c2c2e; /* --border-color or similar */
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.setting-item:first-child {
+  padding-top: 0;
+}
+
+.setting-item:last-child {
+  border-bottom: none;
+}
+
+/* Icons & Text */
+.setting-icon {
+  margin-right: 24px;
+  color: #d4d8df; /* --text-secondary */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.setting-text h3 {
+  font-size: 18px;
+  font-weight: 500;
+  color: #fafafa; /* --text-primary */
+  margin: 0;
+}
+
+.setting-text p {
+  font-size: 14px;
+  color: #646973; /* --text-muted */
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Hover Effect for Items */
+.setting-item:hover .setting-text h3 {
+  color: #4f46e5; /* --primary */
+}
+
+.setting-item:hover .setting-icon {
+  color: #4f46e5; /* --primary */
+}
+
+/* Responsive adjustment if needed */
+@media (max-width: 768px) {
+  .settings-list {
+    width: 100%;
+  }
+}

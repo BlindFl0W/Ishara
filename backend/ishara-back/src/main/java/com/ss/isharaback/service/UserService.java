@@ -196,22 +196,6 @@ public class UserService {
         log.info("User deleted successfully with ID: {}", id);
     }
 
-    /**
-     * Check if email exists
-     */
-    @Transactional(readOnly = true)
-    public boolean emailExists(String email) {
-        return userRepository.existsByEmail(email);
-    }
-
-    /**
-     * Check if the username exists
-     */
-    @Transactional(readOnly = true)
-    public boolean usernameExists(String username) {
-        return userRepository.existsByUsername(username);
-    }
-
     private User setPreferredLanguages(User user, String preferredSignLanguageCode, String preferredCaptionLanguageCode) {
         if (preferredSignLanguageCode != null) {
             Language signLanguage = languageRepository.findById(preferredSignLanguageCode)

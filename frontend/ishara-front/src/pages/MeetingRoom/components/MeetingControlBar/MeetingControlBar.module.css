@@ -94,17 +94,22 @@
   bottom: 100% !important; /* Position above button */
   display: flex;
   flex-direction: column !important;
-  padding: 8px 0 !important; /* Vertical padding, no horizontal clip */
-  width: 220px;
+  padding: 8px 0 !important; /* Vertical padding */
   right: 0 !important;
   background-color: var(--g-800) !important;
   border-radius: 12px !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
-  overflow: visible !important; /* Ensure no content cutoff */
+  overflow: visible !important;
   z-index: 100 !important;
-  animation: popUp 0.2s ease-out;
-  min-width: 220px !important; /* Wider to prevent clipping */
-  gap: 4px !important; /* Space between items */
+
+  /* FIX 3: Increased width to fit grid (was 220px) */
+  min-width: 250px !important;
+  width: 250px !important;
+
+  gap: 4px !important;
+
+  /* FIX 1: Use Vertical-only animation to prevent jumping */
+  animation: popUpVertical 0.2s ease-out;
 }
 
 .more-menu-popup.hidden {
@@ -114,25 +119,24 @@
 .menu-item {
   display: flex !important;
   align-items: center !important;
-  gap: 12px !important; /* Icon + text spacing – fix left shift */
-  padding: 10px 16px !important; /* Inner padding – prevent clipping/edge touch */
-  width: 100% !important; /* Full width for click area */
-  justify-content: flex-start !important; /* Align left properly */
-  border-radius: 8px !important; /* Consistent rounded look */
+  gap: 12px !important;
+  padding: 10px 16px !important;
+  width: 100% !important;
+  justify-content: flex-start !important;
+  border-radius: 8px !important;
   cursor: pointer !important;
   transition: background 0.2s ease !important;
-  pointer-events: auto !important; /* Ensure whole button clickable */
+  pointer-events: auto !important;
 
   background: transparent;
   border: none;
   color: inherit;
 }
 
-/* 4. FIX MENU ICON COLLAPSE */
 .menu-item svg {
   width: 20px !important;
   height: 20px !important;
-  flex-shrink: 0 !important; /* Prevent icon squash */
+  flex-shrink: 0 !important;
 }
 
 .menu-item:hover {
@@ -140,15 +144,14 @@
 }
 
 .menu-item span {
-  white-space: nowrap !important; /* Prevent text wrap/clip */
-  overflow: visible !important; /* No cutoff */
+  white-space: nowrap !important;
+  overflow: visible !important;
   color: var(--g-100);
   font-size: 14px;
   font-weight: 500;
 }
 
 .menu-item.width-900 {
-  /* Inherit from .menu-item – no overrides needed unless special */
   gap: 12px !important;
   padding: 10px 16px !important;
 }
@@ -188,6 +191,123 @@
   gap: 8px;
 }
 
+/* --- ANIMATIONS --- */
+
+/* Standard PopUp (Centered X) - For Reactions Menu */
+@keyframes popUp {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* FIX 1: Vertical PopUp (No X) - For More Menu */
+@keyframes popUpVertical {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* FIX 1: Centered PopUp - For Reactions Menu */
+@keyframes popUpCentered {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* --- Reactions Menu (Desktop) --- */
+.reactions-wrapper {
+  position: relative;
+  display: flex;
+}
+
+.reactions-menu {
+  position: absolute;
+  bottom: 110%;
+  left: 50%;
+  transform: translateX(-50%);
+
+  background-color: var(--g-800);
+  border: 1px solid var(--g-700);
+  border-radius: 16px;
+  padding: 8px;
+  display: flex;
+  gap: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 100;
+
+  animation: popUpCentered 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* FIX 2: Hide Desktop Reactions Menu on Mobile to prevent double-render */
+@media (max-width: 600px) {
+  .reactions-menu {
+    display: none !important;
+  }
+}
+
+.emoji-btn {
+  background: transparent;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 8px;
+  transition:
+    transform 0.2s,
+    background-color 0.2s;
+  line-height: 1;
+}
+
+.emoji-btn:hover {
+  background-color: var(--g-700);
+  transform: scale(1.2);
+}
+
+/* --- Mobile Grid --- */
+.mobile-reactions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  margin: 4px 8px;
+}
+
+.menu-item-back {
+  grid-column: 1 / -1;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  padding: 8px;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu-item-back:hover {
+  color: white;
+}
+
+/* --- Responsive Media Queries --- */
 @media (max-width: 900px) {
   .meeting-info,
   .controls-right {
@@ -222,15 +342,9 @@
   }
 }
 
-/* 5. Animation Keyframes */
-
-@keyframes popUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.btn-icon.clicked[data-tooltip]::after {
+  display: none !important;
+  content: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
 }

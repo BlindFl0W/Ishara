@@ -1,0 +1,229 @@
+/* Profile.module.css */
+
+/* Header styles (copied/adapted from Settings.module.css for consistency) */
+.header-section {
+  margin-bottom: 24px;
+}
+
+.header-title {
+  font-size: 24px;
+  color: #fafafa;
+  font-weight: 600;
+  margin: 0 0 20px 0; /* Added bottom margin to match Settings feel */
+}
+
+/* --- Layout & Container --- */
+.profile-container {
+  width: 100%;
+  max-width: 900px;
+  box-sizing: border-box;
+  padding: 0 0 80px 0; /* No top/left/right padding (let parent .main-content handle) + generous bottom */
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Profile Header (Avatar area) --- */
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 48px;
+}
+
+.avatar-container {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  flex-shrink: 0;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--border-color, #2c2c2e);
+}
+
+.avatar-placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background-color: #2c2c2e;
+  color: var(--primary, #4f46e5);
+  font-size: 36px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--border-color, #2c2c2e);
+}
+
+.avatar-edit-btn {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  background-color: var(--primary, #4f46e5);
+  color: white;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 3px solid var(--bg-app, #151616);
+  padding: 0;
+  transition: background-color 0.2s;
+}
+
+.avatar-edit-btn:hover {
+  background-color: var(--primary-hover, #4841d1);
+}
+
+.profile-intro h2 {
+  font-size: 20px;
+  margin: 0 0 4px 0;
+  font-weight: 600;
+  color: var(--text-primary, #fafafa);
+}
+
+.role-text {
+  color: var(--text-muted, #646973);
+  font-size: 14px;
+  margin: 0;
+}
+
+/* --- Form Styles --- */
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.profile-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group label {
+  font-size: 14px;
+  color: var(--text-secondary, #d4d8df);
+  font-weight: 500;
+}
+
+/* --- Input Logic --- */
+.form-group input,
+.form-group textarea {
+  background-color: transparent;
+  border: 1px solid var(--border-color, #2c2c2e);
+  color: var(--text-primary, #fafafa);
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s, background-color 0.2s;
+  width: 100%;
+  box-sizing: border-box; 
+}
+
+.form-group input.filled,
+.form-group textarea.filled {
+  background-color: var(--bg-card, #27282b);
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
+  background-color: transparent;
+  border-color: var(--primary, #4f46e5);
+}
+
+.form-group textarea {
+  resize: vertical;
+}
+
+/* --- Buttons --- */
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.btn {
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.2s;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background-color: var(--primary, #4f46e5);
+  color: white;
+  border: none;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--primary-hover, #4841d1);
+}
+
+.btn-primary:disabled {
+  background-color: #2c2c2e;
+  color: var(--text-muted, #646973);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.btn-secondary {
+  background-color: transparent;
+  color: var(--text-secondary, #d4d8df);
+  border: 1px solid var(--border-color, #2c2c2e);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.05);
+  color: white;
+}
+
+/* --- Responsive --- */
+@media (max-width: 1024px) {
+  .profile-header {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 768px) {
+  .profile-container {
+    max-width: 100%;
+    padding: 0 0 60px 0;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .form-actions {
+    justify-content: stretch;
+  }
+
+  .btn {
+    width: 100%;
+  }
+}

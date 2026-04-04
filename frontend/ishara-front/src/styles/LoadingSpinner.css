@@ -1,0 +1,51 @@
+.loading-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh; /* min-h-screen */
+}
+
+.loading-content {
+  text-align: center; /* text-center */
+}
+
+.spinner {
+  /* h-12 w-12 (12 * 0.25rem = 3rem = 48px) */
+  height: 3rem;
+  width: 3rem;
+
+  /* rounded-full */
+  border-radius: 50%;
+
+  /* border-b-2 border-blue-600 */
+  /* We set a transparent border on all sides to maintain the circle shape size,
+     then color only the bottom border */
+  border: 2px solid transparent;
+  border-bottom-color: #2563eb; /* Tailwind blue-600 */
+
+  /* mx-auto */
+  margin-left: auto;
+  margin-right: auto;
+
+  /* animate-spin */
+  animation: spin 1s linear infinite;
+}
+
+.loading-text {
+  /* mt-4 */
+  margin-top: 1rem;
+
+  /* text-gray-600 */
+  color: #4b5563;
+  font-family: sans-serif;
+}
+
+/* Keyframes for the spinner animation */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
