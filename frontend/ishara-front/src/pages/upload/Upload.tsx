@@ -1,10 +1,12 @@
-import React, { Fragment, useCallback, useState } from "react";
+import React, { Fragment, useCallback, useEffect } from "react";
 import { useDropzone } from 'react-dropzone';
 import { useForm } from 'react-hook-form';
 import styles from "./Upload.module.css";
 import FormInput from "../../components/FormInput.tsx";
-import { translationService } from "../../services/translation.service";
-import type { TranslationResponse } from "../../types/translation.types";
+import { useLanguages } from "../../contexts/LanguageContext.tsx";
+import { translationService } from "../../services/translation.service.ts";
+import { authService } from "../../services/auth.service.ts";
+import {useTranslation} from "../../contexts/TranslationContext.tsx";
 
 interface UploadFormData {
   signLanguage: string;
@@ -12,18 +14,26 @@ interface UploadFormData {
 }
 
 export default function Upload() {
-  const [file, setFile] = useState<File | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [result, setResult] = useState<TranslationResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { signLanguages, spokenLanguages, isLoading: langsLoading } = useLanguages();
+  const { file, setFile, result, setResult, error, setError, isLoading, setIsLoading, reset: resetTranslation } = useTranslation();
 
-  const { register, handleSubmit } = useForm<UploadFormData>({
-    defaultValues: {
-      signLanguage: 'ASL',
-      outputLanguage: 'en',
-    }
+  const { register, handleSubmit, reset: resetForm } = useForm<UploadFormData>({
+    defaultValues: { signLanguage: '', outputLanguage: '' }
   });
 
+  // Set default languages from user preferences once languages are loaded
+  useEffect(() => {
+    if (signLanguages.length === 0 && spokenLanguages.length === 0) return;
+
+    authService.getCurrentUser().then(user => {
+      resetForm({
+        signLanguage: user.preferredSignLanguage?.code ?? signLanguages[0]?.code ?? '',
+        outputLanguage: user.preferredCaptionLanguage?.code ?? spokenLanguages[0]?.code ?? '',
+      });
+    });
+  }, [resetForm, signLanguages, spokenLanguages]);
+
+  // --- File Handling Logic ---
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const selectedFile = acceptedFiles[0];
     if (!selectedFile) return;
@@ -45,9 +55,7 @@ export default function Upload() {
 
   const removeFile = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setFile(null);
-    setResult(null);
-    setError(null);
+    resetTranslation();
   };
 
   const bytesToSize = (bytes: number) => {
@@ -57,6 +65,7 @@ export default function Upload() {
     return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
   };
 
+  // --- Submission Handler ---
   const onSubmit = async (data: UploadFormData) => {
     if (!file) return;
     setIsLoading(true);
@@ -71,25 +80,15 @@ export default function Upload() {
       );
       setResult(response);
     } catch (err) {
-      setError("Translation failed. Please try again.");
+      setError(err instanceof Error ? err.message : "Translation failed. Please try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
-  const signLanguageOptions = [
-    { value: 'ASL', label: 'ASL (American Sign Language)' },
-    { value: 'ArSL', label: 'ArSL (Arabic Sign Language)' },
-    { value: 'SSL', label: 'SSL (Saudi Sign Language)' },
-    { value: 'BSL', label: 'BSL (British Sign Language)' },
-  ];
-
-  const outputLanguageOptions = [
-    { value: 'en', label: 'English' },
-    { value: 'ar', label: 'Arabic' },
-    { value: 'fr', label: 'French' },
-    { value: 'es', label: 'Spanish' },
-  ];
+  // --- Language Options from context ---
+  const signLanguageOptions = signLanguages.map(l => ({ value: l.code, label: l.name }));
+  const outputLanguageOptions = spokenLanguages.map(l => ({ value: l.code, label: l.name }));
 
   return (
     <Fragment>
@@ -101,7 +100,8 @@ export default function Upload() {
       </div>
 
       <section className={styles['upload-card']}>
-        {/* Dropzone — unchanged */}
+
+        {/* Dropzone */}
         <div
           {...getRootProps()}
           className={`${styles.dropzone} ${isDragActive ? styles['drag-active'] : ''} ${file ? styles['has-file'] : ''}`}
@@ -120,7 +120,12 @@ export default function Upload() {
                 <h3>Drop your video here</h3>
                 <p>or click to browse</p>
                 <div className={styles['actions-inline']}>
-                  <label className={`${styles.btn} ${styles['btn--primary']}`} htmlFor="file-input">
+                  {/* stopPropagation prevents double dialog */}
+                  <label
+                    className={`${styles.btn} ${styles['btn--primary']}`}
+                    htmlFor="file-input"
+                    onClick={e => e.stopPropagation()}
+                  >
                     Select Video File
                   </label>
                 </div>
@@ -151,32 +156,33 @@ export default function Upload() {
 
         <hr className={styles.divider} />
 
+        {/* Form */}
         <form onSubmit={handleSubmit(onSubmit)} className={styles['form-grid']}>
           <FormInput
             id="sign-language"
             label="Sign language"
             type="select"
-            options={signLanguageOptions}
+            options={langsLoading ? [] : signLanguageOptions}
             registration={register("signLanguage")}
           />
           <FormInput
             id="output-language"
             label="Output Language"
             type="select"
-            options={outputLanguageOptions}
+            options={langsLoading ? [] : outputLanguageOptions}
             registration={register("outputLanguage")}
           />
 
           <button
             type="submit"
             className={`${styles.btn} ${styles['btn--primary']} ${styles['btn--block']}`}
-            disabled={!file || isLoading}
+            disabled={!file || isLoading || langsLoading}
           >
             {isLoading ? "Translating..." : "Start Translation"}
           </button>
         </form>
 
-        {/* Result section */}
+        {/* Loading state */}
         {isLoading && (
           <div className={styles['result-loading']}>
             <div className={styles['spinner']} />
@@ -184,12 +190,14 @@ export default function Upload() {
           </div>
         )}
 
+        {/* Error state */}
         {error && (
           <div className={styles['result-error']}>
             <p>{error}</p>
           </div>
         )}
 
+        {/* Success result */}
         {result && result.status === 'COMPLETED' && (
           <div className={styles['result-card']}>
             <h3 className={styles['result-title']}>Translation Result</h3>
@@ -204,11 +212,13 @@ export default function Upload() {
           </div>
         )}
 
+        {/* Failed result */}
         {result && result.status === 'FAILED' && (
           <div className={styles['result-error']}>
             <p>{result.errorMessage ?? "Translation failed. Please try again."}</p>
           </div>
         )}
+
       </section>
     </Fragment>
   );

@@ -1,17 +1,16 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import {Link, useNavigate} from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import AuthLayout from '../../layouts/AuthLayout.tsx';
 import FormInput from '../../components/FormInput.tsx';
 import styles from './Auth.module.css';
-import type {Language} from "../../types/language.types.ts";
-import {useEffect, useState} from "react";
-import {languageService} from "../../services/language.service.ts";
-import {authService} from "../../services/auth.service.ts";
-import type {AxiosError} from "axios";
-import type {ErrorResponse} from "../../types/api.types.ts";
+import { useState } from "react";
+import { authService } from "../../services/auth.service.ts";
+import type { AxiosError } from "axios";
+import type { ErrorResponse } from "../../types/api.types.ts";
 import LoadingSpinner from "../../components/LoadingSpinner.tsx";
+import { useLanguages } from "../../contexts/LanguageContext.tsx";
 
 const FONT_SIZES = [
   { value: 'small', label: 'Small' },
@@ -38,13 +37,8 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 
 export default function Register() {
   const navigate = useNavigate();
+  const { signLanguages, spokenLanguages, isLoading: loadingLanguages } = useLanguages();
 
-  // State for languages fetched from API
-  const [spokenLanguages, setSpokenLanguages] = useState<Language[]>([]);
-  const [signLanguages, setSignLanguages] = useState<Language[]>([]);
-
-  // Loading and error states
-  const [loadingLanguages, setLoadingLanguages] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string>('');
 
@@ -62,38 +56,11 @@ export default function Register() {
     }
   });
 
-  // Fetch languages from backend on component mount
-  useEffect(() => {
-    const fetchLanguages = async () => {
-      try {
-        setLoadingLanguages(true);
-
-        // Fetch both spoken and sign languages in parallel
-        const [spoken, sign] = await Promise.all([
-          languageService.getSpokenLanguages(),
-          languageService.getSignLanguages(),
-        ]);
-
-        setSpokenLanguages(spoken);
-        setSignLanguages(sign);
-
-      } catch (error) {
-        console.error('Failed to fetch languages:', error);
-        setApiError('Failed to load languages. Please refresh the page.');
-      } finally {
-        setLoadingLanguages(false);
-      }
-    };
-
-    fetchLanguages();
-  }, []);
-
   const onSubmit = async (data: RegisterFormData) => {
     setApiError('');
     setSubmitting(true);
 
     try {
-      // Prepare registration data for backend
       const registerData = {
         username: data.username,
         email: data.email,
@@ -102,15 +69,9 @@ export default function Register() {
         preferredCaptionLanguageCode: data.preferredCaptionLanguageCode || undefined,
       };
 
-      // Call backend API
       const response = await authService.register(registerData);
-
       console.log("Registration successful:", response);
-
-      // Store font size preference in localStorage
       localStorage.setItem('fontSize', data.fontSize);
-
-      // Redirect to home/dashboard
       navigate('/home');
 
     } catch (error) {
@@ -118,8 +79,6 @@ export default function Register() {
 
       if (axiosError.response?.data) {
         const errorData = axiosError.response.data;
-
-        // Handle validation errors from backend
         if (errorData.validationErrors && errorData.validationErrors.length > 0) {
           errorData.validationErrors.forEach((validationError) => {
             setError(validationError.field as keyof RegisterFormData, {
@@ -127,49 +86,28 @@ export default function Register() {
             });
           });
         } else {
-          // General error message
           setApiError(errorData.message || 'Registration failed. Please try again.');
         }
       } else {
         setApiError('Network error. Please check your connection and try again.');
       }
-
-      console.error("Registration error:", error);
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Convert Language[] to options format for FormInput
-  const spokenLanguageOptions = spokenLanguages.map(lang => ({
-    value: lang.code,
-    label: lang.name,
-  }));
-
-  const signLanguageOptions = signLanguages.map(lang => ({
-    value: lang.code,
-    label: lang.name,
-  }));
+  const spokenLanguageOptions = spokenLanguages.map(l => ({ value: l.code, label: l.name }));
+  const signLanguageOptions = signLanguages.map(l => ({ value: l.code, label: l.name }));
 
   return (
     <AuthLayout title="Create Account">
-      {/* Loading State */}
-      {loadingLanguages && (
-        <LoadingSpinner />
-      )}
+      {loadingLanguages && <LoadingSpinner />}
 
-      {/* API Error Message */}
       {apiError && (
-        <div className={styles['error-banner']}>
-          {apiError}
-        </div>
+        <div className={styles['error-banner']}>{apiError}</div>
       )}
 
-      <form
-        className={styles['auth-form']}
-        onSubmit={handleSubmit(onSubmit)}
-        noValidate
-      >
+      <form className={styles['auth-form']} onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormInput
           id="username"
           label="Username"
@@ -201,10 +139,7 @@ export default function Register() {
           id="preferredCaptionLanguageCode"
           label="Preferred Language (Optional)"
           type="select"
-          options={[
-            { value: '', label: 'Select a language' },
-            ...spokenLanguageOptions
-          ]}
+          options={[{ value: '', label: 'Select a language' }, ...spokenLanguageOptions]}
           error={errors.preferredCaptionLanguageCode?.message}
           registration={register("preferredCaptionLanguageCode")}
           disabled={loadingLanguages}
@@ -214,10 +149,7 @@ export default function Register() {
           id="preferredSignLanguageCode"
           label="Sign Language (Optional)"
           type="select"
-          options={[
-            { value: '', label: 'Select a sign language' },
-            ...signLanguageOptions
-          ]}
+          options={[{ value: '', label: 'Select a sign language' }, ...signLanguageOptions]}
           error={errors.preferredSignLanguageCode?.message}
           registration={register("preferredSignLanguageCode")}
           disabled={loadingLanguages}
@@ -242,14 +174,12 @@ export default function Register() {
               <span className={styles['spinner-small']}></span>
               Creating account...
             </span>
-          ) : (
-            'Sign Up'
-          )}
+          ) : 'Sign Up'}
         </button>
       </form>
 
       <p className={styles['auth-footer']}>
-        Already have an account? 
+        Already have an account?
         <Link to="/login" className={styles['link-primary']}>Log In</Link>
       </p>
     </AuthLayout>

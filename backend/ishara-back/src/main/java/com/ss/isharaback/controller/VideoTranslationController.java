@@ -1,5 +1,6 @@
 package com.ss.isharaback.controller;
 
+import com.ss.isharaback.dto.response.ApiResponse;
 import com.ss.isharaback.dto.translation.TranslationRequest;
 import com.ss.isharaback.dto.translation.TranslationResponse;
 import com.ss.isharaback.service.VideoTranslationService;
@@ -21,7 +22,7 @@ public class VideoTranslationController {
     private final VideoTranslationService translationService;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<TranslationResponse> translate(
+    public ResponseEntity<ApiResponse<TranslationResponse>> translate(
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam("video") MultipartFile video,
             @RequestParam("sourceLanguage") String sourceLanguageCode,
@@ -34,17 +35,17 @@ public class VideoTranslationController {
                 .targetLanguageCode(targetLanguageCode)
                 .build();
 
-        return ResponseEntity.ok(translationService.translate(request));
+        return ResponseEntity.ok(ApiResponse.success("Translation completed", translationService.translate(request)));
     }
 
     @GetMapping("/history")
-    public ResponseEntity<List<TranslationResponse>> getHistory(
+    public ResponseEntity<ApiResponse<List<TranslationResponse>>> getHistory(
             @AuthenticationPrincipal UserDetails userDetails) {
-        return ResponseEntity.ok(translationService.getHistoryForUser(userDetails.getUsername()));
+        return ResponseEntity.ok(ApiResponse.success("Translation history retrieved", translationService.getHistoryForUser(userDetails.getUsername())));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<TranslationResponse> getById(@PathVariable Long id) {
-        return ResponseEntity.ok(translationService.getById(id));
+    public ResponseEntity<ApiResponse<TranslationResponse>> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success("Translation retrieved", translationService.getById(id)));
     }
 }

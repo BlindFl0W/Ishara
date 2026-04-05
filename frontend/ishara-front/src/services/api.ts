@@ -114,7 +114,8 @@ class ApiClient {
           }
         }
 
-        return Promise.reject(error);
+        const message = error.response?.data?.message ?? 'An unexpected error occurred';
+        return Promise.reject(new Error(message));
       }
     );
   }
