@@ -1,8 +1,10 @@
-import React, {Fragment, useCallback, useState} from "react";
+import React, { Fragment, useCallback, useState } from "react";
 import { useDropzone } from 'react-dropzone';
 import { useForm } from 'react-hook-form';
 import styles from "./Upload.module.css";
 import FormInput from "../../components/FormInput.tsx";
+import { translationService } from "../../services/translation.service";
+import type { TranslationResponse } from "../../types/translation.types";
 
 interface UploadFormData {
   signLanguage: string;
@@ -11,39 +13,41 @@ interface UploadFormData {
 
 export default function Upload() {
   const [file, setFile] = useState<File | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [result, setResult] = useState<TranslationResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // Setup React Hook Form
   const { register, handleSubmit } = useForm<UploadFormData>({
     defaultValues: {
-      signLanguage: 'ASL (American Sign Language)',
-      outputLanguage: 'English'
+      signLanguage: 'ASL',
+      outputLanguage: 'en',
     }
   });
 
-  // --- File Handling Logic ---
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const selectedFile = acceptedFiles[0];
-    if (selectedFile) {
-      if (selectedFile.size > 500 * 1024 * 1024) {
-        alert("Please select a file under 500MB.");
-        return;
-      }
-      setFile(selectedFile);
+    if (!selectedFile) return;
+    if (selectedFile.size > 500 * 1024 * 1024) {
+      alert("Please select a file under 500MB.");
+      return;
     }
+    setFile(selectedFile);
+    setResult(null);
+    setError(null);
   }, []);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: {
-      'video/*': ['.mp4', '.mov', '.avi']
-    },
+    accept: { 'video/*': ['.mp4', '.mov', '.avi'] },
     maxFiles: 1,
-    noClick: !!file
+    noClick: !!file,
   });
 
   const removeFile = (e: React.MouseEvent) => {
     e.stopPropagation();
     setFile(null);
+    setResult(null);
+    setError(null);
   };
 
   const bytesToSize = (bytes: number) => {
@@ -53,27 +57,38 @@ export default function Upload() {
     return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
   };
 
-  // --- Submission Handler ---
-  const onSubmit = (data: UploadFormData) => {
+  const onSubmit = async (data: UploadFormData) => {
     if (!file) return;
-    console.log("Submitting:", { file, ...data });
-    alert("Starting translation...");
-    // Add your API call here
+    setIsLoading(true);
+    setError(null);
+    setResult(null);
+
+    try {
+      const response = await translationService.translate(
+        file,
+        data.signLanguage,
+        data.outputLanguage
+      );
+      setResult(response);
+    } catch (err) {
+      setError("Translation failed. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  // --- Select Options ---
   const signLanguageOptions = [
-    { value: 'ASL (American Sign Language)', label: 'ASL (American Sign Language)' },
-    { value: 'ArSL (Arabic Sign Language)', label: 'ArSL (Arabic Sign Language)' },
-    { value: 'SSL (Saudi Sign Language)', label: 'SSL (Saudi Sign Language)' },
-    { value: 'BSL (British Sign Language)', label: 'BSL (British Sign Language)' },
+    { value: 'ASL', label: 'ASL (American Sign Language)' },
+    { value: 'ArSL', label: 'ArSL (Arabic Sign Language)' },
+    { value: 'SSL', label: 'SSL (Saudi Sign Language)' },
+    { value: 'BSL', label: 'BSL (British Sign Language)' },
   ];
 
   const outputLanguageOptions = [
-    { value: 'English', label: 'English' },
-    { value: 'Arabic', label: 'Arabic' },
-    { value: 'French', label: 'French' },
-    { value: 'Spanish', label: 'Spanish' },
+    { value: 'en', label: 'English' },
+    { value: 'ar', label: 'Arabic' },
+    { value: 'fr', label: 'French' },
+    { value: 'es', label: 'Spanish' },
   ];
 
   return (
@@ -86,26 +101,17 @@ export default function Upload() {
       </div>
 
       <section className={styles['upload-card']}>
+        {/* Dropzone — unchanged */}
         <div
           {...getRootProps()}
           className={`${styles.dropzone} ${isDragActive ? styles['drag-active'] : ''} ${file ? styles['has-file'] : ''}`}
         >
           <input {...getInputProps()} id="file-input" />
-
           <div className={styles['dropzone-inner']}>
             {!file ? (
               <Fragment>
                 <div className={styles['dropzone-icon']}>
-                  <svg
-                    width="48"
-                    height="48"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
+                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="17 8 12 3 7 8"></polyline>
                     <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -113,12 +119,8 @@ export default function Upload() {
                 </div>
                 <h3>Drop your video here</h3>
                 <p>or click to browse</p>
-
                 <div className={styles['actions-inline']}>
-                  <label
-                    className={`${styles.btn} ${styles['btn--primary']}`}
-                    htmlFor="file-input"
-                  >
+                  <label className={`${styles.btn} ${styles['btn--primary']}`} htmlFor="file-input">
                     Select Video File
                   </label>
                 </div>
@@ -127,19 +129,8 @@ export default function Upload() {
             ) : (
               <div className={styles['file-chip']}>
                 <div className={styles['file-info']}>
-                  <svg
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path
-                      d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"
-                    ></path>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
                     <polyline points="14 2 14 8 20 8"></polyline>
                   </svg>
                   <div className={styles['file-meta']}>
@@ -147,22 +138,8 @@ export default function Upload() {
                     <span className={styles['file-size']}>{bytesToSize(file.size)}</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className={styles['btn--remove']}
-                  onClick={removeFile}
-                  aria-label="Remove file"
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
+                <button type="button" className={styles['btn--remove']} onClick={removeFile} aria-label="Remove file">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
                     <line x1="6" y1="6" x2="18" y2="18"></line>
                   </svg>
@@ -172,7 +149,7 @@ export default function Upload() {
           </div>
         </div>
 
-        <hr className={styles.divider}/>
+        <hr className={styles.divider} />
 
         <form onSubmit={handleSubmit(onSubmit)} className={styles['form-grid']}>
           <FormInput
@@ -182,7 +159,6 @@ export default function Upload() {
             options={signLanguageOptions}
             registration={register("signLanguage")}
           />
-
           <FormInput
             id="output-language"
             label="Output Language"
@@ -192,14 +168,48 @@ export default function Upload() {
           />
 
           <button
-            type="button"
+            type="submit"
             className={`${styles.btn} ${styles['btn--primary']} ${styles['btn--block']}`}
-            disabled={!file}
+            disabled={!file || isLoading}
           >
-            Start Translation
+            {isLoading ? "Translating..." : "Start Translation"}
           </button>
         </form>
+
+        {/* Result section */}
+        {isLoading && (
+          <div className={styles['result-loading']}>
+            <div className={styles['spinner']} />
+            <p>Processing your video, this may take a moment...</p>
+          </div>
+        )}
+
+        {error && (
+          <div className={styles['result-error']}>
+            <p>{error}</p>
+          </div>
+        )}
+
+        {result && result.status === 'COMPLETED' && (
+          <div className={styles['result-card']}>
+            <h3 className={styles['result-title']}>Translation Result</h3>
+            <p className={styles['result-text']}>{result.translatedText}</p>
+            {result.glosses && result.glosses.length > 0 && (
+              <div className={styles['glosses']}>
+                {result.glosses.map((gloss, i) => (
+                  <span key={i} className={styles['gloss-chip']}>{gloss}</span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {result && result.status === 'FAILED' && (
+          <div className={styles['result-error']}>
+            <p>{result.errorMessage ?? "Translation failed. Please try again."}</p>
+          </div>
+        )}
       </section>
     </Fragment>
-  )
+  );
 }

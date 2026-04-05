@@ -162,6 +162,13 @@ class ApiClient {
     return response.data;
   }
 
+  async uploadFile<T>(url: string, formData: FormData): Promise<ApiResponse<T>> {
+    const response: AxiosResponse<ApiResponse<T>> = await this.client.post(url, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  }
+
   // Direct access to axios instance for special cases
   getClient(): AxiosInstance {
     return this.client;
