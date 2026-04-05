@@ -16,6 +16,7 @@ const Dashboard = lazy(() => import('./pages/dashboard/Dashboard.tsx'));
 const Upload = lazy(() => import('./pages/upload/Upload.tsx'));
 const Settings = lazy(() => import('./pages/settings/Settings.tsx'));
 const Profile = lazy(() => import('./pages/profile/Profile.tsx'));
+const History = lazy(() => import('./pages/history/History.tsx'));
 
 // Loading component
 const LoadingFallback = () => (
@@ -48,11 +49,21 @@ function App() {
               </Suspense>
             }
           />
+
           <Route
             path="upload"
             element={
               <Suspense fallback={<LoadingFallback />}>
                 <Upload />
+              </Suspense>
+            }
+          />
+
+          <Route
+            path="upload/history"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <History />
               </Suspense>
             }
           />

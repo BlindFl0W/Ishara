@@ -26,13 +26,15 @@ public class VideoTranslationController {
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam("video") MultipartFile video,
             @RequestParam("sourceLanguage") String sourceLanguageCode,
-            @RequestParam("targetLanguage") String targetLanguageCode) {
+            @RequestParam("targetLanguage") String targetLanguageCode,
+            @RequestParam(value = "videoTitle", required = false) String videoTitle) {
 
         TranslationRequest request = TranslationRequest.builder()
                 .userEmail(userDetails.getUsername())
                 .video(video)
                 .sourceLanguageCode(sourceLanguageCode)
                 .targetLanguageCode(targetLanguageCode)
+                .videoTitle(videoTitle)
                 .build();
 
         return ResponseEntity.ok(ApiResponse.success("Translation completed", translationService.translate(request)));

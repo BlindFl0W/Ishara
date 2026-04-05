@@ -43,6 +43,11 @@ spring:
           plan_cache_max_size: 2048
           fail_on_pagination_over_collection_fetch: true
 
+  servlet:
+    multipart:
+      max-file-size: 500MB
+      max-request-size: 500MB
+
 # Logging Configuration
 logging:
   level:

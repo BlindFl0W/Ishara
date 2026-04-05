@@ -47,6 +47,7 @@ public class VideoTranslationService {
                 .sourceSignLanguage(sourceLang)
                 .targetSpokenLanguage(targetLang)
                 .status(TranslationStatus.PROCESSING)
+                .videoTitle(request.getVideoTitle())
                 .build();
 
         translation = translationRepository.save(translation);

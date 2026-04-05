@@ -5,6 +5,9 @@ export interface TranslationResponse {
   status: TranslationStatus;
   translatedText: string | null;
   glosses: string[] | null;
+  sourceLanguageName: string;
+  targetLanguageName: string;
+  videoTitle: string;
   createdAt: string;
   errorMessage: string | null;
 }

@@ -15,4 +15,5 @@ public class TranslationRequest {
     private String sourceLanguageCode;
     private String targetLanguageCode;
     private MultipartFile video;
+    private String videoTitle; // optional
 }

@@ -7,10 +7,12 @@ import { useLanguages } from "../../contexts/LanguageContext.tsx";
 import { translationService } from "../../services/translation.service.ts";
 import { authService } from "../../services/auth.service.ts";
 import {useTranslation} from "../../contexts/TranslationContext.tsx";
+import {Link, Outlet} from "react-router-dom";
 
 interface UploadFormData {
   signLanguage: string;
   outputLanguage: string;
+  videoTitle: string;
 }
 
 export default function Upload() {
@@ -18,7 +20,7 @@ export default function Upload() {
   const { file, setFile, result, setResult, error, setError, isLoading, setIsLoading, reset: resetTranslation } = useTranslation();
 
   const { register, handleSubmit, reset: resetForm } = useForm<UploadFormData>({
-    defaultValues: { signLanguage: '', outputLanguage: '' }
+    defaultValues: { signLanguage: '', outputLanguage: '', videoTitle: '' }
   });
 
   // Set default languages from user preferences once languages are loaded
@@ -76,7 +78,8 @@ export default function Upload() {
       const response = await translationService.translate(
         file,
         data.signLanguage,
-        data.outputLanguage
+        data.outputLanguage,
+        data.videoTitle || file.name
       );
       setResult(response);
     } catch (err) {
@@ -100,7 +103,6 @@ export default function Upload() {
       </div>
 
       <section className={styles['upload-card']}>
-
         {/* Dropzone */}
         <div
           {...getRootProps()}
@@ -159,6 +161,14 @@ export default function Upload() {
         {/* Form */}
         <form onSubmit={handleSubmit(onSubmit)} className={styles['form-grid']}>
           <FormInput
+            id="video-title"
+            label="Video Title (Optional)"
+            type="text"
+            placeholder={file ? file.name : "Give your video a name..."}
+            registration={register("videoTitle")}
+          />
+
+          <FormInput
             id="sign-language"
             label="Sign language"
             type="select"
@@ -173,13 +183,23 @@ export default function Upload() {
             registration={register("outputLanguage")}
           />
 
-          <button
-            type="submit"
-            className={`${styles.btn} ${styles['btn--primary']} ${styles['btn--block']}`}
-            disabled={!file || isLoading || langsLoading}
-          >
-            {isLoading ? "Translating..." : "Start Translation"}
-          </button>
+          <div className={styles['form-actions']}>
+            <button
+              type="submit"
+              className={`${styles.btn} ${styles['btn--primary']} ${styles['btn--block']}`}
+              disabled={!file || isLoading || langsLoading}
+            >
+              {isLoading ? "Translating..." : "Start Translation"}
+            </button>
+
+            <Link to="history" className={`${styles.btn} ${styles['btn--history']}`}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+              View History
+            </Link>
+          </div>
         </form>
 
         {/* Loading state */}
@@ -220,6 +240,8 @@ export default function Upload() {
         )}
 
       </section>
+
+      <Outlet />
     </Fragment>
   );
 }
