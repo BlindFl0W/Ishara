@@ -73,3 +73,11 @@ jwt:
   secret: +r18ZYe5Z2L2QeFhXolsGNyjljK1H7KScjAmbSsuABba/JAZnWGDoI8wim2QSRSlizzlcf/vZ+Z6B5dIxv44/A==
   expiration: 86400000  # 24 hours
   refresh-expiration: 604800000  # 7 days
+
+# Meeting & WebRTC Configuration
+meeting:
+  default-max-participants: 10      # WebRTC mesh works well up to ~10 peers
+  # Comma-separated STUN URLs served to clients via GET /api/meetings/ice-servers.
+  # Add TURN server URLs here for production (e.g. turn:myserver.com:3478).
+  ice-servers:
+    stun-urls: stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302

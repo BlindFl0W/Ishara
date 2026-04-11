@@ -1,10 +1,13 @@
 package com.ss.isharaback.dto.meeting;
 
 import com.ss.isharaback.dto.Recording.RecordingResponse;
+import com.ss.isharaback.dto.meeting.signal.ChatMessageResponse;
 import com.ss.isharaback.dto.participant.MeetingParticipantResponse;
 import com.ss.isharaback.dto.summary.SummaryResponse;
 import com.ss.isharaback.dto.user.UserSummaryResponse;
+import com.ss.isharaback.model.MeetingSettings;
 import com.ss.isharaback.model.enums.MeetingStatus;
+import com.ss.isharaback.model.enums.MeetingType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,14 +22,20 @@ import java.util.List;
 @AllArgsConstructor
 public class MeetingDetailResponse {
     private Long id;
+    private String meetingCode;
     private UserSummaryResponse host;
     private String title;
     private String description;
+    private MeetingType type;
     private OffsetDateTime startTime;
     private OffsetDateTime endTime;
+    private OffsetDateTime actualStartTime;
+    private OffsetDateTime actualEndTime;
     private MeetingStatus status;
     private OffsetDateTime createdAt;
+    private MeetingSettings settings;
     private List<MeetingParticipantResponse> participants;
     private List<RecordingResponse> recordings;
     private List<SummaryResponse> summaries;
+    private List<ChatMessageResponse> chatMessages;
 }

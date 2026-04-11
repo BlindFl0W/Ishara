@@ -2,6 +2,7 @@ package com.ss.isharaback.dto.meeting;
 
 import com.ss.isharaback.dto.user.UserSummaryResponse;
 import com.ss.isharaback.model.enums.MeetingStatus;
+import com.ss.isharaback.model.enums.MeetingType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,11 +16,14 @@ import java.time.OffsetDateTime;
 @AllArgsConstructor
 public class MeetingResponse {
     private Long id;
+    private String meetingCode;
     private UserSummaryResponse host;
     private String title;
     private String description;
+    private MeetingType type;
     private OffsetDateTime startTime;
     private OffsetDateTime endTime;
+    private OffsetDateTime actualStartTime;
     private MeetingStatus status;
     private OffsetDateTime createdAt;
     private Integer participantCount;

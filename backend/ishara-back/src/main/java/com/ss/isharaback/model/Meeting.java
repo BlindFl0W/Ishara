@@ -7,7 +7,9 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @Entity
@@ -87,6 +89,17 @@ public class Meeting {
     @OneToMany(mappedBy = "meeting", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
     @Builder.Default
     private Set<Caption> captions = new HashSet<>();
+
+    @OneToMany(mappedBy = "meeting", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<MeetingChat> chatMessages = new ArrayList<>();
+
+    /**
+     * Per-meeting configuration (waiting room, mute-on-join, chat, screen share, max participants).
+     */
+    @Embedded
+    @Builder.Default
+    private MeetingSettings settings = new MeetingSettings();
 
     // Helper methods
     public void addParticipant(MeetingParticipant participant) {

@@ -1,5 +1,6 @@
 package com.ss.isharaback.dto.meeting;
 
+import com.ss.isharaback.model.MeetingSettings;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,4 +19,7 @@ public class MeetingCreatedResponse {
     private String hostName;
     private String type;
     private OffsetDateTime scheduledStartTime;
+    /** Shareable link for inviting others to the meeting. */
+    private String joinUrl;
+    private MeetingSettings settings;
 }
