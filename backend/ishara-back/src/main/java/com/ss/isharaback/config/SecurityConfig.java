@@ -55,7 +55,9 @@ public class SecurityConfig {
                         // Health check endpoints
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
 
-                        // WebSocket endpoints
+                        // WebSocket handshake must be permitted at HTTP level.
+                        // Actual authentication is enforced at the STOMP layer by
+                        // WebSocketAuthInterceptor (validates JWT on every CONNECT frame).
                         .requestMatchers("/ws/**").permitAll()
 
                         // User endpoints

@@ -34,7 +34,9 @@ public class JwtTokenProvider {
      */
     public String generateToken(Authentication authentication) {
         UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-        assert userDetails != null;
+        if (userDetails == null) {
+            throw new IllegalArgumentException("Cannot generate token: principal is null");
+        }
         return generateToken(userDetails.getUsername());
     }
 

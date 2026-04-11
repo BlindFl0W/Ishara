@@ -1,37 +1,38 @@
 package com.ss.isharaback.controller;
 
+import com.ss.isharaback.config.WebSocketAuthInterceptor;
 import com.ss.isharaback.dto.meeting.signal.*;
 import com.ss.isharaback.dto.participant.MeetingParticipantResponse;
+import com.ss.isharaback.exception.ResourceNotFoundException;
 import com.ss.isharaback.mapper.MeetingMapper;
 import com.ss.isharaback.model.MeetingChat;
 import com.ss.isharaback.model.MeetingParticipant;
 import com.ss.isharaback.model.enums.MeetingEventType;
-import com.ss.isharaback.service.MeetingService;
 import com.ss.isharaback.repository.UserRepository;
-import com.ss.isharaback.exception.ResourceNotFoundException;
+import com.ss.isharaback.service.MeetingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.messaging.Message;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
 import java.security.Principal;
 import java.time.OffsetDateTime;
+import java.util.Map;
 
 /**
  * WebSocket/STOMP controller for real-time meeting signaling.
  *
- * <p>
- * Subscription map:
+ * <p>Subscription map:
  * <ul>
- * <li>{@code /topic/meeting/{code}/events} — broadcast events (join, leave,
- * media state, etc.)</li>
- * <li>{@code /topic/meeting/{code}/chat} — broadcast chat messages</li>
- * <li>{@code /user/queue/meeting/signal} — private WebRTC signals to a specific
- * user</li>
- * <li>{@code /user/queue/errors} — error responses to a specific user</li>
+ *   <li>{@code /topic/meeting/{code}/events} — broadcast events (join, leave, media state, etc.)</li>
+ *   <li>{@code /topic/meeting/{code}/chat}   — broadcast chat messages</li>
+ *   <li>{@code /user/queue/meeting/signal}   — private WebRTC signals to a specific user</li>
+ *   <li>{@code /user/queue/errors}           — error responses to a specific user</li>
  * </ul>
  */
 @Controller
@@ -50,8 +51,7 @@ public class MeetingSignalingController {
      * Handles a participant joining. Persists the participant record, links the
      * WebSocket session, then broadcasts PARTICIPANT_JOINED to all in the meeting.
      *
-     * <p>
-     * After joining, the client receives:<br>
+     * <p>After joining, the client receives:<br>
      * — a PARTICIPANT_JOINED event on {@code /topic/meeting/{code}/events}<br>
      * — (they should also fetch GET /api/meetings/{code} to hydrate full state)
      */
@@ -59,9 +59,9 @@ public class MeetingSignalingController {
     public void joinMeeting(
             @DestinationVariable String code,
             Principal principal,
-            org.springframework.messaging.Message<?> message) {
+            Message<?> message) {
         try {
-            Long userId = resolveUserId(principal);
+            Long userId = resolveUserId(principal, message);
             String sessionId = resolveSessionId(message);
 
             MeetingParticipant participant = meetingService.joinMeeting(code, userId);
@@ -90,9 +90,10 @@ public class MeetingSignalingController {
     @MessageMapping("/meeting/{code}/leave")
     public void leaveMeeting(
             @DestinationVariable String code,
-            Principal principal) {
+            Principal principal,
+            Message<?> message) {
         try {
-            Long userId = resolveUserId(principal);
+            Long userId = resolveUserId(principal, message);
             String username = principal.getName();
 
             meetingService.leaveMeeting(code, userId);
@@ -115,9 +116,10 @@ public class MeetingSignalingController {
     public void relaySignal(
             @DestinationVariable String code,
             @Payload SignalMessage signal,
-            Principal principal) {
+            Principal principal,
+            Message<?> message) {
         try {
-            Long senderId = resolveUserId(principal);
+            Long senderId = resolveUserId(principal, message);
 
             // Stamp sender so receiver knows who this is from
             signal.setSenderUserId(senderId);
@@ -145,9 +147,10 @@ public class MeetingSignalingController {
     public void sendChat(
             @DestinationVariable String code,
             @Payload ChatMessageRequest request,
-            Principal principal) {
+            Principal principal,
+            Message<?> message) {
         try {
-            Long userId = resolveUserId(principal);
+            Long userId = resolveUserId(principal, message);
 
             MeetingChat saved = meetingService.saveChatMessage(code, userId, request.getMessage());
             ChatMessageResponse response = meetingMapper.toChatMessageResponse(saved);
@@ -170,9 +173,10 @@ public class MeetingSignalingController {
     public void updateMediaState(
             @DestinationVariable String code,
             @Payload MediaStateMessage state,
-            Principal principal) {
+            Principal principal,
+            Message<?> message) {
         try {
-            Long userId = resolveUserId(principal);
+            Long userId = resolveUserId(principal, message);
             MeetingParticipant participant = meetingService.updateMediaState(code, userId, state);
 
             // Determine event type for screen share transitions
@@ -193,9 +197,10 @@ public class MeetingSignalingController {
     @MessageMapping("/meeting/{code}/hand-raise")
     public void toggleHandRaise(
             @DestinationVariable String code,
-            Principal principal) {
+            Principal principal,
+            Message<?> message) {
         try {
-            Long userId = resolveUserId(principal);
+            Long userId = resolveUserId(principal, message);
             MeetingParticipant participant = meetingService.toggleHandRaise(code, userId);
 
             MeetingEventType eventType = participant.isHandRaised()
@@ -236,17 +241,25 @@ public class MeetingSignalingController {
     }
 
     /**
-     * Resolve the authenticated user's ID from their email (Principal name).
+     * Resolve user ID from STOMP session attributes (cached at CONNECT time by
+     * {@link WebSocketAuthInterceptor}). Falls back to a DB lookup if the attribute
+     * is absent for any reason.
      */
-    private Long resolveUserId(Principal principal) {
+    private Long resolveUserId(Principal principal, Message<?> message) {
+        SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.wrap(message);
+        Map<String, Object> attrs = accessor.getSessionAttributes();
+        if (attrs != null && attrs.containsKey(WebSocketAuthInterceptor.SESSION_USER_ID)) {
+            return (Long) attrs.get(WebSocketAuthInterceptor.SESSION_USER_ID);
+        }
+        // Fallback: DB lookup (should not normally be reached)
         return userRepository.findByEmail(principal.getName())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + principal.getName()))
                 .getId();
     }
 
     /**
-     * Resolve the email (username) for a given user ID — needed to route
-     * private signals via convertAndSendToUser.
+     * Resolve the email for a given user ID — needed to route private signals
+     * via convertAndSendToUser.
      */
     private String resolveUsernameById(Long userId) {
         return userRepository.findById(userId)
@@ -255,9 +268,9 @@ public class MeetingSignalingController {
     }
 
     /**
-     * Extract the STOMP session ID from the message headers for disconnect mapping.
+     * Extract the STOMP session ID from message headers for disconnect mapping.
      */
-    private String resolveSessionId(org.springframework.messaging.Message<?> message) {
+    private String resolveSessionId(Message<?> message) {
         return (String) message.getHeaders()
                 .getOrDefault("simpSessionId", "unknown-" + System.currentTimeMillis());
     }
@@ -266,10 +279,8 @@ public class MeetingSignalingController {
      * Determine the appropriate event type for a media state change.
      */
     private MeetingEventType resolveMediaEventType(MediaStateMessage state) {
-        if (Boolean.TRUE.equals(state.getScreenSharing()))
-            return MeetingEventType.SCREEN_SHARE_STARTED;
-        if (Boolean.FALSE.equals(state.getScreenSharing()))
-            return MeetingEventType.SCREEN_SHARE_STOPPED;
+        if (Boolean.TRUE.equals(state.getScreenSharing())) return MeetingEventType.SCREEN_SHARE_STARTED;
+        if (Boolean.FALSE.equals(state.getScreenSharing())) return MeetingEventType.SCREEN_SHARE_STOPPED;
         return MeetingEventType.MEDIA_STATE_CHANGED;
     }
 

@@ -1,5 +1,6 @@
 package com.ss.isharaback.config;
 
+import com.ss.isharaback.repository.UserRepository;
 import com.ss.isharaback.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +15,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+
+import java.util.Map;
 
 /**
  * STOMP channel interceptor that enforces JWT authentication on WebSocket connections.
@@ -35,13 +38,24 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final UserDetailsService userDetailsService;
+    private final UserRepository userRepository;
+
+    /** Session attribute key for the authenticated user's DB id. */
+    public static final String SESSION_USER_ID = "userId";
+    /** Session attribute key for the authenticated user's email. */
+    public static final String SESSION_USERNAME = "username";
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
         StompHeaderAccessor accessor =
                 MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
 
-        if (accessor != null && StompCommand.CONNECT.equals(accessor.getCommand())) {
+        if (accessor == null) return message;
+
+        StompCommand command = accessor.getCommand();
+
+        // ── CONNECT: full authentication ──────────────────────────────────────
+        if (StompCommand.CONNECT.equals(command)) {
             String token = extractToken(accessor);
 
             if (!StringUtils.hasText(token)) {
@@ -56,17 +70,37 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                         "Invalid or expired authentication token");
             }
 
-            String username = jwtTokenProvider.extractUsername(token);
-            UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+            String email = jwtTokenProvider.extractUsername(token);
+            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
                             userDetails, null, userDetails.getAuthorities());
 
-            // Set the authenticated principal on the STOMP session
             accessor.setUser(authentication);
 
-            log.debug("[WS] Authenticated WebSocket connection for user: {}", username);
+            // Cache user ID in session attributes — avoids a DB hit on every message
+            Long userId = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new org.springframework.messaging.MessageDeliveryException(
+                            "User not found: " + email))
+                    .getId();
+            Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
+            if (sessionAttributes != null) {
+                sessionAttributes.put(SESSION_USER_ID, userId);
+                sessionAttributes.put(SESSION_USERNAME, email);
+            }
+
+            log.debug("[WS] Authenticated WebSocket connection for user: {} (id={})", email, userId);
+        }
+
+        // ── SUBSCRIBE: verify session still has a valid principal ─────────────
+        // Protects against a session whose token expired but was never disconnected.
+        else if (StompCommand.SUBSCRIBE.equals(command)) {
+            if (accessor.getUser() == null) {
+                log.warn("[WS] SUBSCRIBE attempt from unauthenticated session");
+                throw new org.springframework.messaging.MessageDeliveryException(
+                        "Not authenticated");
+            }
         }
 
         return message;
