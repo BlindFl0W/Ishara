@@ -1,10 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Header from "./components/header/Header";
 import Meetings from "./components/meetings/Meetings.tsx";
 import { authService } from "../../services/auth.service";
 
 export default function Dashboard() {
   const [currentUser, setCurrentUser] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const triggerRefresh = useCallback(() => setRefreshKey(k => k + 1), []);
+
   // 2. Fetch the real user name on mount
   useEffect(() => {
     const fetchUser = async () => {
@@ -23,8 +27,8 @@ export default function Dashboard() {
 
   return (
     <>
-      <Header userName={currentUser} />
-      <Meetings userName={currentUser} />
+      <Header userName={currentUser} onMeetingCreated={triggerRefresh} />
+      <Meetings userName={currentUser} refreshKey={refreshKey} />
     </>
   )
 }

@@ -1,99 +1,193 @@
-.meeting-card {
-  background-color: var(--bg-card);
-  border-radius: var(--radius-md);
-  padding: 1.25rem;
+/* ── Card shell ─────────────────────────────────────────── */
+.card {
+  background: var(--bg-card);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.card:hover,
+.card--open {
+  border-color: rgba(124, 92, 252, 0.35);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28);
+}
+
+/* ── Clickable header ───────────────────────────────────── */
+.card-header {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  transition: transform 0.2s ease;
+  gap: 12px;
+  padding: 16px 20px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+}
+.card-header:focus-visible {
+  outline: 2px solid var(--i-500);
+  outline-offset: -2px;
 }
 
-.meeting-card:hover {
-  transform: translateY(-0.125rem);
-}
-
+/* ── Left side ──────────────────────────────────────────── */
 .card-left {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
 }
 
-.icon-box {
-  background-color: var(--bg-app);
-  width: 3rem;
-  height: 3rem;
-  border-radius: var(--radius-sm);
+.type-badge {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-primary);
+  font-size: 15px;
+}
+.type-instant {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+.type-scheduled {
+  background: rgba(124, 92, 252, 0.15);
+  color: #a78bfa;
 }
 
-.meeting-info {
+.card-info {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 3px;
+  min-width: 0;
+}
+.title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sub {
+  font-size: 12px;
+  color: var(--g-500);
 }
 
-.meeting-info h3 {
-  font-size: 1rem;
-  font-weight: 500;
+/* ── Right side ─────────────────────────────────────────── */
+.card-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
-.meeting-date {
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  font-weight: 300;
+.status-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 100px;
+  letter-spacing: 0.03em;
+}
+.status-active    { background: rgba(34,197,94,0.15); color: #4ade80; }
+.status-scheduled { background: rgba(124,92,252,0.15); color: #a78bfa; }
+.status-ended     { background: rgba(255,255,255,0.06); color: var(--g-500); }
+
+.participant-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--g-500);
+  background: rgba(255,255,255,0.05);
+  padding: 3px 10px;
+  border-radius: 100px;
+}
+.participant-chip i { font-size: 10px; }
+
+.chevron {
+  font-size: 12px;
+  color: var(--g-600);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.chevron--open { transform: rotate(180deg); }
+
+/* ── Expandable body ────────────────────────────────────── */
+.card-body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              padding   0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  border-top: 1px solid transparent;
+}
+.card-body--open {
+  max-height: 400px;
+  padding: 16px 20px 20px;
+  border-top-color: rgba(255, 255, 255, 0.06);
 }
 
-.btn {
+/* ── Detail grid ────────────────────────────────────────── */
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.detail-item--full {
+  grid-column: 1 / -1;
+}
+.detail-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--g-600);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.detail-value {
+  font-size: 13px;
+  color: var(--g-200);
+  word-break: break-all;
+}
+code.detail-value {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  background: rgba(255,255,255,0.05);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  width: fit-content;
+  letter-spacing: 0.06em;
+}
+
+/* ── Join button ────────────────────────────────────────── */
+.join-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
-  font-weight: 500;
-  transition: transform 0.1s ease, background-color 0.2s ease;
+  gap: 8px;
+  padding: 9px 22px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--i-600), var(--i-800));
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.15s ease;
 }
+.join-btn:hover  { opacity: 0.9; transform: translateY(-1px); }
+.join-btn:active { transform: translateY(0); }
 
-.btn:active {
-  transform: translateY(0.0625rem);
-}
-
-.btn--secondary {
-  background-color: #3f4045;
-  color: var(--text-primary);
-  padding: 0.5rem 1.5rem;
-  font-size: 0.875rem;
-}
-
-.btn--secondary:hover {
-  background-color: #4d5159;
-}
-
-.btn--secondary.available {
-  background-color: var(--color-primary-600);
-}
-
-.btn--secondary.disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  background: transparent;
-  border: 1px solid #3f4045;
-}
-
-/* Mobile */
-@media (max-width: 700px) {
-  .meeting-card {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1rem;
-  }
-
-  .meeting-card .btn--secondary {
-    width: 100%;
-  }
-
-  .card-left {
-    width: 100%;
-  }
+/* ── Mobile ─────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .card-right { gap: 6px; }
+  .status-chip, .participant-chip { display: none; }
+  .detail-grid { grid-template-columns: 1fr 1fr; }
 }
