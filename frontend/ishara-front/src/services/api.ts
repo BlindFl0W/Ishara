@@ -2,7 +2,7 @@ import axios, { AxiosError, type AxiosInstance, type AxiosResponse, type Interna
 import type {ApiResponse, ErrorResponse} from '../types/api.types';
 import type {AuthResponse} from "../types/auth.types.ts";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 class ApiClient {
   private readonly client: AxiosInstance;
