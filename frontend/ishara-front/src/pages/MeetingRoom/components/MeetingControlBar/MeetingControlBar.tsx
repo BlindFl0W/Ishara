@@ -18,12 +18,13 @@ import {
 
 interface MeetingControlBarProps {
   time: string;
+  meetingCode: string;
   isMicOn: boolean;
   toggleMic: () => void;
   isCamOn: boolean;
   toggleCam: () => void;
-  isShareOpen: boolean;
-  setIsShareOpen: (v: boolean) => void;
+  isScreenSharing: boolean;
+  toggleScreenShare: () => void;
   isHandRaised: boolean;
   setIsHandRaised: (v: boolean) => void;
   isReactionsOpen: boolean;
@@ -40,6 +41,8 @@ interface MeetingControlBarProps {
   isChatOpen: boolean;
   toggleChat: () => void;
   endMeeting: () => void;
+  leaveMeeting: () => void;
+  isHost: boolean;
 
   moreOptionsWrapperRef: React.RefObject<HTMLDivElement | null>;
   moreOptionsButtonRef: React.RefObject<HTMLButtonElement | null>;
@@ -52,12 +55,13 @@ interface MeetingControlBarProps {
 
 export default function MeetingControlBar({
   time,
+  meetingCode,
   isMicOn,
   toggleMic,
   isCamOn,
   toggleCam,
-  isShareOpen,
-  setIsShareOpen,
+  isScreenSharing,
+  toggleScreenShare,
   isHandRaised,
   setIsHandRaised,
   isReactionsOpen,
@@ -74,6 +78,8 @@ export default function MeetingControlBar({
   isChatOpen,
   toggleChat,
   endMeeting,
+  leaveMeeting,
+  isHost,
   moreOptionsWrapperRef,
   moreOptionsButtonRef,
   moreMenuRef,
@@ -87,7 +93,7 @@ export default function MeetingControlBar({
     <div className={styles["control-bar"]}>
       <div className={styles["meeting-info"]}>
         <span id="clock">{time}</span>
-        <span className={styles["divider"]}>|</span> abc-defg-hij
+        <span className={styles["divider"]}>|</span> {meetingCode}
       </div>
 
       <div className={styles["controls-center"]}>
@@ -116,10 +122,10 @@ export default function MeetingControlBar({
         {/* SHARE SCREEN */}
         <button
           className={`${styles["btn-icon"]} ${styles["share-screen"]} ${styles["desktop-only"]} ${
-            isShareOpen && styles.clicked
+            isScreenSharing && styles.clicked
           }`}
-          data-tooltip="Share Screen"
-          onClick={() => setIsShareOpen(!isShareOpen)}
+          data-tooltip={isScreenSharing ? "Stop Sharing" : "Share Screen"}
+          onClick={toggleScreenShare}
         >
           {Share_Screen_SVG}
         </button>
@@ -215,7 +221,7 @@ export default function MeetingControlBar({
             <button
               className={`${styles["menu-item"]} ${styles["width-600"]}`}
               onClick={() => {
-                setIsShareOpen(!isShareOpen);
+                toggleScreenShare();
                 closeMenu();
               }}
             >
@@ -317,13 +323,24 @@ export default function MeetingControlBar({
         </div>
 
         {/* END CALL */}
-        <button
-          className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
-          data-tooltip="End Call"
-          onClick={endMeeting}
-        >
-          {EndCallIcon}
-        </button>
+        {isHost ? (
+          <button
+            className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
+            data-tooltip="End Meeting"
+            onClick={endMeeting}
+          >
+            {EndCallIcon}
+          </button>
+        ) : (
+          <button
+            className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
+            style={{ backgroundColor: '#eb5757', color: 'white' }}
+            data-tooltip="Leave Meeting"
+            onClick={leaveMeeting}
+          >
+            {EndCallIcon}
+          </button>
+        )}
       </div>
 
       <div className={styles["controls-right"]}>

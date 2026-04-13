@@ -2,12 +2,7 @@ import React from "react";
 import styles from "./MeetingSidebar.module.css";
 import { Close_ICON, Send_MSG_SVG } from "../MeetingIcons";
 
-export type Message = {
-  id: number;
-  author: string;
-  text: string;
-  time: string;
-};
+import type { ChatMessageResponse, MeetingParticipantResponse } from '../../../../types/meeting.types';
 
 interface MeetingSidebarProps {
   isParticipantsOpen: boolean;
@@ -16,12 +11,11 @@ interface MeetingSidebarProps {
   closeChat: () => void;
 
   // Data for Participants List
-  displayName: string;
-  isMicOn: boolean;
-  isCamOn: boolean;
+  currentUserId: number | null;
+  participants: MeetingParticipantResponse[];
 
   // Data for Chat
-  messages: Message[];
+  messages: ChatMessageResponse[];
   chatInput: string;
   setChatInput: (val: string) => void;
   sendMessage: () => void;
@@ -33,9 +27,8 @@ export default function MeetingSidebar({
   closeParticipants,
   isChatOpen,
   closeChat,
-  displayName,
-  isMicOn,
-  isCamOn,
+  currentUserId,
+  participants,
   messages,
   chatInput,
   setChatInput,
@@ -49,7 +42,7 @@ export default function MeetingSidebar({
         className={`${styles.sidebar} ${isParticipantsOpen && styles.open}`}
       >
         <div className={styles["sidebar-header"]}>
-          <h2>Participants (4)</h2>
+          <h2>Participants ({participants.length})</h2>
 
           <button
             className={styles["btn-close-sidebar"]}
@@ -60,73 +53,29 @@ export default function MeetingSidebar({
         </div>
 
         <div className={styles["participants-list"]}>
-          {/* Participant 1 */}
-          <div className={styles["participant-container"]}>
-            <div className={styles["participant-item"]}>
-              <div className={styles["avatar"]}>A</div>
-              <div className={styles["p-info"]}>
-                <span className={styles["p-name"]}>Ahmed Badr (Host)</span>
-                <span className={styles["p-status"]}>Meeting Host</span>
+          {participants.map((p) => {
+            const isMe = currentUserId === p.user.id;
+            return (
+              <div key={p.participantId} className={styles["participant-container"]}>
+                <div className={styles["participant-item"]}>
+                  <div className={`${styles.avatar} ${isMe ? styles["local-avatar"] : ""}`}>
+                    {p.user.username.charAt(0).toUpperCase()}
+                  </div>
+                  <div className={styles["p-info"]}>
+                    <span className={styles["p-name"]}>
+                      {p.user.username} {isMe ? '(YOU)' : ''}
+                    </span>
+                    {p.role === 'HOST' && <span className={styles["p-status"]}>Meeting Host</span>}
+                  </div>
+                </div>
+                <div className={styles["p-icons"]}>
+                  {p.handRaised && <i className="fa-solid fa-hand text-blue" style={{marginRight: '8px', color: '#3b82f6'}}></i>}
+                  <i className={`fa-solid ${p.audioEnabled ? "fa-microphone" : "fa-microphone-slash"} ${!p.audioEnabled ? 'text-red' : ''}`}></i>
+                  <i className={`fa-solid ${p.videoEnabled ? "fa-video" : "fa-video-slash"} ${!p.videoEnabled ? 'text-red' : ''}`}></i>
+                </div>
               </div>
-            </div>
-            <div className={styles["p-icons"]}>
-              <i className="fa-solid fa-microphone"></i>
-              <i className="fa-solid fa-video"></i>
-            </div>
-          </div>
-
-          {/* Participant 2 */}
-          <div className={styles["participant-container"]}>
-            <div className={styles["participant-item"]}>
-              <div
-                className={styles["avatar"]}
-                style={{ backgroundColor: "#eab308" }}
-              >
-                S
-              </div>
-              <div className={styles["p-info"]}>
-                <span className={styles["p-name"]}>Sarah Doe</span>
-              </div>
-            </div>
-            <div className={styles["p-icons"]}>
-              <i className="fa-solid fa-microphone-slash text-red"></i>
-              <i className="fa-solid fa-video"></i>
-            </div>
-          </div>
-
-          {/* Participant 3 */}
-          <div className={styles["participant-container"]}>
-            <div className={styles["participant-item"]}>
-              <div className={styles["avatar"]}>A</div>
-              <div className={styles["p-info"]}>
-                <span className={styles["p-name"]}>Ahmed Omar</span>
-              </div>
-            </div>
-            <div className={styles["p-icons"]}>
-              <i className="fa-solid fa-microphone"></i>
-              <i className="fa-solid fa-video-slash text-red"></i>
-            </div>
-          </div>
-
-          {/* Participant 4 (You) */}
-          <div className={styles["participant-container"]}>
-            <div className={styles["participant-item"]}>
-              <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
-                {displayName.charAt(0).toUpperCase()}{" "}
-              </div>
-              <div className={styles["p-info"]}>
-                <span className={styles["p-name"]}>{displayName} (YOU)</span>
-              </div>
-            </div>
-            <div className={styles["p-icons"]}>
-              <i
-                className={`fa-solid ${isMicOn ? "fa-microphone" : "fa-microphone-slash text-red"}`}
-              ></i>
-              <i
-                className={`fa-solid ${isCamOn ? "fa-video" : "fa-video-slash text-red"}`}
-              ></i>
-            </div>
-          </div>
+            );
+          })}
         </div>
       </aside>
 
@@ -140,26 +89,21 @@ export default function MeetingSidebar({
         </div>
 
         <div className={styles["messages-list"]} ref={messagesListRef}>
-          <div className={styles["message-group"]}>
-            <div className={styles["msg-meta"]}>
-              <span>Ahmed Omar</span>
-              <span className={styles["time"]}>10:10 AM</span>
-            </div>
-            <div className={`${styles["msg-bubble"]} ${styles.incoming}`}>
-              Lorem ipsum dolor sit amet consectetur.
-            </div>
-          </div>
-          {messages.map((msg) => (
-            <div key={msg.id} className={styles["message-group"]}>
-              <div className={styles["msg-meta"]}>
-                <span>{msg.author}</span>
-                <span className={styles["time"]}>{msg.time}</span>
+          {messages.map((msg) => {
+            const isMe = currentUserId === msg.senderId;
+            const timeStr = new Date(msg.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            return (
+              <div key={msg.id} className={styles["message-group"]}>
+                <div className={styles["msg-meta"]}>
+                  <span>{isMe ? 'You' : msg.senderName}</span>
+                  <span className={styles["time"]}>{timeStr}</span>
+                </div>
+                <div className={`${styles["msg-bubble"]} ${isMe ? styles.outgoing : styles.incoming}`}>
+                  {msg.message}
+                </div>
               </div>
-              <div className={`${styles["msg-bubble"]} ${styles.outgoing}`}>
-                {msg.text}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className={styles["input-area"]}>
