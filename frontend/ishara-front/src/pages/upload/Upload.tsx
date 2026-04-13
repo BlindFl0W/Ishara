@@ -46,6 +46,7 @@ export default function Upload() {
     setFile(selectedFile);
     setResult(null);
     setError(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
