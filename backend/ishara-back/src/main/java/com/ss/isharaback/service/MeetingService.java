@@ -402,7 +402,11 @@ public class MeetingService {
 
         return all.stream()
                 .map(m -> {
-                    long count = participantRepository.countActiveParticipantsByMeeting(m);
+                    // For ended meetings, show how many people joined in total.
+                    // For active/scheduled, show the current live count.
+                    long count = m.getStatus() == MeetingStatus.ENDED
+                            ? participantRepository.countAllParticipantsByMeeting(m)
+                            : participantRepository.countActiveParticipantsByMeeting(m);
                     return meetingMapper.toMeetingResponse(m, (int) count);
                 })
                 .collect(Collectors.toList());

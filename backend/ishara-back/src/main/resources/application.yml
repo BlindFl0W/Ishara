@@ -53,10 +53,17 @@ logging:
   level:
     root: INFO
     com.ss: DEBUG
-    org.hibernate.SQL: DEBUG
-    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
-    org.springframework.jdbc.core: DEBUG
-    com.zaxxer.hikari: DEBUG
+    org.hibernate.SQL: WARN
+    org.hibernate.type.descriptor.sql.BasicBinder: WARN
+    org.springframework.jdbc.core: WARN
+    com.zaxxer.hikari: WARN
+    # WebSocket / STOMP debugging
+    org.springframework.web.socket: DEBUG
+    org.springframework.messaging.simp: DEBUG
+    org.springframework.web.socket.server.support: DEBUG
+    # Security debugging
+    org.springframework.security.web: DEBUG
+    org.springframework.security.web.cors: DEBUG
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
     file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
@@ -66,8 +73,11 @@ server:
   port: 8080
   compression:
     enabled: true
+  # HTTP/2 is disabled because WebSocket uses the HTTP/1.1 Upgrade mechanism
+  # which is incompatible with HTTP/2 on plain HTTP (no TLS).
+  # Re-enable only when deploying with HTTPS/TLS in production.
   http2:
-    enabled: true
+    enabled: false
 
 jwt:
   secret: +r18ZYe5Z2L2QeFhXolsGNyjljK1H7KScjAmbSsuABba/JAZnWGDoI8wim2QSRSlizzlcf/vZ+Z6B5dIxv44/A==
