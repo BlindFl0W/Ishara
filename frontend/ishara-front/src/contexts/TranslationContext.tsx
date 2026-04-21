@@ -10,6 +10,10 @@ interface TranslationContextValue {
   setError: (error: string | null) => void;
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
+  uploadProgress: number;
+  setUploadProgress: (progress: number) => void;
+  pollingId: number | null;
+  setPollingId: (id: number | null) => void;
   reset: () => void;
 }
 
@@ -20,12 +24,16 @@ export function TranslationProvider({ children }: { children: ReactNode }) {
   const [result, setResult] = useState<TranslationResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [pollingId, setPollingId] = useState<number | null>(null);
 
   const reset = () => {
     setFile(null);
     setResult(null);
     setError(null);
     setIsLoading(false);
+    setUploadProgress(0);
+    setPollingId(null);
   };
 
   return (
@@ -34,6 +42,8 @@ export function TranslationProvider({ children }: { children: ReactNode }) {
       result, setResult,
       error, setError,
       isLoading, setIsLoading,
+      uploadProgress, setUploadProgress,
+      pollingId, setPollingId,
       reset,
     }}>
       {children}
