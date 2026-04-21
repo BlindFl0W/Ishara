@@ -97,7 +97,8 @@ public class MeetingController {
 
     /**
      * Returns ICE server configuration to the client.
-     * Centralized here so TURN credentials can be rotated without a frontend deploy.
+     * Centralized here so TURN credentials can be rotated without a frontend
+     * deploy.
      */
     @GetMapping("/ice-servers")
     public ResponseEntity<ApiResponse<List<IceServerConfig>>> getIceServers() {
