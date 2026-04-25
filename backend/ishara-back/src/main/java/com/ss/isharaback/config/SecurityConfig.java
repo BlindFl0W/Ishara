@@ -56,7 +56,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
 
                         // WebSocket endpoints
-                        .requestMatchers("/ws/**").permitAll()
+                        .requestMatchers("/ws/**", "/ws-raw", "/ws-raw/**").permitAll()
 
                         // User endpoints
                         .requestMatchers(HttpMethod.GET, "/api/users/**").authenticated()

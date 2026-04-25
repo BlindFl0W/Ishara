@@ -40,10 +40,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
+        // SockJS endpoint for browsers that don't support native WebSocket
         registry.addEndpoint("/ws")
-                // SockJS fallback for browsers that don't support native WebSocket.
-                // Allowed origins are governed by SecurityConfig.corsConfigurationSource().
                 .withSockJS();
+
+        // Raw WebSocket endpoint for modern clients (@stomp/stompjs)
+        registry.addEndpoint("/ws-raw")
+                .setAllowedOriginPatterns("*");
     }
 
     @Override
