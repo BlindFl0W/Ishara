@@ -12,6 +12,7 @@ import com.ss.isharaback.model.enums.TranslationStatus;
 import com.ss.isharaback.repository.LanguageRepository;
 import com.ss.isharaback.repository.UserRepository;
 import com.ss.isharaback.repository.VideoTranslationRepository;
+import com.ss.isharaback.exception.AccessDeniedException;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +20,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 @RequiredArgsConstructor
@@ -49,6 +52,9 @@ public class VideoTranslationService {
         Language targetLang = languageRepository.findById(request.getTargetLanguageCode())
                 .orElseThrow(() -> new EntityNotFoundException("Language not found: " + request.getTargetLanguageCode()));
 
+        // Sanitize and validate video title
+        String videoTitle = sanitizeTitle(request.getVideoTitle());
+
         // 1. Upload video to MinIO
         String objectKey = minioStorageService.uploadVideo(request.getVideo(), uploader.getId());
 
@@ -58,7 +64,7 @@ public class VideoTranslationService {
                 .sourceSignLanguage(sourceLang)
                 .targetSpokenLanguage(targetLang)
                 .status(TranslationStatus.PROCESSING)
-                .videoTitle(request.getVideoTitle())
+                .videoTitle(videoTitle)
                 .videoPath(objectKey)
                 .build();
 
@@ -71,8 +77,12 @@ public class VideoTranslationService {
                 .sourceLanguageCode(request.getSourceLanguageCode())
                 .targetLanguageCode(request.getTargetLanguageCode())
                 .build();
-
-        translationProducer.sendTranslationRequest(message);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                translationProducer.sendTranslationRequest(message);
+            }
+        });
 
         log.info("Translation submitted: id={}, user={}", translation.getId(), request.getUserEmail());
 
@@ -106,7 +116,12 @@ public class VideoTranslationService {
                 .targetLanguageCode(translation.getTargetSpokenLanguage().getCode())
                 .build();
 
-        translationProducer.sendTranslationRequest(message);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                translationProducer.sendTranslationRequest(message);
+            }
+        });
 
         log.info("Translation retry submitted: id={}, user={}", translationId, userEmail);
 
@@ -162,10 +177,29 @@ public class VideoTranslationService {
     }
 
     @Transactional(readOnly = true)
-    public TranslationResponse getById(Long translationId) {
-        return translationRepository.findById(translationId)
-                .map(mapper::toResponse)
-                .orElseThrow(() -> new EntityNotFoundException("Translation not found: " + translationId));
+    public TranslationResponse getById(Long translationId, String userEmail) {
+        return mapper.toResponse(getOwnedTranslation(translationId, userEmail));
+    }
+
+    /**
+     * Sanitizes and validates the video title.
+     * Strips HTML tags, normalizes whitespace, and enforces max length.
+     */
+    private String sanitizeTitle(String title) {
+        if (title == null) {
+            return null;
+        }
+        title = title.strip();
+        // Strip HTML/script tags
+        title = title.replaceAll("<[^>]*>", "").replaceAll("[\\r\\n]+", " ");
+        if (title.isBlank()) {
+            return null;
+        }
+        if (title.length() > 255) {
+            throw new com.ss.isharaback.exception.InvalidFileException(
+                    "Video title must not exceed 255 characters");
+        }
+        return title;
     }
 
     /**
@@ -176,7 +210,7 @@ public class VideoTranslationService {
                 .orElseThrow(() -> new EntityNotFoundException("Translation not found: " + translationId));
 
         if (!translation.getUploader().getEmail().equals(userEmail)) {
-            throw new SecurityException("You do not own this translation");
+            throw new AccessDeniedException("You do not own this translation");
         }
 
         return translation;

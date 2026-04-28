@@ -59,6 +59,14 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASS:guest}
+    listener:
+      simple:
+        retry:
+          enabled: true
+          initial-interval: 1000    # 1 second
+          multiplier: 2.0
+          max-interval: 10000       # 10 seconds
+          max-retries: 3
 
 # MinIO Object Storage Configuration
 minio:
@@ -89,7 +97,7 @@ server:
     enabled: true
 
 jwt:
-  secret: +r18ZYe5Z2L2QeFhXolsGNyjljK1H7KScjAmbSsuABba/JAZnWGDoI8wim2QSRSlizzlcf/vZ+Z6B5dIxv44/A==
+  secret: ${JWT_SECRET}
   expiration: 86400000  # 24 hours
   refresh-expiration: 604800000  # 7 days
 

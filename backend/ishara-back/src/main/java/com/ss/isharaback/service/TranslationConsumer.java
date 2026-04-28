@@ -8,6 +8,7 @@ import com.ss.isharaback.mapper.VideoTranslationMapper;
 import com.ss.isharaback.model.VideoTranslation;
 import com.ss.isharaback.model.enums.TranslationStatus;
 import com.ss.isharaback.repository.VideoTranslationRepository;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -37,12 +38,12 @@ public class TranslationConsumer {
         log.info("Received translation job: translationId={}", message.getTranslationId());
 
         VideoTranslation translation = translationRepository.findById(message.getTranslationId())
-                .orElse(null);
-
-        if (translation == null) {
-            log.warn("Translation not found: id={}, skipping", message.getTranslationId());
-            return;
-        }
+                .orElseThrow(() -> {
+                    log.warn("Translation not found: id={}, will be requeued for retry",
+                            message.getTranslationId());
+                    return new EntityNotFoundException(
+                            "Translation not found: " + message.getTranslationId());
+                });
 
         try {
             AITranslationResult result = aiService.translate(

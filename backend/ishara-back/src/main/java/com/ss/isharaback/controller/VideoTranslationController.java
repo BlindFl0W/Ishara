@@ -53,8 +53,10 @@ public class VideoTranslationController {
      */
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<TranslationResponse>> getById(
+            @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.success("Translation retrieved", translationService.getById(id)));
+        return ResponseEntity.ok(ApiResponse.success("Translation retrieved",
+                translationService.getById(id, userDetails.getUsername())));
     }
 
     /**
