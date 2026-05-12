@@ -36,23 +36,6 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     /**
-     * Load user by ID
-     */
-    @Transactional(readOnly = true)
-    public UserDetails loadUserById(Long id) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() ->
-                        new UsernameNotFoundException("User not found with id: " + id)
-                );
-
-        return new org.springframework.security.core.userdetails.User(
-                user.getEmail(),
-                user.getPasswordHash(),
-                getAuthorities(user)
-        );
-    }
-
-    /**
      * Get user authorities/roles
      * Can be extended to support multiple roles from a database
      */

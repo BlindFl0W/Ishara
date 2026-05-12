@@ -1,6 +1,7 @@
 package com.ss.isharaback.model;
 
 import com.ss.isharaback.model.enums.MeetingStatus;
+import com.ss.isharaback.model.enums.MeetingType;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -28,6 +29,9 @@ public class Meeting {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "meeting_code", nullable = false, unique = true, length = 50)
+    private String meetingCode;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "host_id", nullable = false)
     private User host;
@@ -38,11 +42,21 @@ public class Meeting {
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", length = 20)
+    private MeetingType type;
+
     @Column(name = "start_time")
     private OffsetDateTime startTime;
 
     @Column(name = "end_time")
     private OffsetDateTime endTime;
+
+    @Column(name = "actual_start_time")
+    private OffsetDateTime actualStartTime;
+
+    @Column(name = "actual_end_time")
+    private OffsetDateTime actualEndTime;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20)

@@ -26,7 +26,7 @@ public class User extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "username", nullable = false, unique = true, length = 50)
+    @Column(name = "username", nullable = false, length = 100)
     private String username;
 
     @Column(name = "email", nullable = false, unique = true, length = 100)
@@ -50,7 +50,7 @@ public class User extends BaseEntity {
 
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
     @Builder.Default
-    private Set<MeetingParticipant> participations = new HashSet<>();
+    private Set<MeetingParticipant> participants = new HashSet<>();
 
     @OneToMany(mappedBy = "requester", fetch = FetchType.LAZY)
     @Builder.Default

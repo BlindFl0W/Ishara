@@ -115,21 +115,49 @@ interface VideoPreviewProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   isVideoEnabled: boolean;
   isAudioEnabled: boolean;
+  micError: boolean;  
+  camError: boolean;  
   permissionDenied: boolean;
   displayName: string;
   onToggleMic: () => void;
   onToggleCam: () => void;
+  onResetError: (type: 'mic' | 'cam') => void;
 }
 
 const VideoPreview = ({
   videoRef,
   isVideoEnabled,
   isAudioEnabled,
+  micError,
+  camError,
   permissionDenied,
   displayName,
   onToggleMic,
   onToggleCam,
+  onResetError,
 }: VideoPreviewProps) => {
+  // Logic to determine what text to show
+  const hasError = micError || camError;
+  
+  let errorTitle = "Access Denied";
+  let errorMessage = "Please allow access to your devices.";
+
+  let showMicActions = false;
+  let showCamActions = false;
+
+  if (micError && camError) {
+    errorMessage = "Please allow access to both your camera and microphone.";
+    showMicActions = true;
+    showCamActions = true;
+  } else if (micError) {
+    errorTitle = "Microphone Blocked";
+    errorMessage = "Please allow microphone access to be heard.";
+    showMicActions = true;
+  } else if (camError) {
+    errorTitle = "Camera Blocked";
+    errorMessage = "Please allow camera access to be seen.";
+    showCamActions = true;
+  }
   return (
     <div className={styles["video-preview-card"]}>
       <div className={styles["video-wrapper"]}>
@@ -144,6 +172,38 @@ const VideoPreview = ({
               isVideoEnabled ? "" : styles["hidden"]
             }`}
           />
+        )}
+        {/* Permission Error UI */}
+        {hasError && (
+          <div className={styles["permission-error-overlay"]}>
+            <i className={`fa-solid fa-triangle-exclamation ${styles["warning-icon"]}`} />
+            <h3>{errorTitle}</h3>
+            <p>{errorMessage}</p>
+            
+            <div className={styles["error-actions"]}>
+              {/* RETRY BUTTON */}
+              <button 
+                className={styles["btn-retry"]}
+                onClick={() => {
+                  if (showMicActions) onToggleMic();
+                  if (showCamActions) onToggleCam();
+                }}
+              >
+                Try Again
+              </button>
+
+              {/* DISMISS BUTTON */}
+              <button 
+                className={styles["btn-dismiss"]}
+                onClick={() => {
+                  if (showMicActions) onResetError('mic');
+                  if (showCamActions) onResetError('cam');
+                }}
+              >
+                Continue without {showMicActions && showCamActions ? "devices" : showMicActions ? "mic" : "cam"}
+              </button>
+            </div>
+          </div>
         )}
         {/* 2. Placeholder (Avatar) */}
         {!permissionDenied && !isVideoEnabled && (

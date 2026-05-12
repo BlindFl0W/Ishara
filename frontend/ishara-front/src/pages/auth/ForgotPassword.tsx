@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link } from 'react-router-dom';
 import { Mail, ArrowLeft } from 'lucide-react';
-import AuthLayout from "./AuthLayout.tsx";
+import AuthLayout from "../../layouts/AuthLayout.tsx";
 import FormInput from '../../components/FormInput';
 import styles from './Auth.module.css';
 

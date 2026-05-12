@@ -12,6 +12,11 @@ interface MeetingStageProps {
   isHandRaised: boolean;
   isCaptionsOpen: boolean;
   captionsPanelRef: React.RefObject<HTMLDivElement | null>;
+  micError: boolean;
+  camError: boolean;
+  onResetError: (type: 'mic' | 'cam') => void;
+  onRetryMic: () => void;
+  onRetryCam: () => void;
 }
 
 export default function MeetingStage({
@@ -24,7 +29,39 @@ export default function MeetingStage({
   isHandRaised,
   isCaptionsOpen,
   captionsPanelRef,
+  micError,
+  camError,
+  onResetError,
+  onRetryMic,
+  onRetryCam,
 }: MeetingStageProps) {
+  // --- ERROR LOGIC ---
+  const hasError = micError || camError;
+  let errorTitle = "Access Denied";
+  let errorMessage = "Please check permissions.";
+  // ... existing error variables ...
+  let showMicActions = false;
+  let showCamActions = false;
+
+  if (micError && camError) {
+    showMicActions = true; showCamActions = true;
+  } else if (micError) {
+    showMicActions = true;
+  } else if (camError) {
+    showCamActions = true;
+  }
+
+
+  if (micError && camError) {
+    errorTitle = "Devices Blocked";
+    errorMessage = "Allow camera & mic access.";
+  } else if (micError) {
+    errorTitle = "Mic Blocked";
+    errorMessage = "Allow microphone access.";
+  } else if (camError) {
+    errorTitle = "Camera Blocked";
+    errorMessage = "Allow camera access.";
+  }
   return (
     <div
       className={`${styles["video-stage"]} ${isDimmed ? styles.dimmed : ""}`}
@@ -41,18 +78,51 @@ export default function MeetingStage({
           ref={localVideoRef}
         />
 
-        {/* Camera Placeholder */}
-        <div
-          className={`${styles["camera-placeholder"]} ${isCamOn ? styles.hidden : ""}`}
-          id="camera-placeholder"
-          ref={camPlaceholderRef}
-        >
-          <div className={styles["avatar-preview"]} id="placeholder-avatar">
-            {displayName.charAt(0).toUpperCase()}
+        {/* Camera Placeholder (Only show if OFF and NO Error) */}
+        {!isCamOn && !camError && (
+          <div
+            className={styles["camera-placeholder"]}
+            id="camera-placeholder"
+            ref={camPlaceholderRef}
+          >
+            <div className={styles["avatar-preview"]} id="placeholder-avatar">
+              {displayName.charAt(0).toUpperCase()}
+            </div>
+            <p>Your camera is off</p>
           </div>
-          <p>Your camera is off</p>
-        </div>
+        )}
 
+        {/* --- NEW: PERMISSION ERROR OVERLAY --- */}
+        {hasError && (
+          <div className={styles["permission-overlay"]}>
+            <i className="fa-solid fa-triangle-exclamation"></i>
+            <h3>{errorTitle}</h3>
+            <p>{errorMessage}</p>
+
+            <div style={{ display: 'flex', gap: '10px', marginTop: '15px' }}>
+              <button 
+                className={styles["btn-retry"]} // Ensure you have a style or inline it
+                style={{ padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', background: '#3b82f6', color: 'white', border: 'none' }}
+                onClick={() => {
+                  if (showMicActions) onRetryMic();
+                  if (showCamActions) onRetryCam();
+                }}
+              >
+                Try Again
+              </button>
+
+              <button 
+                style={{ background: 'transparent', border: '1px solid #666', color: '#ccc', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer' }}
+                onClick={() => {
+                  if (showMicActions) onResetError('mic');
+                  if (showCamActions) onResetError('cam');
+                }}
+              >
+                Continue without {showMicActions && showCamActions ? "devices" : showMicActions ? "mic" : "cam"}
+              </button>
+            </div>
+          </div>
+        )}
         {/* Signing Badge */}
         <div className={styles["badge-signing"]}>
           <i className="fa-solid fa-hands-asl-interpreting"></i>
@@ -72,12 +142,20 @@ export default function MeetingStage({
         <div className={styles["participant-label"]}>
           <span id="localParticipantName">{displayName}</span>
           <div className={styles["mic-icon"]} id="mic-icon">
-            {/* SVG unchanged */}
-            {isMicOn ? MIC_ON_SVG : MIC_OFF_SVG}{" "}
+            {/* If mic error, show alert icon, otherwise normal mic icon */}
+            {micError ? (
+              <i
+                className="fa-solid fa-exclamation-circle"
+                style={{ color: "#ff4d4d" }}
+              ></i>
+            ) : isMicOn ? (
+              MIC_ON_SVG
+            ) : (
+              MIC_OFF_SVG
+            )}
           </div>
         </div>
       </div>
-
       {/* Captions Section */}
       <div
         className={`${styles["captions-section"]} ${isCaptionsOpen && styles.active}`}
