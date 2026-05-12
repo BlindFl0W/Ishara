@@ -9,7 +9,7 @@ export interface ApiResponse<T> {
 export interface ValidationError {
   field: string;
   message: string;
-  rejectedValue?: any;
+  rejectedValue?: unknown;
 }
 
 export interface ErrorResponse {

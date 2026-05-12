@@ -6,10 +6,14 @@ interface MeetingMediaContextType {
   isCamOn: boolean;
   micError: boolean;
   camError: boolean;
+  screenError: boolean;
   toggleMic: () => Promise<void>;
   toggleCam: () => Promise<void>;
+  toggleScreenShare: () => Promise<void>;
+  screenStream: MediaStream | null;
+  isScreenSharing: boolean;
   stopStream: () => void;
-  resetError: (type: 'mic' | 'cam') => void; // <--- NEW
+  resetError: (type: 'mic' | 'cam' | 'screen') => void;
 }
 
 const MeetingMediaContext = createContext<MeetingMediaContextType | undefined>(undefined);
@@ -18,8 +22,11 @@ export function MeetingMediaProvider({ children }: { children: ReactNode }) {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [isMicOn, setIsMicOn] = useState(false);
   const [isCamOn, setIsCamOn] = useState(false);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [micError, setMicError] = useState(false);
   const [camError, setCamError] = useState(false);
+  const [screenError, setScreenError] = useState(false);
+  const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
 
   // Helper to update specific tracks
   const updateStreamTrack = useCallback((newTrack: MediaStreamTrack | null, type: 'video' | 'audio') => {
@@ -77,21 +84,54 @@ export function MeetingMediaProvider({ children }: { children: ReactNode }) {
     }
   }, [isCamOn, updateStreamTrack]);
 
+  const toggleScreenShare = useCallback(async () => {
+    if (isScreenSharing && screenStream) {
+      screenStream.getTracks().forEach((track) => track.stop());
+      setScreenStream(null);
+      setIsScreenSharing(false);
+      setScreenError(false);
+    } else {
+      try {
+        setScreenError(false);
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        
+        // Listen to native "stop sharing" button on browser ui
+        stream.getVideoTracks()[0].onended = () => {
+          setScreenStream(null);
+          setIsScreenSharing(false);
+        };
+
+        setScreenStream(stream);
+        setIsScreenSharing(true);
+      } catch (err) {
+        console.error("Screen share permission denied:", err);
+        setScreenError(true);
+      }
+    }
+  }, [isScreenSharing, screenStream]);
+
   const stopStream = useCallback(() => {
     if (localStream) {
       localStream.getTracks().forEach(track => track.stop());
-      setLocalStream(null);
-      setIsMicOn(false);
-      setIsCamOn(false);
-      setMicError(false);
-      setCamError(false);
     }
-  }, [localStream]);
+    if (screenStream) {
+      screenStream.getTracks().forEach(track => track.stop());
+    }
+    setLocalStream(null);
+    setScreenStream(null);
+    setIsMicOn(false);
+    setIsCamOn(false);
+    setIsScreenSharing(false);
+    setMicError(false);
+    setCamError(false);
+    setScreenError(false);
+  }, [localStream, screenStream]);
 
   // NEW: Function to manually dismiss errors
-  const resetError = useCallback((type: 'mic' | 'cam') => {
+  const resetError = useCallback((type: 'mic' | 'cam' | 'screen') => {
     if (type === 'mic') setMicError(false);
     if (type === 'cam') setCamError(false);
+    if (type === 'screen') setScreenError(false);
   }, []);
 
   return (
@@ -102,10 +142,14 @@ export function MeetingMediaProvider({ children }: { children: ReactNode }) {
         isCamOn, 
         micError, 
         camError, 
+        screenError,
         toggleMic, 
         toggleCam, 
+        toggleScreenShare,
+        screenStream,
+        isScreenSharing,
         stopStream,
-        resetError // <--- Exported
+        resetError
       }}
     >
       {children}

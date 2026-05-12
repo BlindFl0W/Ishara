@@ -35,8 +35,8 @@ function App() {
       {/* Protected routes */}
       <Route element={<ProtectedRoute />}>
         <Route element={<MeetingLayout />}>
-          <Route path="/join-meeting" element={<JoinMeeting />} />
-          <Route path="/meeting-room" element={<MeetingRoom />} />
+          <Route path="/join/:code" element={<JoinMeeting />} />
+          <Route path="/meeting/:code" element={<MeetingRoom />} />
         </Route>
         <Route path="/dashboard" element={<Navigate to="/home" replace />} />
 

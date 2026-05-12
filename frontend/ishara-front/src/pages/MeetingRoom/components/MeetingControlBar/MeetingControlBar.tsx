@@ -18,12 +18,13 @@ import {
 
 interface MeetingControlBarProps {
   time: string;
+  meetingCode: string;
   isMicOn: boolean;
   toggleMic: () => void;
   isCamOn: boolean;
   toggleCam: () => void;
-  isShareOpen: boolean;
-  setIsShareOpen: (v: boolean) => void;
+  isScreenSharing: boolean;
+  toggleScreenShare: () => void;
   isHandRaised: boolean;
   setIsHandRaised: (v: boolean) => void;
   isReactionsOpen: boolean;
@@ -40,6 +41,8 @@ interface MeetingControlBarProps {
   isChatOpen: boolean;
   toggleChat: () => void;
   endMeeting: () => void;
+  leaveMeeting: () => void;
+  isHost: boolean;
 
   moreOptionsWrapperRef: React.RefObject<HTMLDivElement | null>;
   moreOptionsButtonRef: React.RefObject<HTMLButtonElement | null>;
@@ -52,12 +55,13 @@ interface MeetingControlBarProps {
 
 export default function MeetingControlBar({
   time,
+  meetingCode,
   isMicOn,
   toggleMic,
   isCamOn,
   toggleCam,
-  isShareOpen,
-  setIsShareOpen,
+  isScreenSharing,
+  toggleScreenShare,
   isHandRaised,
   setIsHandRaised,
   isReactionsOpen,
@@ -74,6 +78,8 @@ export default function MeetingControlBar({
   isChatOpen,
   toggleChat,
   endMeeting,
+  leaveMeeting,
+  isHost,
   moreOptionsWrapperRef,
   moreOptionsButtonRef,
   moreMenuRef,
@@ -87,15 +93,14 @@ export default function MeetingControlBar({
     <div className={styles["control-bar"]}>
       <div className={styles["meeting-info"]}>
         <span id="clock">{time}</span>
-        <span className={styles["divider"]}>|</span> abc-defg-hij
+        <span className={styles["divider"]}>|</span> {meetingCode}
       </div>
 
       <div className={styles["controls-center"]}>
         {/* MIC */}
         <button
-          className={`${styles["btn-icon"]} ${
-            isMicOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
-          }`}
+          className={`${styles["btn-icon"]} ${isMicOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
+            }`}
           data-tooltip={isMicOn ? "Mute" : "Unmute"}
           onClick={toggleMic}
         >
@@ -104,9 +109,8 @@ export default function MeetingControlBar({
 
         {/* CAMERA */}
         <button
-          className={`${styles["btn-icon"]} ${
-            isCamOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
-          }`}
+          className={`${styles["btn-icon"]} ${isCamOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
+            }`}
           data-tooltip={isCamOn ? "Close Camera" : "Open Camera"}
           onClick={toggleCam}
         >
@@ -115,11 +119,10 @@ export default function MeetingControlBar({
 
         {/* SHARE SCREEN */}
         <button
-          className={`${styles["btn-icon"]} ${styles["share-screen"]} ${styles["desktop-only"]} ${
-            isShareOpen && styles.clicked
-          }`}
-          data-tooltip="Share Screen"
-          onClick={() => setIsShareOpen(!isShareOpen)}
+          className={`${styles["btn-icon"]} ${styles["share-screen"]} ${styles["desktop-only"]} ${isScreenSharing && styles.clicked
+            }`}
+          data-tooltip={isScreenSharing ? "Stop Sharing" : "Share Screen"}
+          onClick={toggleScreenShare}
         >
           {Share_Screen_SVG}
         </button>
@@ -136,9 +139,8 @@ export default function MeetingControlBar({
         {/* REACTIONS (Wrapped for popup) */}
         <div className={styles["reactions-wrapper"]} ref={reactionsWrapperRef}>
           <button
-            className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${
-              isReactionsOpen && styles.clicked
-            }`}
+            className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${isReactionsOpen && styles.clicked
+              }`}
             data-tooltip="Reactions"
             onClick={() => setIsReactionsOpen(!isReactionsOpen)}
           >
@@ -174,9 +176,8 @@ export default function MeetingControlBar({
 
         {/* SETTINGS */}
         <button
-          className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${
-            isSettingsOpen && styles.clicked
-          }`}
+          className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${isSettingsOpen && styles.clicked
+            }`}
           data-tooltip="Settings"
           onClick={() => setIsSettingsOpen(!isSettingsOpen)}
         >
@@ -204,9 +205,8 @@ export default function MeetingControlBar({
           </button>
 
           <div
-            className={`${styles["more-menu-popup"]} ${
-              !isMenuOpen && styles.hidden
-            }`}
+            className={`${styles["more-menu-popup"]} ${!isMenuOpen && styles.hidden
+              }`}
             id="moreMenu"
             ref={moreMenuRef}
             aria-hidden={!isMenuOpen}
@@ -215,7 +215,7 @@ export default function MeetingControlBar({
             <button
               className={`${styles["menu-item"]} ${styles["width-600"]}`}
               onClick={() => {
-                setIsShareOpen(!isShareOpen);
+                toggleScreenShare();
                 closeMenu();
               }}
             >
@@ -274,9 +274,8 @@ export default function MeetingControlBar({
 
             {/* ... Rest of menu items (Participants, Chat, Settings) ... */}
             <button
-              className={`${styles["menu-item"]} ${
-                isParticipantsOpen && styles.clicked
-              }`}
+              className={`${styles["menu-item"]} ${isParticipantsOpen && styles.clicked
+                }`}
               onClick={() => {
                 toggleParticipants();
                 closeMenu();
@@ -287,9 +286,8 @@ export default function MeetingControlBar({
             </button>
 
             <button
-              className={`${styles["menu-item"]} ${
-                isChatOpen && styles.clicked
-              }`}
+              className={`${styles["menu-item"]} ${isChatOpen && styles.clicked
+                }`}
               onClick={() => {
                 toggleChat();
                 closeMenu();
@@ -317,20 +315,30 @@ export default function MeetingControlBar({
         </div>
 
         {/* END CALL */}
-        <button
-          className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
-          data-tooltip="End Call"
-          onClick={endMeeting}
-        >
-          {EndCallIcon}
-        </button>
+        {isHost ? (
+          <button
+            className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
+            data-tooltip="End Meeting"
+            onClick={endMeeting}
+          >
+            {EndCallIcon}
+          </button>
+        ) : (
+          <button
+            className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
+            style={{ backgroundColor: '#eb5757', color: 'white' }}
+            data-tooltip="Leave Meeting"
+            onClick={leaveMeeting}
+          >
+            {EndCallIcon}
+          </button>
+        )}
       </div>
 
       <div className={styles["controls-right"]}>
         <button
-          className={`${styles["btn-icon"]} ${
-            isParticipantsOpen ? styles.clicked : ""
-          }`}
+          className={`${styles["btn-icon"]} ${isParticipantsOpen ? styles.clicked : ""
+            }`}
           data-tooltip="Participants"
           onClick={() => toggleParticipants()}
         >
@@ -338,9 +346,8 @@ export default function MeetingControlBar({
         </button>
 
         <button
-          className={`${styles["btn-icon"]} ${
-            isChatOpen ? styles.clicked : ""
-          }`}
+          className={`${styles["btn-icon"]} ${isChatOpen ? styles.clicked : ""
+            }`}
           id="chatBtn"
           data-tooltip="Chat"
           onClick={() => toggleChat()}

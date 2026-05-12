@@ -1,89 +1,67 @@
-import MeetingCard from "../meeting-card/MeetingCard"
-import styles from "./meetings.module.css"
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import MeetingCard from "../meeting-card/MeetingCard";
+import styles from "./meetings.module.css";
+import { meetingService } from "../../../../services/meeting.service";
+import type { MeetingResponse } from "../../../../types/meeting.types";
 
 interface MeetingsProps {
   userName: string;
+  refreshKey?: number;
 }
 
-const Meetings = ({ userName }: MeetingsProps) => {
+const Meetings = ({ userName, refreshKey }: MeetingsProps) => {
   const navigate = useNavigate();
+  const [meetings, setMeetings] = useState<MeetingResponse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const handleJoinMeeting = (meetingTitle: string) => {
-    navigate('/join-meeting', { state: { meetingCode: meetingTitle,
-        userName: userName } });
+  useEffect(() => {
+    const fetchMeetings = async () => {
+      try {
+        const data = await meetingService.getMyMeetings();
+        setMeetings(data);
+      } catch (err) {
+        console.error('Failed to fetch meetings:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchMeetings();
+  }, [refreshKey]);
+
+  const handleJoinMeeting = (code: string) => {
+    navigate(`/join/${code}`, { state: { userName } });
   };
+
   return (
     <section className={styles['meetings-section']}>
-      <h2>Upcoming Meetings</h2>
-      <div className={styles['meetings-grid']}>
-        {MeetingsData.map((meeting, index) => (
-          <MeetingCard
-            key={index}
-            title={meeting.title}
-            date={meeting.date}
-            onClick={() => handleJoinMeeting(meeting.title)}
-            disabled={meeting.disabled} 
-            actionLabel={meeting.actionLabel}
-          />
-        ))}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+        <h2>My Meetings</h2>
+      </div>
+
+      <div className={styles['meetings-list']}>
+        {isLoading ? (
+          <div className={styles['empty-state']}>
+            <i className="fa-solid fa-spinner fa-spin" style={{ fontSize: '24px', color: 'var(--g-600)' }} />
+            <p>Loading meetings...</p>
+          </div>
+        ) : meetings.length > 0 ? (
+          meetings.map((meeting) => (
+            <MeetingCard
+              key={meeting.id}
+              meeting={meeting}
+              onJoin={() => handleJoinMeeting(meeting.meetingCode)}
+            />
+          ))
+        ) : (
+          <div className={styles['empty-state']}>
+            <i className="fa-solid fa-video-slash" style={{ fontSize: '28px', color: 'var(--g-600)', marginBottom: '8px' }} />
+            <p>You don't have any meetings yet.</p>
+          </div>
+        )}
       </div>
     </section>
-  )
-}
+  );
+};
 
-export default Meetings
-
-const MeetingsData = [
-  {
-    title: 'Project Update',
-    date: 'Today at 2:00 PM',
-  },
-  {
-    title: 'Design Workshop',
-    date: 'Tomorrow at 11:00 AM',
-  },
-  {
-    title: 'Client Review',
-    date: 'Friday at 3:00 PM',
-  },
-  {
-    title: 'Team Standup',
-    date: 'Monday at 9:00 AM',
-  },
-  {
-    title: 'Sprint Planning',
-    date: 'Tuesday at 10:00 AM',
-  },
-  {
-    title: 'Tech Talk: React 19',
-    date: 'Wednesday at 4:00 PM',
-  },
-  {
-    title: 'Quarterly All-Hands',
-    date: 'Thursday at 1:00 PM',
-    actionLabel: 'Register',
-  },
-  {
-    title: '1:1 with Manager',
-    date: 'Friday at 11:30 AM',
-  },
-  {
-    title: 'Bug Triage Session',
-    date: 'Next Monday at 2:00 PM',
-  },
-  {
-    title: 'UX Research Share-out',
-    date: 'Next Tuesday at 10:30 AM',
-  },
-  {
-    title: 'Backend Architecture Review',
-    date: 'Next Wednesday at 1:00 PM',
-  },
-  {
-    title: 'Previous Sprint Retro',
-    date: 'Yesterday at 5:00 PM',
-    disabled: true,
-    actionLabel: 'Ended',
-  },
-];
+export default Meetings;

@@ -1,8 +1,8 @@
-// @ts-ignore
-export enum LanguageType {
-  SPOKEN = 'SPOKEN',
-  SIGN = 'SIGN'
-}
+export type LanguageType = 'SPOKEN' | 'SIGN';
+export const LanguageType = {
+  SPOKEN: 'SPOKEN' as LanguageType,
+  SIGN: 'SIGN' as LanguageType
+};
 
 export interface Language {
   code: string;

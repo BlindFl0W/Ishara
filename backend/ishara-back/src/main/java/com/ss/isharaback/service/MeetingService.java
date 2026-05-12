@@ -71,7 +71,7 @@ public class MeetingService {
         meeting = meetingRepository.save(meeting);
 
         // Host auto-joins instantly
-        addParticipantToDatabase(meeting, host, ParticipantRole.HOST, settings.isMuteOnJoin());
+        addParticipantToDatabase(meeting, host, ParticipantRole.HOST, settings.getMuteOnJoin());
 
         log.info("Instant meeting created: {} by user: {}", meetingCode, host.getEmail());
 
@@ -88,7 +88,8 @@ public class MeetingService {
 
     /**
      * Create a scheduled meeting for a future date.
-     * Host does NOT join immediately — they start it later via startScheduledMeeting().
+     * Host does NOT join immediately — they start it later via
+     * startScheduledMeeting().
      */
     public MeetingCreatedResponse createScheduledMeeting(CreateScheduledMeetingRequest request) {
         User host = getCurrentUser();
@@ -149,7 +150,7 @@ public class MeetingService {
         User host = meeting.getHost();
         if (!participantRepository.hasActiveSession(meeting, host)) {
             addParticipantToDatabase(meeting, host, ParticipantRole.HOST,
-                    meeting.getSettings().isMuteOnJoin());
+                    meeting.getSettings().getMuteOnJoin());
         }
 
         log.info("Scheduled meeting {} started by host", meetingCode);
@@ -167,8 +168,7 @@ public class MeetingService {
         meeting.setActualEndTime(OffsetDateTime.now());
         meetingRepository.save(meeting);
 
-        List<MeetingParticipant> activeParticipants =
-                participantRepository.findActiveParticipantsByMeeting(meeting);
+        List<MeetingParticipant> activeParticipants = participantRepository.findActiveParticipantsByMeeting(meeting);
         OffsetDateTime now = OffsetDateTime.now();
         activeParticipants.forEach(p -> p.setLeftAt(now));
         participantRepository.saveAll(activeParticipants);
@@ -181,7 +181,8 @@ public class MeetingService {
     // ═══════════════════════════════════════════════════════════════════════════
 
     /**
-     * Join a meeting. Validates meeting is ACTIVE and participant cap is not exceeded.
+     * Join a meeting. Validates meeting is ACTIVE and participant cap is not
+     * exceeded.
      * Returns the saved MeetingParticipant so the signaling controller can attach
      * the WebSocket sessionId to it.
      */
@@ -190,6 +191,15 @@ public class MeetingService {
         User user = getUserById(userId);
 
         validateMeetingActive(meeting);
+
+        // If the user already has an active session (e.g. host auto-joined at creation),
+        // return the existing record so the WebSocket sessionId can be linked to it.
+        var existing = participantRepository.findActiveParticipant(meeting, user);
+        if (existing.isPresent()) {
+            log.info("User {} re-joined meeting {} (existing participantId: {})",
+                    user.getUsername(), meetingCode, existing.get().getId());
+            return existing.get();
+        }
 
         long currentCount = participantRepository.countActiveParticipantsByMeeting(meeting);
         int maxAllowed = meeting.getSettings().getMaxParticipants();
@@ -203,7 +213,7 @@ public class MeetingService {
                 : ParticipantRole.PARTICIPANT;
 
         MeetingParticipant participant = addParticipantToDatabase(
-                meeting, user, role, meeting.getSettings().isMuteOnJoin());
+                meeting, user, role, meeting.getSettings().getMuteOnJoin());
 
         log.info("User {} joined meeting {} (participantId: {})",
                 user.getUsername(), meetingCode, participant.getId());
@@ -234,7 +244,8 @@ public class MeetingService {
 
     /**
      * Handle abrupt WebSocket disconnect — looks up participant by session ID.
-     * Returns the affected participant for event broadcasting, or null if not found.
+     * Returns the affected participant for event broadcasting, or null if not
+     * found.
      */
     public MeetingParticipant handleDisconnect(String sessionId) {
         return participantRepository.findActiveBySessionId(sessionId)
@@ -284,7 +295,7 @@ public class MeetingService {
             participant.setVideoEnabled(state.getVideoEnabled());
         }
         if (state.getScreenSharing() != null) {
-            if (state.getScreenSharing() && !meeting.getSettings().isScreenShareEnabled()) {
+            if (state.getScreenSharing() && !meeting.getSettings().getScreenShareEnabled()) {
                 throw new IllegalStateException("Screen sharing is disabled in this meeting");
             }
             participant.setScreenSharing(state.getScreenSharing());
@@ -318,7 +329,7 @@ public class MeetingService {
     public MeetingChat saveChatMessage(String meetingCode, Long userId, String message) {
         Meeting meeting = getMeetingByCode(meetingCode);
 
-        if (!meeting.getSettings().isChatEnabled()) {
+        if (!meeting.getSettings().getChatEnabled()) {
             throw new IllegalStateException("Chat is disabled in this meeting");
         }
 
@@ -358,11 +369,9 @@ public class MeetingService {
         Meeting meeting = getMeetingByCode(meetingCode);
         List<MeetingParticipant> active = participantRepository
                 .findActiveParticipantsByMeeting(meeting);
-        List<MeetingParticipantResponse> participantResponses =
-                meetingMapper.toParticipantResponseList(active);
-        List<ChatMessageResponse> chatMessages =
-                meetingMapper.toChatMessageResponseList(
-                        chatRepository.findByMeetingOrderBySentAtAsc(meeting));
+        List<MeetingParticipantResponse> participantResponses = meetingMapper.toParticipantResponseList(active);
+        List<ChatMessageResponse> chatMessages = meetingMapper.toChatMessageResponseList(
+                chatRepository.findByMeetingOrderBySentAtAsc(meeting));
         return meetingMapper.toMeetingDetailResponse(meeting, participantResponses, chatMessages);
     }
 
@@ -393,7 +402,11 @@ public class MeetingService {
 
         return all.stream()
                 .map(m -> {
-                    long count = participantRepository.countActiveParticipantsByMeeting(m);
+                    // For ended meetings, show how many people joined in total.
+                    // For active/scheduled, show the current live count.
+                    long count = m.getStatus() == MeetingStatus.ENDED
+                            ? participantRepository.countAllParticipantsByMeeting(m)
+                            : participantRepository.countActiveParticipantsByMeeting(m);
                     return meetingMapper.toMeetingResponse(m, (int) count);
                 })
                 .collect(Collectors.toList());
@@ -430,7 +443,7 @@ public class MeetingService {
                 .user(user)
                 .role(role)
                 .joinedAt(OffsetDateTime.now())
-                .audioEnabled(!muteOnJoin)  // respect mute-on-join setting
+                .audioEnabled(!muteOnJoin) // respect mute-on-join setting
                 .videoEnabled(true)
                 .screenSharing(false)
                 .handRaised(false)
@@ -455,8 +468,16 @@ public class MeetingService {
                     .maxParticipants(defaultMaxParticipants)
                     .build();
         }
-        // Enforce configured default if caller sends 0 or negative
-        if (requested.getMaxParticipants() <= 0) {
+        // Fill in any null fields with defaults
+        if (requested.getWaitingRoomEnabled() == null)
+            requested.setWaitingRoomEnabled(false);
+        if (requested.getMuteOnJoin() == null)
+            requested.setMuteOnJoin(false);
+        if (requested.getChatEnabled() == null)
+            requested.setChatEnabled(true);
+        if (requested.getScreenShareEnabled() == null)
+            requested.setScreenShareEnabled(true);
+        if (requested.getMaxParticipants() == null || requested.getMaxParticipants() <= 0) {
             requested.setMaxParticipants(defaultMaxParticipants);
         }
         return requested;
@@ -475,7 +496,8 @@ public class MeetingService {
         Random random = new Random();
         StringBuilder code = new StringBuilder();
         for (int i = 0; i < 9; i++) {
-            if (i > 0 && i % 3 == 0) code.append("-");
+            if (i > 0 && i % 3 == 0)
+                code.append("-");
             code.append(chars.charAt(random.nextInt(chars.length())));
         }
         String result = code.toString();

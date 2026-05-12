@@ -51,6 +51,7 @@ export function TranslationProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useTranslation = () => {
   const context = useContext(TranslationContext);
   if (!context) throw new Error('useTranslation must be used within TranslationProvider');

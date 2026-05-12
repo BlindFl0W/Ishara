@@ -1,40 +1,54 @@
 import React, { useState } from "react";
 import styles from "./header.module.css";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import CreateMeetingModal from "../meetings/CreateMeetingModal";
+import { meetingService } from "../../../../services/meeting.service";
 
 interface HeaderProps {
   userName: string;
+  onMeetingCreated?: () => void;
 }
 
-const Header = ({ userName }: HeaderProps) => {
+const Header = ({ userName, onMeetingCreated }: HeaderProps) => {
   const [searchValue, setSearchValue] = useState("");
   const navigate = useNavigate();
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const handleJoin = () => {
     const code = searchValue.trim();
     if (!code) return;
 
-    navigate('/join-meeting', {
-      state: { meetingCode: code, userName: userName}
-      ,replace: true, 
+    navigate(`/join/${code}`, {
+      state: { userName },
     });
   };
-
 
   const onFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     handleJoin();
   };
 
+  const handleCreateMeetingSubmit = async (data: unknown, type: 'instant' | 'scheduled') => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const requestData = data as any;
+    if (type === 'instant') {
+        const res = await meetingService.createInstantMeeting(requestData);
+        navigate(`/join/${res.meetingCode}`, { state: { userName } });
+    } else {
+        await meetingService.createScheduledMeeting(requestData as import('../../../../types/meeting.types').CreateScheduledMeetingRequest);
+        onMeetingCreated?.();
+    }
+  };
+
   return (
     <section className={styles['main-header']}>
       <h1>Welcome back, {userName}</h1>
       <div className={styles['header-actions']}>
-        <Link 
-            to="/join-meeting"
-            state={{ userName: userName }}
+        <button 
             className={`${styles.btn} ${styles['btn--primary']}`}
-            style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }} 
+            onClick={() => setIsModalOpen(true)}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }} 
         >
           <svg
             width="24"
@@ -54,7 +68,7 @@ const Header = ({ userName }: HeaderProps) => {
             />
           </svg>
           <span>New Meeting</span>
-        </Link>
+        </button>
 
         <form className={styles['search-wrapper']} onSubmit={onFormSubmit}>
           <div className={styles['search-bar']}>
@@ -101,6 +115,11 @@ const Header = ({ userName }: HeaderProps) => {
           </button>
         </form>
       </div>
+      <CreateMeetingModal 
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSubmit={handleCreateMeetingSubmit}
+      />
     </section>
   );
 }
