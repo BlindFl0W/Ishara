@@ -14,8 +14,14 @@ import java.time.OffsetDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class MeetingParticipantResponse {
+    private Long participantId;
     private UserSummaryResponse user;
     private ParticipantRole role;
     private OffsetDateTime joinedAt;
     private OffsetDateTime leftAt;
+    // Real-time media state
+    private boolean audioEnabled;
+    private boolean videoEnabled;
+    private boolean screenSharing;
+    private boolean handRaised;
 }

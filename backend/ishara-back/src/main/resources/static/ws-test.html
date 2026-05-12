@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Ishara — WebSocket/STOMP Test Console</title>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f0f1a; color: #e0e0e0; padding: 24px; }
+        h1 { color: #7c5cfc; margin-bottom: 8px; font-size: 1.5rem; }
+        h2 { color: #a78bfa; font-size: 1rem; margin: 16px 0 8px; border-bottom: 1px solid #2a2a3d; padding-bottom: 4px; }
+        .subtitle { color: #888; font-size: 0.85rem; margin-bottom: 20px; }
+        .grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+        .panel { background: #1a1a2e; border: 1px solid #2a2a3d; border-radius: 10px; padding: 16px; }
+        label { display: block; font-size: 0.8rem; color: #999; margin-bottom: 4px; margin-top: 10px; }
+        input, select { width: 100%; padding: 8px 10px; background: #0f0f1a; border: 1px solid #333; border-radius: 6px; color: #e0e0e0; font-size: 0.85rem; }
+        input:focus { outline: none; border-color: #7c5cfc; }
+        button { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600; margin: 4px 4px 4px 0; transition: all 0.15s; }
+        button:hover { transform: translateY(-1px); }
+        .btn-primary { background: #7c5cfc; color: white; }
+        .btn-danger { background: #ef4444; color: white; }
+        .btn-success { background: #10b981; color: white; }
+        .btn-warning { background: #f59e0b; color: #111; }
+        .btn-info { background: #3b82f6; color: white; }
+        .btn-secondary { background: #374151; color: #e0e0e0; }
+        button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+        #log { background: #0a0a14; border: 1px solid #222; border-radius: 8px; padding: 12px; height: 520px; overflow-y: auto; font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 0.78rem; line-height: 1.6; }
+        .log-connect { color: #10b981; }
+        .log-disconnect { color: #ef4444; }
+        .log-send { color: #f59e0b; }
+        .log-receive { color: #60a5fa; }
+        .log-error { color: #f87171; font-weight: bold; }
+        .log-info { color: #888; }
+        .status { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+        .status-connected { background: #064e3b; color: #34d399; }
+        .status-disconnected { background: #450a0a; color: #fca5a5; }
+        .actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+        .section { margin-bottom: 14px; }
+        .flex-row { display: flex; gap: 8px; align-items: end; }
+        .flex-row input { flex: 1; }
+        textarea { width: 100%; padding: 8px 10px; background: #0f0f1a; border: 1px solid #333; border-radius: 6px; color: #e0e0e0; font-size: 0.85rem; resize: vertical; min-height: 60px; font-family: inherit; }
+    </style>
+</head>
+<body>
+
+<h1>🔌 Ishara — WebSocket/STOMP Test Console</h1>
+<p class="subtitle">Test real-time meeting features: signaling, chat, media state, hand raise</p>
+
+<div class="grid">
+    <!-- LEFT PANEL: Controls -->
+    <div>
+        <div class="panel section">
+            <h2>1️⃣ Connection</h2>
+            <label>JWT Token</label>
+            <textarea id="token" rows="3" placeholder="Paste your access token here (without 'Bearer ' prefix)"></textarea>
+            <label>WebSocket URL</label>
+            <input id="wsUrl" value="ws://localhost:8080/ws" />
+            <div style="margin-top: 12px;">
+                <span>Status: </span>
+                <span id="status" class="status status-disconnected">Disconnected</span>
+            </div>
+            <div class="actions">
+                <button id="btnConnect" class="btn-primary" onclick="connect()">Connect</button>
+                <button id="btnDisconnect" class="btn-danger" onclick="disconnect()" disabled>Disconnect</button>
+            </div>
+        </div>
+
+        <div class="panel section">
+            <h2>2️⃣ Meeting</h2>
+            <label>Meeting Code</label>
+            <input id="meetingCode" placeholder="e.g. ABC-123-DEF" />
+            <div class="actions">
+                <button class="btn-success" onclick="joinMeeting()" id="btnJoin" disabled>Join Meeting</button>
+                <button class="btn-danger" onclick="leaveMeeting()" id="btnLeave" disabled>Leave Meeting</button>
+            </div>
+        </div>
+
+        <div class="panel section">
+            <h2>3️⃣ Chat</h2>
+            <div class="flex-row">
+                <input id="chatMsg" placeholder="Type a message..." />
+                <button class="btn-info" onclick="sendChat()" id="btnChat" disabled>Send</button>
+            </div>
+        </div>
+
+        <div class="panel section">
+            <h2>4️⃣ Media & Actions</h2>
+            <div class="actions">
+                <button class="btn-secondary" onclick="toggleMedia('audio')" id="btnAudio" disabled>🎤 Toggle Mic</button>
+                <button class="btn-secondary" onclick="toggleMedia('video')" id="btnVideo" disabled>📷 Toggle Cam</button>
+                <button class="btn-secondary" onclick="toggleMedia('screen')" id="btnScreen" disabled>🖥️ Screen Share</button>
+                <button class="btn-warning" onclick="toggleHand()" id="btnHand" disabled>✋ Raise Hand</button>
+            </div>
+        </div>
+
+        <div class="panel section">
+            <h2>5️⃣ WebRTC Signal (test relay)</h2>
+            <label>Target User ID</label>
+            <input id="targetUserId" type="number" placeholder="e.g. 1" />
+            <div class="actions">
+                <button class="btn-info" onclick="sendTestSignal()" id="btnSignal" disabled>Send Fake Offer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT PANEL: Log -->
+    <div class="panel">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h2 style="margin: 0; border: none; padding: 0;">📋 Event Log</h2>
+            <button class="btn-secondary" onclick="clearLog()" style="font-size: 0.7rem;">Clear</button>
+        </div>
+        <div id="log"></div>
+    </div>
+</div>
+
+<script>
+    let stompClient = null;
+    let connected = false;
+    let audioOn = true, videoOn = true, screenOn = false;
+
+    // ── Logging ──────────────────────────────────────────────────────────────
+    function log(msg, cls = 'log-info') {
+        const el = document.getElementById('log');
+        const time = new Date().toLocaleTimeString();
+        el.innerHTML += `<div class="${cls}"><span style="color:#555">[${time}]</span> ${msg}</div>`;
+        el.scrollTop = el.scrollHeight;
+    }
+    function clearLog() { document.getElementById('log').innerHTML = ''; }
+
+    // ── Connection ───────────────────────────────────────────────────────────
+    function connect() {
+        const token = document.getElementById('token').value.trim();
+        const url = document.getElementById('wsUrl').value.trim();
+
+        if (!token) { log('❌ Please paste a JWT token first', 'log-error'); return; }
+
+        log(`Connecting to ${url}...`);
+
+        stompClient = new StompJs.Client({
+            brokerURL: url,
+
+            // Send JWT as a STOMP header on CONNECT
+            connectHeaders: {
+                'Authorization': 'Bearer ' + token
+            },
+
+            // Reconnect every 5 seconds on disconnect
+            reconnectDelay: 5000,
+
+            // Debug logging (optional — shows all STOMP frames)
+            // debug: function (str) { log(`[STOMP] ${str}`, 'log-info'); },
+
+            onConnect: function (frame) {
+                connected = true;
+                updateUI();
+                log('✅ CONNECTED to STOMP broker', 'log-connect');
+                log(`   Server: ${frame.headers['server'] || 'n/a'}, Session: ${frame.headers['session'] || 'n/a'}`, 'log-info');
+            },
+
+            onStompError: function (frame) {
+                log(`❌ STOMP error: ${frame.headers['message']}`, 'log-error');
+                if (frame.body) log(`   Body: ${frame.body}`, 'log-error');
+            },
+
+            onWebSocketError: function (event) {
+                log(`❌ WebSocket error — check if server is running`, 'log-error');
+            },
+
+            onDisconnect: function () {
+                connected = false;
+                updateUI();
+                log('🔌 Disconnected', 'log-disconnect');
+            },
+
+            onWebSocketClose: function (event) {
+                connected = false;
+                updateUI();
+                log(`🔌 WebSocket closed (code: ${event.code}, reason: ${event.reason || 'none'})`, 'log-disconnect');
+            }
+        });
+
+        stompClient.activate();
+    }
+
+    function disconnect() {
+        if (stompClient) {
+            stompClient.deactivate();
+            stompClient = null;
+        }
+        connected = false;
+        updateUI();
+    }
+
+    // ── Meeting ──────────────────────────────────────────────────────────────
+    function getCode() {
+        const code = document.getElementById('meetingCode').value.trim();
+        if (!code) { log('❌ Enter a meeting code first', 'log-error'); return null; }
+        return code;
+    }
+
+    function joinMeeting() {
+        const code = getCode(); if (!code) return;
+
+        // Subscribe to meeting event channels
+        stompClient.subscribe(`/topic/meeting/${code}/events`, function (msg) {
+            const event = JSON.parse(msg.body);
+            log(`📡 EVENT [${event.type}] from ${event.username}: ${JSON.stringify(event.data)}`, 'log-receive');
+        });
+
+        stompClient.subscribe(`/topic/meeting/${code}/chat`, function (msg) {
+            const chat = JSON.parse(msg.body);
+            log(`💬 CHAT [${chat.senderName}]: ${chat.message}`, 'log-receive');
+        });
+
+        // Subscribe to private signal queue (for WebRTC signals targeted at this user)
+        stompClient.subscribe('/user/queue/meeting/signal', function (msg) {
+            const signal = JSON.parse(msg.body);
+            log(`🔒 SIGNAL [${signal.type}] from userId=${signal.senderUserId}: ${JSON.stringify(signal.payload)}`, 'log-receive');
+        });
+
+        // Subscribe to private error queue
+        stompClient.subscribe('/user/queue/errors', function (msg) {
+            const err = JSON.parse(msg.body);
+            log(`❌ SERVER ERROR: ${err.error}`, 'log-error');
+        });
+
+        // Send join message
+        stompClient.publish({ destination: `/app/meeting/${code}/join`, body: '{}' });
+        log(`➡️ JOIN sent to /app/meeting/${code}/join`, 'log-send');
+
+        document.getElementById('btnLeave').disabled = false;
+        document.getElementById('btnChat').disabled = false;
+        document.getElementById('btnAudio').disabled = false;
+        document.getElementById('btnVideo').disabled = false;
+        document.getElementById('btnScreen').disabled = false;
+        document.getElementById('btnHand').disabled = false;
+        document.getElementById('btnSignal').disabled = false;
+    }
+
+    function leaveMeeting() {
+        const code = getCode(); if (!code) return;
+        stompClient.publish({ destination: `/app/meeting/${code}/leave`, body: '{}' });
+        log(`➡️ LEAVE sent to /app/meeting/${code}/leave`, 'log-send');
+    }
+
+    // ── Chat ─────────────────────────────────────────────────────────────────
+    function sendChat() {
+        const code = getCode(); if (!code) return;
+        const msg = document.getElementById('chatMsg').value.trim();
+        if (!msg) return;
+        stompClient.publish({
+            destination: `/app/meeting/${code}/chat`,
+            body: JSON.stringify({ message: msg })
+        });
+        log(`➡️ CHAT sent: "${msg}"`, 'log-send');
+        document.getElementById('chatMsg').value = '';
+    }
+
+    // ── Media State ──────────────────────────────────────────────────────────
+    function toggleMedia(type) {
+        const code = getCode(); if (!code) return;
+        let body = {};
+        if (type === 'audio') { audioOn = !audioOn; body = { audioEnabled: audioOn }; }
+        if (type === 'video') { videoOn = !videoOn; body = { videoEnabled: videoOn }; }
+        if (type === 'screen') { screenOn = !screenOn; body = { screenSharing: screenOn }; }
+
+        stompClient.publish({
+            destination: `/app/meeting/${code}/media-state`,
+            body: JSON.stringify(body)
+        });
+        log(`➡️ MEDIA STATE sent: ${JSON.stringify(body)}`, 'log-send');
+    }
+
+    // ── Hand Raise ───────────────────────────────────────────────────────────
+    function toggleHand() {
+        const code = getCode(); if (!code) return;
+        stompClient.publish({ destination: `/app/meeting/${code}/hand-raise`, body: '{}' });
+        log(`➡️ HAND RAISE toggled`, 'log-send');
+    }
+
+    // ── Signal Relay ─────────────────────────────────────────────────────────
+    function sendTestSignal() {
+        const code = getCode(); if (!code) return;
+        const targetId = parseInt(document.getElementById('targetUserId').value);
+        if (!targetId) { log('❌ Enter a target user ID', 'log-error'); return; }
+
+        const signal = {
+            type: 'OFFER',
+            targetUserId: targetId,
+            payload: { sdp: 'fake-sdp-offer-for-testing-' + Date.now() }
+        };
+        stompClient.publish({
+            destination: `/app/meeting/${code}/signal`,
+            body: JSON.stringify(signal)
+        });
+        log(`➡️ SIGNAL [OFFER] sent to userId=${targetId}`, 'log-send');
+    }
+
+    // ── UI State ─────────────────────────────────────────────────────────────
+    function updateUI() {
+        const statusEl = document.getElementById('status');
+        statusEl.textContent = connected ? 'Connected' : 'Disconnected';
+        statusEl.className = `status ${connected ? 'status-connected' : 'status-disconnected'}`;
+
+        document.getElementById('btnConnect').disabled = connected;
+        document.getElementById('btnDisconnect').disabled = !connected;
+        document.getElementById('btnJoin').disabled = !connected;
+
+        if (!connected) {
+            ['btnLeave','btnChat','btnAudio','btnVideo','btnScreen','btnHand','btnSignal']
+                .forEach(id => document.getElementById(id).disabled = true);
+        }
+    }
+
+    // Enter key sends chat
+    document.getElementById('chatMsg').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') sendChat();
+    });
+</script>
+
+</body>
+</html>

@@ -1,102 +1,114 @@
 package com.ss.isharaback.controller;
 
 import com.ss.isharaback.dto.meeting.*;
+import com.ss.isharaback.dto.meeting.signal.ChatMessageResponse;
+import com.ss.isharaback.dto.meeting.signal.IceServerConfig;
+import com.ss.isharaback.dto.participant.MeetingParticipantResponse;
 import com.ss.isharaback.dto.response.ApiResponse;
-import com.ss.isharaback.dto.webrtc.ParticipantInfo;
 import com.ss.isharaback.service.MeetingService;
-import com.ss.isharaback.service.WebRTCSignalingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * REST controller for meeting lifecycle management.
+ * Real-time signaling (STOMP) is handled by {@link MeetingSignalingController}.
+ */
 @RestController
 @RequestMapping("/api/meetings")
 @RequiredArgsConstructor
+@PreAuthorize("isAuthenticated()")
 public class MeetingController {
 
     private final MeetingService meetingService;
-    private final WebRTCSignalingService signalingService;
 
-    /**
-     * Create instant meeting
-     */
+    @Value("${meeting.ice-servers.stun-urls:stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}")
+    private String stunUrls;
+
+    // ── Creation ──────────────────────────────────────────────────────────────
+
     @PostMapping("/instant")
-    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<MeetingCreatedResponse>> createInstantMeeting(
-            @Valid @RequestBody CreateInstantMeetingRequest request
-    ) {
+            @Valid @RequestBody CreateInstantMeetingRequest request) {
         MeetingCreatedResponse response = meetingService.createInstantMeeting(request);
-        return ResponseEntity.ok(ApiResponse.success("Meeting created successfully", response));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Meeting created", response));
     }
 
-    /**
-     * Create a scheduled meeting
-     */
     @PostMapping("/scheduled")
-    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<MeetingCreatedResponse>> createScheduledMeeting(
-            @Valid @RequestBody CreateScheduledMeetingRequest request
-    ) {
+            @Valid @RequestBody CreateScheduledMeetingRequest request) {
         MeetingCreatedResponse response = meetingService.createScheduledMeeting(request);
-        return ResponseEntity.ok(ApiResponse.success("Meeting scheduled successfully", response));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Scheduled meeting created", response));
     }
 
-    /**
-     * Start a scheduled meeting
-     */
-    @PostMapping("/{meetingCode}/start")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Void>> startScheduledMeeting(
-            @PathVariable String meetingCode
-    ) {
-        meetingService.startScheduledMeeting(meetingCode);
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
+
+    @PostMapping("/{code}/start")
+    public ResponseEntity<ApiResponse<Void>> startMeeting(@PathVariable String code) {
+        meetingService.startScheduledMeeting(code);
         return ResponseEntity.ok(ApiResponse.success("Meeting started", null));
     }
 
-    /**
-     * Get a meeting by code
-     */
-    @GetMapping("/{meetingCode}")
-    public ResponseEntity<ApiResponse<MeetingCreatedResponse>> getMeeting(
-            @PathVariable String meetingCode
-    ) {
-        var meeting = meetingService.getMeetingByCode(meetingCode);
-        MeetingCreatedResponse response = MeetingCreatedResponse.builder()
-                .meetingId(meeting.getId())
-                .meetingCode(meeting.getMeetingCode())
-                .title(meeting.getTitle())
-                .hostName(meeting.getHost().getUsername())
-                .type(meeting.getType().toString())
-                .scheduledStartTime(meeting.getStartTime())
-                .build();
-
-        return ResponseEntity.ok(ApiResponse.success(response));
+    @PostMapping("/{code}/end")
+    public ResponseEntity<ApiResponse<Void>> endMeeting(@PathVariable String code) {
+        meetingService.endMeeting(code);
+        return ResponseEntity.ok(ApiResponse.success("Meeting ended", null));
     }
 
-    /**
-     * Get active participants in a meeting
-     */
-    @GetMapping("/{meetingCode}/participants")
-    public ResponseEntity<ApiResponse<List<ParticipantInfo>>> getParticipants(
-            @PathVariable String meetingCode
-    ) {
-        List<ParticipantInfo> participants = signalingService.getParticipants(meetingCode);
+    // ── Queries ───────────────────────────────────────────────────────────────
+
+    @GetMapping("/{code}")
+    public ResponseEntity<ApiResponse<MeetingDetailResponse>> getMeeting(
+            @PathVariable String code) {
+        MeetingDetailResponse detail = meetingService.getMeetingDetail(code);
+        return ResponseEntity.ok(ApiResponse.success(detail));
+    }
+
+    @GetMapping("/{code}/participants")
+    public ResponseEntity<ApiResponse<List<MeetingParticipantResponse>>> getParticipants(
+            @PathVariable String code) {
+        List<MeetingParticipantResponse> participants = meetingService.getActiveParticipants(code);
         return ResponseEntity.ok(ApiResponse.success(participants));
     }
 
+    @GetMapping("/{code}/chat")
+    public ResponseEntity<ApiResponse<List<ChatMessageResponse>>> getChatHistory(
+            @PathVariable String code) {
+        List<ChatMessageResponse> chats = meetingService.getMeetingChatHistory(code);
+        return ResponseEntity.ok(ApiResponse.success(chats));
+    }
+
+    @GetMapping("/my")
+    public ResponseEntity<ApiResponse<List<MeetingResponse>>> getMyMeetings() {
+        List<MeetingResponse> meetings = meetingService.getUserMeetings();
+        return ResponseEntity.ok(ApiResponse.success(meetings));
+    }
+
+    // ── WebRTC Support ────────────────────────────────────────────────────────
+
     /**
-     * End meeting (host only)
+     * Returns ICE server configuration to the client.
+     * Centralized here so TURN credentials can be rotated without a frontend
+     * deploy.
      */
-    @PostMapping("/{meetingCode}/end")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Void>> endMeeting(
-            @PathVariable String meetingCode
-    ) {
-        meetingService.endMeeting(meetingCode);
-        return ResponseEntity.ok(ApiResponse.success("Meeting ended successfully", null));
+    @GetMapping("/ice-servers")
+    public ResponseEntity<ApiResponse<List<IceServerConfig>>> getIceServers() {
+        List<IceServerConfig> servers = new ArrayList<>();
+        // Add Google public STUN servers (free, no credentials needed)
+        for (String url : stunUrls.split(",")) {
+            servers.add(IceServerConfig.builder()
+                    .urls(url.trim())
+                    .build());
+        }
+        return ResponseEntity.ok(ApiResponse.success(servers));
     }
 }

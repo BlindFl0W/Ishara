@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import LobbyHeader from "./components/LobbyHeader/LobbyHeader";
 import VideoPreview from "./components/VideoPreview/VideoPreview";
 import JoinSettings from "./components/JoinSettings/JoinSettings";
@@ -34,8 +34,9 @@ export default function JoinMeeting() {
   const location = useLocation();
 
   // --- Initial State Logic ---
-  const initialName = location.state?.userName || "Ba";
-  const meetingCode = location.state?.meetingCode || "";
+  const { code } = useParams<{code: string}>();
+  const initialName = location.state?.userName || "";
+  const meetingCode = code || "";
 
   // --- State ---
   const {

@@ -55,8 +55,13 @@ public class SecurityConfig {
                         // Health check endpoints
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
 
-                        // WebSocket endpoints
-                        .requestMatchers("/ws/**").permitAll()
+                        // WebSocket handshake must be permitted at HTTP level.
+                        // Actual authentication is enforced at the STOMP layer by
+                        // WebSocketAuthInterceptor (validates JWT on every CONNECT frame).
+                        .requestMatchers("/ws", "/ws/**", "/ws-sockjs", "/ws-sockjs/**").permitAll()
+
+                        // WebSocket test console (development only — remove in production)
+                        .requestMatchers("/ws-test.html").permitAll()
 
                         // User endpoints
                         .requestMatchers(HttpMethod.GET, "/api/users/**").authenticated()
@@ -104,9 +109,8 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(
-                "http://localhost:5173"
-        ));
+        // Allow all origins in dev. Restrict to specific domains in production.
+        configuration.setAllowedOriginPatterns(List.of("*"));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setExposedHeaders(Arrays.asList("Authorization", "X-Total-Count"));

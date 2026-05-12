@@ -64,13 +64,12 @@ const JoinSettings = ({
       </div>
 
       <Link
-        to={isJoinDisabled ? "#" : "/meeting-room"}
+        to={isJoinDisabled ? "#" : `/meeting/${meetingCode}`}
         state={{
-          userName: displayName, // Passes the (possibly edited) name
-          meetingCode: meetingCode,
+          userName: displayName,
           micOn: isAudioEnabled,
           camOn: isVideoEnabled,
-        }} /* ⬅️ Sending data to next page */
+        }}
         className={`btn btn--primary ${styles["btn--full"]} ${
           isJoinDisabled ? styles["disabled-link"] : ""
         }`}

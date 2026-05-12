@@ -2,9 +2,9 @@ spring:
   application:
     name: ishara-back
   datasource:
-    url: ${SPRING_DATASOURCE_URL}
-    username: ${SPRING_DATASOURCE_USERNAME}
-    password: ${SPRING_DATASOURCE_PASSWORD}
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASS}
 
     # HikariCP Connection Pool Configuration
     hikari:
@@ -43,15 +43,27 @@ spring:
           plan_cache_max_size: 2048
           fail_on_pagination_over_collection_fetch: true
 
+  servlet:
+    multipart:
+      max-file-size: 500MB
+      max-request-size: 500MB
+
 # Logging Configuration
 logging:
   level:
     root: INFO
     com.ss: DEBUG
-    org.hibernate.SQL: DEBUG
-    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
-    org.springframework.jdbc.core: DEBUG
-    com.zaxxer.hikari: DEBUG
+    org.hibernate.SQL: WARN
+    org.hibernate.type.descriptor.sql.BasicBinder: WARN
+    org.springframework.jdbc.core: WARN
+    com.zaxxer.hikari: WARN
+    # WebSocket / STOMP debugging
+    org.springframework.web.socket: DEBUG
+    org.springframework.messaging.simp: DEBUG
+    org.springframework.web.socket.server.support: DEBUG
+    # Security debugging
+    org.springframework.security.web: DEBUG
+    org.springframework.security.web.cors: DEBUG
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
     file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
@@ -61,10 +73,21 @@ server:
   port: 8080
   compression:
     enabled: true
+  # HTTP/2 is disabled because WebSocket uses the HTTP/1.1 Upgrade mechanism
+  # which is incompatible with HTTP/2 on plain HTTP (no TLS).
+  # Re-enable only when deploying with HTTPS/TLS in production.
   http2:
-    enabled: true
+    enabled: false
 
 jwt:
   secret: +r18ZYe5Z2L2QeFhXolsGNyjljK1H7KScjAmbSsuABba/JAZnWGDoI8wim2QSRSlizzlcf/vZ+Z6B5dIxv44/A==
   expiration: 86400000  # 24 hours
   refresh-expiration: 604800000  # 7 days
+
+# Meeting & WebRTC Configuration
+meeting:
+  default-max-participants: 10      # WebRTC mesh works well up to ~10 peers
+  # Comma-separated STUN URLs served to clients via GET /api/meetings/ice-servers.
+  # Add TURN server URLs here for production (e.g. turn:myserver.com:3478).
+  ice-servers:
+    stun-urls: stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302

@@ -2,7 +2,7 @@ import axios, { AxiosError, type AxiosInstance, type AxiosResponse, type Interna
 import type {ApiResponse, ErrorResponse} from '../types/api.types';
 import type {AuthResponse} from "../types/auth.types.ts";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 class ApiClient {
   private readonly client: AxiosInstance;
@@ -114,7 +114,8 @@ class ApiClient {
           }
         }
 
-        return Promise.reject(error);
+        const message = error.response?.data?.message ?? 'An unexpected error occurred';
+        return Promise.reject(new Error(message));
       }
     );
   }
@@ -159,6 +160,13 @@ class ApiClient {
 
   async patch<T>(url: string, data?: unknown): Promise<ApiResponse<T>> {
     const response: AxiosResponse<ApiResponse<T>> = await this.client.patch(url, data);
+    return response.data;
+  }
+
+  async uploadFile<T>(url: string, formData: FormData): Promise<ApiResponse<T>> {
+    const response: AxiosResponse<ApiResponse<T>> = await this.client.post(url, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
     return response.data;
   }
 

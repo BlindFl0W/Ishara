@@ -1,6 +1,6 @@
 package com.ss.isharaback.dto.meeting;
 
-import jakarta.validation.constraints.Future;
+import com.ss.isharaback.model.MeetingSettings;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -25,4 +25,7 @@ public class CreateScheduledMeetingRequest {
 
     private OffsetDateTime scheduledStartTime;
     private OffsetDateTime scheduledEndTime;
+
+    /** Optional — defaults applied server-side if null. */
+    private MeetingSettings settings;
 }

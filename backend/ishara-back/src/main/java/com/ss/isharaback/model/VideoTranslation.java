@@ -1,0 +1,75 @@
+package com.ss.isharaback.model;
+
+import com.ss.isharaback.model.base.BaseEntity;
+import com.ss.isharaback.model.enums.TranslationStatus;
+import jakarta.persistence.*;
+import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.util.List;
+
+@Entity
+@Table(
+        name = "video_translations",
+        indexes = {
+                @Index(name = "idx_translations_user_id", columnList = "user_id")
+        }
+)
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class VideoTranslation extends BaseEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User uploader;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "source_sign_language", referencedColumnName = "code", nullable = false)
+    private Language sourceSignLanguage;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "target_spoken_language", referencedColumnName = "code", nullable = false)
+    private Language targetSpokenLanguage;
+
+    @Column(name = "video_title", length = 255)
+    private String videoTitle;
+
+    @Column(name = "video_path", length = 255)
+    private String videoPath;
+
+    @Column(name = "translated_text", columnDefinition = "TEXT")
+    private String translatedText;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "glosses", columnDefinition = "jsonb")
+    private List<String> glosses;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 20, nullable = false)
+    @Builder.Default
+    private TranslationStatus status = TranslationStatus.PENDING;
+
+    @Column(name = "error_message", columnDefinition = "TEXT")
+    private String errorMessage;
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof VideoTranslation)) return false;
+        VideoTranslation that = (VideoTranslation) o;
+        return id != null && id.equals(that.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
+}
