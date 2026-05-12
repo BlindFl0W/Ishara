@@ -19,7 +19,9 @@ public class TranslationResponse {
     private String translatedText;
     private List<String> glosses;
     private String sourceLanguageName;
+    private String sourceLanguageCode;
     private String targetLanguageName;
+    private String targetLanguageCode;
     private String videoTitle;
     private OffsetDateTime createdAt;
     private String errorMessage;

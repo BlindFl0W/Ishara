@@ -4,6 +4,7 @@ import io.jsonwebtoken.*;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SignatureException;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
@@ -28,6 +29,22 @@ public class JwtTokenProvider {
 
     @Value("${jwt.refresh-expiration}")
     private long jwtRefreshExpirationMs;
+
+    @PostConstruct
+    private void validateSecret() {
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalStateException(
+                    "JWT_SECRET is not configured. Set the JWT_SECRET environment variable.");
+        }
+        try {
+            byte[] keyBytes = Decoders.BASE64.decode(jwtSecret);
+            Keys.hmacShaKeyFor(keyBytes);
+        } catch (Exception e) {
+            throw new IllegalStateException("JWT_SECRET is invalid: " + e.getMessage(), e);
+        }
+        log.info("JWT secret validated successfully");
+    }
+
 
     /**
      * Generate JWT access token from Authentication

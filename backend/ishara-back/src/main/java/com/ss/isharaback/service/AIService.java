@@ -3,16 +3,25 @@ package com.ss.isharaback.service;
 import com.ss.isharaback.dto.translation.AITranslationResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
 @Service
 @Slf4j
 public class AIService {
-    public AITranslationResult translate(MultipartFile video, String sourceLanguageCode, String targetLanguageCode) {
-        log.info("MockAIService: simulating translation for file='{}', {}->{}",
-                video.getOriginalFilename(), sourceLanguageCode, targetLanguageCode);
+
+    /**
+     * Translates a sign language video to text.
+     * Accepts a MinIO object key (or pre-signed URL) to locate the video.
+     *
+     * @param videoObjectKey the MinIO object key for the video
+     * @param sourceLanguageCode source sign language code
+     * @param targetLanguageCode target spoken language code
+     * @return the translation result
+     */
+    public AITranslationResult translate(String videoObjectKey, String sourceLanguageCode, String targetLanguageCode) {
+        log.info("MockAIService: simulating translation for video='{}', {}->{}",
+                videoObjectKey, sourceLanguageCode, targetLanguageCode);
 
         simulateProcessingDelay();
 
@@ -29,5 +38,6 @@ public class AIService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+//        throw new RuntimeException("Simulated AI processing error");
     }
 }
