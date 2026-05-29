@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   postgres:
     image: postgres:18-alpine
@@ -59,7 +57,7 @@ services:
 
   backend:
     build:
-      context: .
+      context: ./backend/ishara-back
       dockerfile: Dockerfile
     container_name: spring-backend
     environment:
