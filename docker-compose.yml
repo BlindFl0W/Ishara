@@ -81,6 +81,21 @@ services:
     networks:
       - backend-network
 
+  frontend:
+    build:
+      context: ./frontend/ishara-front
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_WS_URL: ws://localhost/ws
+    container_name: ishara-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - backend-network
+
 volumes:
   postgres-data:
   minio-data:
