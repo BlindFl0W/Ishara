@@ -63,6 +63,10 @@ public class SecurityConfig {
                         // WebSocket test console (development only — remove in production)
                         .requestMatchers("/ws-test.html").permitAll()
 
+                        // Internal backend callbacks
+                        .requestMatchers("/internal/**").permitAll()
+
+
                         // User endpoints
                         .requestMatchers(HttpMethod.GET, "/api/users/**").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/users/**").authenticated()
