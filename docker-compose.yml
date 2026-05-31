@@ -47,6 +47,7 @@ services:
       - "15672:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
     networks:
       - backend-network
     healthcheck:
@@ -69,6 +70,7 @@ services:
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
       SPRING_RABBITMQ_HOST: rabbitmq
       JWT_SECRET: ${JWT_SECRET}
+      WORKER_SECRET: ${WORKER_SECRET}
     ports:
       - "8080:8080"
     depends_on:
@@ -80,6 +82,7 @@ services:
         condition: service_healthy
     networks:
       - backend-network
+
 
   frontend:
     build:
@@ -95,6 +98,7 @@ services:
       - backend
     networks:
       - backend-network
+
 
 volumes:
   postgres-data:
