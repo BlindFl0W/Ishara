@@ -215,6 +215,24 @@ All endpoints require authentication (`@PreAuthorize("isAuthenticated()")`).
 }
 ```
 
+### Internal Callback (For Python Worker)
+
+Exposed for the Python Celery worker to submit translation results back to Spring Boot.
+
+| Method | Path | Auth | Request Body | Response Data | Notes |
+|--------|------|------|-------------|---------------|-------|
+| `POST` | `/internal/translations/{id}/complete` | Header: `X-Worker-Secret` | `TranslationCallback` | `ApiResponse<Void>` | Processes callback status, updates DB, and dispatches WebSocket notification. |
+
+**`TranslationCallback`**:
+```json
+{
+  "status": "COMPLETED | FAILED",
+  "translatedText": "string (optional, predicted Arabic sentence)",
+  "glosses": ["string (optional, predicted gloss sequence)"],
+  "errorMessage": "string (optional, present if status is FAILED)"
+}
+```
+
 ---
 
 ## Languages (`/api/languages`)

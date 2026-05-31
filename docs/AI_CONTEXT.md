@@ -45,8 +45,10 @@
 5. **RabbitMQ publish after commit**: `TransactionSynchronizationManager.registerSynchronization()` ensures messages are only published after the DB transaction commits.
 6. **WebSocket auth**: JWT validated on STOMP CONNECT frame via `WebSocketAuthInterceptor`. User ID cached in session attributes.
 7. **Lazy loading everywhere**: All `@ManyToOne` and `@OneToMany` use `FetchType.LAZY`.
+8. **Python Worker Async Pattern**: Spring Boot publishes jobs to RabbitMQ using Celery v1 protocol format. Python Celery worker processes them asynchronously and POSTs results back to `/internal/translations/{id}/complete` callback endpoint.
 
 ### Frontend
+
 
 1. **Page-based structure**: Each page is a folder under `pages/` with its own components subdirectory.
 2. **Contexts for shared state**: `LanguageContext`, `TranslationContext`, `MeetingMediaProvider`.
@@ -71,6 +73,8 @@
 | **Entity equals/hashCode** | Uses ID-based equality with `getClass().hashCode()` — standard Hibernate pattern for detached entities. |
 | **STOMP user addressing** | `convertAndSendToUser()` uses email as the principal name (from JWT subject). |
 | **Transaction boundaries** | `@Transactional` on service methods. Controllers are NOT transactional. |
+| **Worker Callback Auth** | The `/internal/**` callback endpoint is protected by `X-Worker-Secret` header, configured via `WORKER_SECRET` env var. |
+
 
 ---
 

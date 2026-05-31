@@ -105,18 +105,22 @@ Translates the predicted sign language gloss sequences (e.g. "انا ذهاب س
 ## Integration Architecture
 
 ```
-┌────────────────────────┐              ┌────────────────────────┐
-│                        │   HTTP POST  │                        │
-│   Spring Boot Backend  ├─────────────►│   Python AI Service    │
-│                        │ (presigned)  │   (Flask / FastAPI)    │
-│  - Storage (MinIO)     │◄─────────────┤                        │
-│  - Message Queue (RMQ) │  JSON Result │  - MediaPipe Extract   │
-│                        │              │  - Model Inference     │
-└────────────────────────┘              └────────────────────────┘
+┌────────────────────────┐                   ┌────────────────────────┐
+│                        │   RabbitMQ Queue  │                        │
+│   Spring Boot Backend  ├──────────────────►│  Python Celery Worker  │
+│                        │ (Celery v1 Msg)   │                        │
+│  - Storage (MinIO)     │                   │  - MediaPipe Extract   │
+│  - WebSockets (STOMP)  │◄──────────────────┤  - Model Inference     │
+└───────────▲────────────┘    HTTP POST      └────────────────────────┘
+            │               Callback with
+            │              Translated Text
+            └───────────────────────────────┘
 ```
 
 1. **Current (Demo State)**: Standalone Streamlit interface (`ai/demo/app.py`) accepting camera uploads or sample videos, running local CPU/GPU PyTorch inference, and rendering overlays.
-2. **Target (Production State)**:
-  * The Java Spring Boot backend issues a 1-hour pre-signed video URL from MinIO.
-  * The Java backend publishes a message to RabbitMQ.
-  * A Python-based microservice (FastAPI or Flask wrapper) processes the job: downloads the video via URL, runs pipeline inference, and returns the result `{"translatedText": "...", "glosses": [...]}` to Spring Boot to notify the client.
+2. **Production State**:
+  * The Java Spring Boot backend uploads the video to MinIO.
+  * The Java backend publishes a message formatted in Celery v1 protocol structure to RabbitMQ on the `translation.queue` queue.
+  * The Python Celery worker consumes the message from the queue, runs pipeline inference locally (landmark extraction, model inference), and obtains the result.
+  * The Celery worker POSTs the result (either `COMPLETED` with translated text and glosses or `FAILED` with an error message) to the backend's callback endpoint: `/internal/translations/{id}/complete` using the configured `X-Worker-Secret` header.
+  * The Java backend updates the database and broadcasts the final translation status to the uploader over a WebSocket session.

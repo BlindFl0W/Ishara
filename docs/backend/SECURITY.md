@@ -56,6 +56,7 @@ Request → CorsFilter → JwtAuthenticationFilter → SecurityFilterChain → C
 
 ### `SecurityConfig` — Filter Chain Rules
 - **Public endpoints**: `/api/auth/**`, `/api/languages/**`, `/ws/**`
+- **Internal callback endpoints**: `/internal/**` (bypasses Spring Security JWT filter, secured application-side via header secret)
 - **Protected endpoints**: Everything else under `/api/**`
 - **Session management**: STATELESS (no HTTP sessions)
 - **CSRF**: Disabled (JWT-based, no cookies)
@@ -135,6 +136,12 @@ The backend enforces that users can only modify their own resources:
 - `UserController`: Compares `SecurityUtils.getCurrentUsername()` with the target user's email
 - `VideoTranslationService`: Compares `uploader.email` with the requesting user's email
 - Throws `UnauthorizedException` or `AccessDeniedException` on mismatch
+
+### Worker Callback Authentication
+- **Endpoint**: `/internal/translations/{id}/complete`
+- **Mechanism**: Header-based key authentication.
+- **Header**: `X-Worker-Secret`
+- **Validation**: `TranslationCallbackController` reads the header and compares it against the configured `WORKER_SECRET` property (loaded from the environment). If it does not match or is absent, a `403 Forbidden` response is returned.
 
 ---
 

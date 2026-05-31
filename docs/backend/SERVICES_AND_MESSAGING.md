@@ -43,13 +43,13 @@ All services are annotated with `@Service` and use constructor-based dependency 
 | **1** | **`Client`** | `POST /api/translations` | `VideoTranslationService` | Submits raw video file and language codes. |
 | **2** | **`VideoTranslationService`** | `uploadVideo()` | `MinioStorageService` | Uploads file to MinIO bucket. Returns object key. |
 | **3** | **`VideoTranslationService`** | `save()` | `VideoTranslationRepository` | Creates DB record with `PROCESSING` status. |
-| **4** | **`VideoTranslationService`** | `sendTranslationRequest()` | `RabbitMQ` | Enqueues job payload to `translation.requests` queue. |
+| **4** | **`VideoTranslationService`** | `sendTranslationRequest()` | `RabbitMQ` | Enqueues Celery-wrapped job payload to `translation.queue`. |
 | **5** | **`VideoTranslationService`** | Returns `201 Created` | **`Client`** | Sends immediate response with `TranslationResponse` DTO. |
 
 #### Upload & Queue Pipeline:
 1. **MinIO Upload**: Uploads the raw video using `MinioStorageService.uploadVideo()`.
 2. **Database Record Creation**: Saves a `VideoTranslation` record with the status set to `PROCESSING`.
-3. **RabbitMQ Publishing**: Publishes a `TranslationMessage` containing the translation ID and video path.
+3. **RabbitMQ Publishing**: Publishes a `CeleryMessage` (which wraps a `TranslationMessage` containing the translation ID and video details) using the Celery v1 protocol format.
    > [!IMPORTANT]
    > To prevent race conditions where a message is consumed before the database transaction commits, RabbitMQ publishing is registered via `TransactionSynchronizationManager.registerSynchronization` to execute only `afterCommit()`.
 
@@ -77,34 +77,37 @@ All services are annotated with `@Service` and use constructor-based dependency 
 
 ## Messaging Architecture (RabbitMQ)
 
-The backend uses **RabbitMQ** to decouple HTTP client request threads from long-running AI landmark extraction and model inference.
+The backend uses **RabbitMQ** to decouple HTTP client request threads from long-running AI landmark extraction and model inference by delegating translation jobs to a Python Celery worker.
 
 ### Configuration (`RabbitMQConfig`)
-* **Queue**: `translation.requests` (Durable)
+* **Queue**: `translation.queue` (Durable)
 * **Exchange**: `translation.exchange` (Direct)
-* **Routing Key**: `translation.routing-key`
+* **Routing Key**: `translation.process`
 * Messages are serialized to JSON format using Jackson.
 
 ### Producer (`TranslationProducer`)
-Encapsulates `RabbitTemplate` to publish `TranslationMessage` structures containing:
-* `translationId` (Database primary key)
-* `videoObjectKey` (MinIO location)
-* `sourceLanguageCode` (e.g., "ar-SL")
-* `targetLanguageCode` (e.g., "ar")
-
-### Consumer (`TranslationConsumer`)
-Annotated with `@RabbitListener(queues = "translation.requests")`.
-1. Listens for translation requests.
-2. Invokes `AIService.translate()` passing the file path and codes.
-3. On **success**: Updates database record status to `COMPLETED` and saves `translatedText` and list of `glosses`.
-4. On **failure**: Catches exception, sets status to `FAILED`, and records the `errorMessage` inside the database.
-5. **Real-time Event**: Triggers WebSocket notification (`SimpMessagingTemplate`) pushing the translation result to the user's specific queue: `/user/{email}/queue/translation/status`.
+Encapsulates `RabbitTemplate` to publish translation tasks to RabbitMQ. To communicate with the Celery worker, it wraps a `TranslationMessage` within a `CeleryMessage` (using the Celery v1 protocol format).
+The payload contains:
+* `task`: Task name string (`"ishara_worker.tasks.process_translation"`)
+* `id`: Unique UUID task identifier
+* `kwargs`: The actual translation request parameters (`translationId`, `videoObjectKey`, `sourceLanguageCode`, `targetLanguageCode`)
 
 ---
 
-## External AI Integration (`AIService`)
+## Celery Worker & Callback System
 
-The service communicates with the machine learning models.
-* **Input**: Expects a MinIO object key, source language, and target language.
-* **Mock Implementation**: Simulates processing with a thread sleep and returns mock text (`Hello, how are you?`) and glosses (`[HELLO, HOW, YOU]`).
-* **Production Integration**: Will be updated to call the Python AI microservice (running the Conformer and Gloss-to-Text Transformer models) via a REST API endpoint or a separate RPC message queue.
+Instead of a Java-based consumer, translation jobs are processed by an external Python Celery worker.
+
+### Python Celery Worker
+* Listens on `translation.queue` queue.
+* Runs the AI translation pipeline (MediaPipe landmark extraction, Conformer and Transformer inference).
+* Reports status back to the backend by issuing an HTTP `POST` to the callback endpoint.
+
+### Callback Controller & Service (`TranslationCallbackController` / `TranslationCallbackService`)
+Exposes an internal callback API endpoint `/internal/translations/{id}/complete`:
+1. **Security**: Requires the `X-Worker-Secret` request header, validated against the backend's `WORKER_SECRET` configuration.
+2. **Payload (`TranslationCallback`)**: Receives the translation status, predicted text, glosses list, and error messages.
+3. **Database Update**:
+   - On `COMPLETED`: Sets status to `COMPLETED`, saves `translatedText` and the list of `glosses`.
+   - On `FAILED`: Sets status to `FAILED` and records `errorMessage`.
+4. **Real-time Notification**: Dispatches the updated translation result to the user's specific WebSocket queue `/user/{email}/queue/translation/status` via `SimpMessagingTemplate`.

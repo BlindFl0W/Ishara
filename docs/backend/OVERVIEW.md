@@ -37,6 +37,7 @@ com.ss.isharaback
 │   ├── LanguageController.java     — /api/languages/* (list, filter by type)
 │   ├── MeetingController.java      — /api/meetings/* (CRUD, lifecycle, ICE servers)
 │   ├── MeetingSignalingController.java — STOMP @MessageMapping (join, leave, signal, chat, media)
+│   ├── TranslationCallbackController.java — /internal/translations/* (worker completion callback)
 │   ├── UserController.java         — /api/users/* (profile CRUD, search)
 │   └── VideoTranslationController.java — /api/translations/* (upload, poll, history, retry, delete)
 │
@@ -51,7 +52,7 @@ com.ss.isharaback
 │   ├── response/                   — ApiResponse<T>, PageResponse<T>
 │   ├── signlanguage/               — SignLanguageRequestResponse
 │   ├── summary/                    — CreateSummaryRequest, SummaryResponse
-│   ├── translation/                — TranslationRequest/Response/Message, AITranslationResult
+│   ├── translation/                — CeleryMessage, TranslationCallback, TranslationMessage, TranslationRequest, TranslationResponse
 │   └── user/                       — Registration, Update, ChangePassword, UserResponse
 │
 ├── exception/
@@ -93,13 +94,12 @@ com.ss.isharaback
 │   └── JwtTokenProvider.java       — Token generation, validation, claim extraction
 │
 ├── service/
-│   ├── AIService.java              — Calls external AI endpoint for translation
 │   ├── AuthService.java            — Register, login, refresh, logout, getCurrentUser
 │   ├── LanguageService.java        — Language CRUD, filtered queries
 │   ├── MeetingService.java         — Meeting lifecycle, participants, chat, media state
 │   ├── MinioStorageService.java    — Upload/download/delete videos, bucket management
-│   ├── TranslationConsumer.java    — RabbitMQ @RabbitListener, processes translation jobs
-│   ├── TranslationProducer.java    — RabbitMQ publisher
+│   ├── TranslationCallbackService.java — Processes Celery worker callback results and notifies users
+│   ├── TranslationProducer.java    — RabbitMQ publisher (formats jobs for Celery)
 │   ├── UserService.java            — User CRUD, password change, search
 │   └── VideoTranslationService.java — Translation lifecycle (submit, retry, delete, history)
 │
