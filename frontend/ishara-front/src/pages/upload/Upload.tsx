@@ -371,6 +371,11 @@ export default function Upload() {
                 ))}
               </div>
             )}
+            {result.processingTimeMs != null && (
+              <p className={styles['processing-time']}>
+                ⏱ Processed in {(result.processingTimeMs / 1000).toFixed(1)}s
+              </p>
+            )}
           </div>
         )}
 

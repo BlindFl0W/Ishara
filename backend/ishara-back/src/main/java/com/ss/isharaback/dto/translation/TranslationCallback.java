@@ -15,5 +15,6 @@ public class TranslationCallback {
     private String status; // "COMPLETED" or "FAILED"
     private String translatedText;
     private List<String> glosses;
+    private Long processingTimeMs;
     private String errorMessage;
 }

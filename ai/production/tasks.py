@@ -1,4 +1,5 @@
 import os
+import time
 import logging
 from celery.exceptions import SoftTimeLimitExceeded
 
@@ -32,7 +33,9 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
         video_path = download_video(videoObjectKey)
         
         # Step 2: Run the full inference pipeline (whole-window mode)
+        t_start = time.time()
         glosses = run_full_pipeline(video_path, _model, _idx2word)
+        processing_time_ms = int((time.time() - t_start) * 1000)
         
         # Step 3: Build result
         # translatedText is a placeholder (space-joined glosses) until
@@ -43,6 +46,7 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
             "status": "COMPLETED",
             "translatedText": gloss_text,
             "glosses": glosses,
+            "processingTimeMs": processing_time_ms,
             "errorMessage": None
         }
         

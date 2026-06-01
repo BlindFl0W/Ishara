@@ -36,6 +36,7 @@ public class TranslationCallbackService {
             if ("COMPLETED".equalsIgnoreCase(callback.getStatus())) {
                 translation.setTranslatedText(callback.getTranslatedText());
                 translation.setGlosses(callback.getGlosses());
+                translation.setProcessingTimeMs(callback.getProcessingTimeMs());
                 translation.setStatus(TranslationStatus.COMPLETED);
                 translation.setErrorMessage(null);
                 log.info("Translation completed successfully for id={}", id);
