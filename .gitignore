@@ -229,6 +229,3 @@ ai/frames_07_0051_original/
 *.pth
 *~
 
-ai/demo/realtime_conformer/app.py 
-ai/demo/realtime_conformer/preprocessing.py 
-ai/demo/realtime_conformer/test_video_inference\(window_test\).py 
