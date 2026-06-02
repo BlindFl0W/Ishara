@@ -5,9 +5,10 @@ from celery.exceptions import SoftTimeLimitExceeded
 
 from celery_app import app
 from callback import post_callback
-from config import MODEL_CHECKPOINT
+from config import MODEL_CHECKPOINT, GLOSS2TEXT_CHECKPOINT
 from inference_engine import load_model, run_full_pipeline
 from minio_client import download_video
+from gloss_to_text_engine import load_gloss2text_model, translate_glosses
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +17,10 @@ logger = logging.getLogger(__name__)
 logger.info("Loading Conformer model at worker startup...")
 _model, _idx2word = load_model(MODEL_CHECKPOINT)
 logger.info("Model loaded successfully.")
+
+logger.info("Loading Gloss-to-Text model at worker startup...")
+_g2t_model, _g_vocab, _t_vocab = load_gloss2text_model(GLOSS2TEXT_CHECKPOINT)
+logger.info("Gloss-to-Text model loaded successfully.")
 
 
 @app.task(
@@ -42,9 +47,13 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
         # a dedicated text generation model is integrated later.
         gloss_text = " ".join(glosses) if glosses else ""
         
+        # Step 3b: Gloss-to-text translation
+        translated_text = translate_glosses(gloss_text, _g2t_model, _g_vocab, _t_vocab)
+        logger.info(f"Gloss-to-text result: '{translated_text}'")
+        
         result = {
             "status": "COMPLETED",
-            "translatedText": gloss_text,
+            "translatedText": translated_text,
             "glosses": glosses,
             "processingTimeMs": processing_time_ms,
             "errorMessage": None
