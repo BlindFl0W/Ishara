@@ -7,9 +7,11 @@ from celery.signals import worker_ready
 from celery_app import app
 from callback import post_callback
 from config import MODEL_CHECKPOINT, GLOSS2TEXT_CHECKPOINT
-from inference_engine import load_model, run_full_pipeline
 from minio_client import download_video
-from gloss_to_text_engine import load_gloss2text_model, translate_glosses
+from model_loader import load_model, load_gloss2text_model
+from video_processor import extract_features
+from conformer_model import run_inference_on_chunk
+from gloss_to_text_model import translate_glosses
 
 logger = logging.getLogger(__name__)
 
@@ -47,29 +49,31 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
     try:
         # Step 1: Download video from MinIO to a local temp file
         video_path = download_video(videoObjectKey)
-        
-        # Step 2: Run the full inference pipeline (whole-window mode)
+
         t_start = time.time()
-        glosses = run_full_pipeline(video_path, _model, _idx2word)
-        processing_time_ms = int((time.time() - t_start) * 1000)
-        
-        # Step 3: Build result
-        # translatedText is a placeholder (space-joined glosses) until
-        # a dedicated text generation model is integrated later.
-        gloss_text = " ".join(glosses) if glosses else ""
-        
-        # Step 3b: Gloss-to-text translation
-        translated_text = translate_glosses(gloss_text, _g2t_model, _g_vocab, _t_vocab)
+
+        # Step 2: Video → model-ready features (T, 172)
+        features = extract_features(video_path)
+
+        # Step 3: Conformer → gloss string + blank ratio
+        gloss_string, blank_ratio = run_inference_on_chunk(features, _model, _idx2word)
+        logger.info(f"Conformer result: glosses='{gloss_string}' | blank_ratio={blank_ratio:.1%}")
+
+        # Step 4: Gloss string → natural text
+        translated_text = translate_glosses(gloss_string, _g2t_model, _g_vocab, _t_vocab)
         logger.info(f"Gloss-to-text result: '{translated_text}'")
+
+        processing_time_ms = int((time.time() - t_start) * 1000)
+        glosses = gloss_string.split() if gloss_string else []
         
         result = {
             "status": "COMPLETED",
             "translatedText": translated_text,
             "glosses": glosses,
             "processingTimeMs": processing_time_ms,
-            "errorMessage": None
+            "errorMessage": None,
         }
-        
+
         logger.info(f"Inference complete for id={translationId}: glosses={glosses}")
         post_callback(translationId, result)
         
