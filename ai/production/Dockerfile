@@ -37,6 +37,5 @@ COPY . .
 # via a Docker volume (see docker-compose.yml).
 # Expected mount point: /app/assets/
 
-# On Linux (inside Docker), Celery can use the default prefork pool safely.
-# --pool=solo is only required on Windows to avoid IPC conflicts.
-CMD ["celery", "-A", "celery_app", "worker", "--loglevel=info"]
+# Use --pool=solo to avoid C++ thread/fork issues with MediaPipe and PyTorch.
+CMD ["celery", "-A", "celery_app", "worker", "--loglevel=info", "--pool=solo"]
