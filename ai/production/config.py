@@ -26,14 +26,12 @@ MINIO_SECURE = os.getenv("MINIO_SECURE", "false").lower() == "true"
 
 # Model checkpoint path
 MODEL_CHECKPOINT = os.getenv("MODEL_CHECKPOINT", os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "demo", "realtime_conformer",
-    "isharah-1000-conformer-pose-dataset-keypoints-pytorch-default-v1",
-    "checkpoints_pose_challenge", "epoch_0677.pt",
+    os.path.dirname(os.path.abspath(__file__)),
+    "assets", "MODEL_CHECKPOINT.pt",
 ))
 
 # Gloss-to-text model checkpoint path
 GLOSS2TEXT_CHECKPOINT = os.getenv("GLOSS2TEXT_CHECKPOINT", os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "models", "gloss-to-text-isharah1000", "gloss2text_complete1.pt",
+    os.path.dirname(os.path.abspath(__file__)),
+    "assets", "GLOSS2TEXT_CHECKPOINT.pt",
 ))

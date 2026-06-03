@@ -2,6 +2,7 @@ import os
 import time
 import logging
 from celery.exceptions import SoftTimeLimitExceeded
+from celery.signals import worker_ready
 
 from celery_app import app
 from callback import post_callback
@@ -12,15 +13,25 @@ from gloss_to_text_engine import load_gloss2text_model, translate_glosses
 
 logger = logging.getLogger(__name__)
 
-# ── Eager-load model once at worker startup ──────────────────────────
-# This avoids the ~5-10s checkpoint load on every task.
-logger.info("Loading Conformer model at worker startup...")
-_model, _idx2word = load_model(MODEL_CHECKPOINT)
-logger.info("Model loaded successfully.")
+# ── Models are loaded once at worker startup via the worker_ready signal ──────
+# This ensures Celery's logging handlers are fully configured before the INFO
+# messages fire, making them visible in the worker output. The signal handler
+# is synchronous and blocks task consumption until loading is complete.
+_model = _idx2word = None
+_g2t_model = _g_vocab = _t_vocab = None
 
-logger.info("Loading Gloss-to-Text model at worker startup...")
-_g2t_model, _g_vocab, _t_vocab = load_gloss2text_model(GLOSS2TEXT_CHECKPOINT)
-logger.info("Gloss-to-Text model loaded successfully.")
+
+@worker_ready.connect
+def load_models_on_startup(sender, **kwargs):
+    global _model, _idx2word, _g2t_model, _g_vocab, _t_vocab
+
+    logger.info("Loading Conformer model at worker startup...")
+    _model, _idx2word = load_model(MODEL_CHECKPOINT)
+    logger.info("Model loaded successfully.")
+
+    logger.info("Loading Gloss-to-Text model at worker startup...")
+    _g2t_model, _g_vocab, _t_vocab = load_gloss2text_model(GLOSS2TEXT_CHECKPOINT)
+    logger.info("Gloss-to-Text model loaded successfully.")
 
 
 @app.task(
