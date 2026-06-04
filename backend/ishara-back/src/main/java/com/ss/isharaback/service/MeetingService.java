@@ -2,7 +2,6 @@ package com.ss.isharaback.service;
 
 import com.ss.isharaback.dto.meeting.*;
 import com.ss.isharaback.dto.meeting.signal.ChatMessageResponse;
-import com.ss.isharaback.dto.meeting.signal.MediaStateMessage;
 import com.ss.isharaback.dto.participant.MeetingParticipantResponse;
 import com.ss.isharaback.exception.ResourceNotFoundException;
 import com.ss.isharaback.exception.UnauthorizedException;
@@ -176,6 +175,35 @@ public class MeetingService {
         log.info("Meeting {} ended. Closed {} active sessions.", meetingCode, activeParticipants.size());
     }
 
+    /**
+     * End a meeting triggered by a LiveKit webhook (room_finished event).
+     * Unlike {@link #endMeeting(String)}, this does NOT require host authorization,
+     * because webhook calls have no SecurityContext — they come from the LiveKit server,
+     * not from an authenticated browser user.
+     * <p>
+     * Only transitions ACTIVE → ENDED. Silently ignores meetings that are already ENDED.
+     */
+    public void endMeetingFromWebhook(String meetingCode) {
+        Meeting meeting = getMeetingByCode(meetingCode);
+
+        if (meeting.getStatus() != MeetingStatus.ACTIVE) {
+            log.debug("Webhook: Meeting {} is already {} — skipping endMeetingFromWebhook",
+                    meetingCode, meeting.getStatus());
+            return;
+        }
+
+        meeting.setStatus(MeetingStatus.ENDED);
+        meeting.setActualEndTime(OffsetDateTime.now());
+        meetingRepository.save(meeting);
+
+        List<MeetingParticipant> activeParticipants = participantRepository.findActiveParticipantsByMeeting(meeting);
+        OffsetDateTime now = OffsetDateTime.now();
+        activeParticipants.forEach(p -> p.setLeftAt(now));
+        participantRepository.saveAll(activeParticipants);
+
+        log.info("Meeting {} ended via webhook. Closed {} active sessions.", meetingCode, activeParticipants.size());
+    }
+
     // ═══════════════════════════════════════════════════════════════════════════
     // Participant management
     // ═══════════════════════════════════════════════════════════════════════════
@@ -272,52 +300,7 @@ public class MeetingService {
         participantRepository.save(participant);
     }
 
-    // ═══════════════════════════════════════════════════════════════════════════
-    // Media state & hand raise
-    // ═══════════════════════════════════════════════════════════════════════════
 
-    /**
-     * Update a participant's media state (mic, camera, screen share).
-     * Only non-null fields in the request are applied — partial update.
-     */
-    public MeetingParticipant updateMediaState(String meetingCode, Long userId, MediaStateMessage state) {
-        Meeting meeting = getMeetingByCode(meetingCode);
-        User user = getUserById(userId);
-
-        MeetingParticipant participant = participantRepository
-                .findActiveParticipant(meeting, user)
-                .orElseThrow(() -> new ResourceNotFoundException("Active session not found"));
-
-        if (state.getAudioEnabled() != null) {
-            participant.setAudioEnabled(state.getAudioEnabled());
-        }
-        if (state.getVideoEnabled() != null) {
-            participant.setVideoEnabled(state.getVideoEnabled());
-        }
-        if (state.getScreenSharing() != null) {
-            if (state.getScreenSharing() && !meeting.getSettings().getScreenShareEnabled()) {
-                throw new IllegalStateException("Screen sharing is disabled in this meeting");
-            }
-            participant.setScreenSharing(state.getScreenSharing());
-        }
-
-        return participantRepository.save(participant);
-    }
-
-    /**
-     * Toggle hand raise for a participant.
-     */
-    public MeetingParticipant toggleHandRaise(String meetingCode, Long userId) {
-        Meeting meeting = getMeetingByCode(meetingCode);
-        User user = getUserById(userId);
-
-        MeetingParticipant participant = participantRepository
-                .findActiveParticipant(meeting, user)
-                .orElseThrow(() -> new ResourceNotFoundException("Active session not found"));
-
-        participant.setHandRaised(!participant.isHandRaised());
-        return participantRepository.save(participant);
-    }
 
     // ═══════════════════════════════════════════════════════════════════════════
     // Chat
@@ -405,7 +388,7 @@ public class MeetingService {
                     // For ended meetings, show how many people joined in total.
                     // For active/scheduled, show the current live count.
                     long count = m.getStatus() == MeetingStatus.ENDED
-                            ? participantRepository.countAllParticipantsByMeeting(m)
+                            ? participantRepository.countDistinctUsersByMeeting(m)
                             : participantRepository.countActiveParticipantsByMeeting(m);
                     return meetingMapper.toMeetingResponse(m, (int) count);
                 })

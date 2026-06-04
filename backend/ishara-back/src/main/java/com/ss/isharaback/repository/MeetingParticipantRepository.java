@@ -30,9 +30,14 @@ public interface MeetingParticipantRepository extends JpaRepository<MeetingParti
     @Query("SELECT COUNT(mp) FROM MeetingParticipant mp WHERE mp.meeting = :meeting AND mp.leftAt IS NULL")
     long countActiveParticipantsByMeeting(@Param("meeting") Meeting meeting);
 
-    // Count ALL participants who ever joined — used for historical display on ended meetings
+    // Count ALL participant records who ever joined (includes duplicates from reconnects)
     @Query("SELECT COUNT(mp) FROM MeetingParticipant mp WHERE mp.meeting = :meeting")
     long countAllParticipantsByMeeting(@Param("meeting") Meeting meeting);
+
+    // Count distinct users who ever joined — used for historical display on ended meetings
+    // Prevents refresh/reconnect from inflating the visible participant count.
+    @Query("SELECT COUNT(DISTINCT mp.user) FROM MeetingParticipant mp WHERE mp.meeting = :meeting")
+    long countDistinctUsersByMeeting(@Param("meeting") Meeting meeting);
 
     // Find participant by WebSocket session ID — used to handle abrupt disconnects
     @Query("SELECT mp FROM MeetingParticipant mp WHERE mp.sessionId = :sessionId AND mp.leftAt IS NULL")
