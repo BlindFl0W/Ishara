@@ -7,7 +7,6 @@ import type {
   MeetingParticipantResponse,
   ChatMessageResponse,
   MeetingResponse,
-  IceServerConfig
 } from '../types/meeting.types';
 
 export const meetingService = {
@@ -48,9 +47,4 @@ export const meetingService = {
     const response = await apiClient.get<MeetingResponse[]>('/meetings/my');
     return response.data;
   },
-
-  getIceServers: async (): Promise<IceServerConfig[]> => {
-    const response = await apiClient.get<IceServerConfig[]>('/meetings/ice-servers');
-    return response.data;
-  }
 };

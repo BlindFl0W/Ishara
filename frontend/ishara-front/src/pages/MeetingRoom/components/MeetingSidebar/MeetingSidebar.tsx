@@ -1,6 +1,8 @@
 import React from "react";
+import { type LocalParticipant, type RemoteParticipant } from 'livekit-client';
 import styles from "./MeetingSidebar.module.css";
 import { Close_ICON, Send_MSG_SVG } from "../MeetingIcons";
+import { parseMetadata } from '../../../../hooks/useLiveKitRoom';
 
 import type { ChatMessageResponse, MeetingParticipantResponse } from '../../../../types/meeting.types';
 
@@ -13,6 +15,10 @@ interface MeetingSidebarProps {
   // Data for Participants List
   currentUserId: number | null;
   participants: MeetingParticipantResponse[];
+  /** LiveKit local participant — for live media state */
+  localParticipant: LocalParticipant | null;
+  /** LiveKit remote participants — for live media state */
+  remoteParticipants: RemoteParticipant[];
 
   // Data for Chat
   messages: ChatMessageResponse[];
@@ -29,12 +35,23 @@ export default function MeetingSidebar({
   closeChat,
   currentUserId,
   participants,
+  localParticipant,
+  remoteParticipants,
   messages,
   chatInput,
   setChatInput,
   sendMessage,
   messagesListRef,
 }: MeetingSidebarProps) {
+
+  // Helper: find the LiveKit participant object for a DB participant's user ID
+  const findLkParticipant = (userId: number) => {
+    if (localParticipant && Number(localParticipant.identity) === userId) {
+      return localParticipant;
+    }
+    return remoteParticipants.find(rp => Number(rp.identity) === userId);
+  };
+
   return (
     <>
       {/* --- PARTICIPANTS SIDEBAR --- */}
@@ -55,6 +72,15 @@ export default function MeetingSidebar({
         <div className={styles["participants-list"]}>
           {participants.map((p) => {
             const isMe = currentUserId === p.user.id;
+            const lkp = findLkParticipant(p.user.id);
+
+            // Prefer LiveKit's live state; fall back to DB snapshot
+            const audioOn = lkp ? lkp.isMicrophoneEnabled : p.audioEnabled;
+            const videoOn = lkp ? lkp.isCameraEnabled : p.videoEnabled;
+            const handRaised = lkp
+              ? parseMetadata(lkp.metadata).handRaised ?? false
+              : p.handRaised;
+
             return (
               <div key={p.participantId} className={styles["participant-container"]}>
                 <div className={styles["participant-item"]}>
@@ -69,9 +95,9 @@ export default function MeetingSidebar({
                   </div>
                 </div>
                 <div className={styles["p-icons"]}>
-                  {p.handRaised && <i className="fa-solid fa-hand text-blue" style={{marginRight: '8px', color: '#3b82f6'}}></i>}
-                  <i className={`fa-solid ${p.audioEnabled ? "fa-microphone" : "fa-microphone-slash"} ${!p.audioEnabled ? 'text-red' : ''}`}></i>
-                  <i className={`fa-solid ${p.videoEnabled ? "fa-video" : "fa-video-slash"} ${!p.videoEnabled ? 'text-red' : ''}`}></i>
+                  {handRaised && <i className="fa-solid fa-hand text-blue" style={{marginRight: '8px', color: '#3b82f6'}}></i>}
+                  <i className={`fa-solid ${audioOn ? "fa-microphone" : "fa-microphone-slash"} ${!audioOn ? 'text-red' : ''}`}></i>
+                  <i className={`fa-solid ${videoOn ? "fa-video" : "fa-video-slash"} ${!videoOn ? 'text-red' : ''}`}></i>
                 </div>
               </div>
             );

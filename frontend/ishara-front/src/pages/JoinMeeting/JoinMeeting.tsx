@@ -5,7 +5,7 @@ import VideoPreview from "./components/VideoPreview/VideoPreview";
 import JoinSettings from "./components/JoinSettings/JoinSettings";
 import styles from "./JoinMeeting.module.css";
 import { authService } from "../../services/auth.service";
-import {useMeetingMedia} from "../../contexts/MeetingMediaProvider.tsx";
+import { usePreviewMedia } from "../../hooks/usePreviewMedia";
 
   /* =========================
       UI Icons (SVGs)
@@ -48,7 +48,7 @@ export default function JoinMeeting() {
     micError,
     camError,
     resetError,
-  } = useMeetingMedia();
+  } = usePreviewMedia();
 
   // const [permissionDenied, setPermissionDenied] = useState(false);
   const [displayName, setDisplayName] = useState(initialName);

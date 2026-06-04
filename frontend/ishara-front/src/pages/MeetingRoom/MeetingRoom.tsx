@@ -6,7 +6,6 @@ import styles from "./MeetingRoom.module.css";
 import MeetingStage from "./components/MeetingStage/MeetingStage";
 import MeetingSidebar from "./components/MeetingSidebar/MeetingSidebar";
 import MeetingControlBar from "./components/MeetingControlBar/MeetingControlBar";
-import { useMeetingMedia } from "../../contexts/MeetingMediaProvider";
 import { useMeeting } from "../../hooks/useMeeting";
 
 // Define Reaction Type
@@ -22,45 +21,41 @@ export default function MeetingRoom() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const {
-    localStream,
-    screenStream,
-    isMicOn,
-    isCamOn,
-    isScreenSharing,
-    toggleMic,
-    toggleCam,
-    toggleScreenShare,
-    stopStream,
-    micError,
-    camError,
-    screenError,
-    resetError,
-  } = useMeetingMedia();
-
   const meetingCode = code || '';
 
+  const initialMicOn = location.state?.micOn ?? false;
+  const initialCamOn = location.state?.camOn ?? false;
+
+  // ─── useMeeting now handles EVERYTHING: LiveKit + STOMP + state ────────
   const {
     meetingState,
     errorMsg,
     meetingDetail,
     participants,
     chatMessages,
-    remoteStreams,
     currentUserId,
-    toggleHandRaiseLocal,
+    // LiveKit participants (for track attachment in VideoTile)
+    localParticipant,
+    remoteParticipants,
+    // Media controls (powered by LiveKit)
+    isMicEnabled,
+    isCamEnabled,
+    isScreenShareEnabled,
+    toggleMic,
+    toggleCam,
+    toggleScreenShare,
+    // Hand raise (via LiveKit metadata)
+    isHandRaised,
+    toggleHandRaise,
+    // Reactions
+    sendReaction,
+    receivedReaction,
+    // Chat
     sendChatMessage,
+    // Meeting lifecycle
     leaveMeeting,
-    endMeeting: endMeetingApi
-  } = useMeeting({
-    meetingCode,
-    localStream,
-    screenStream,
-    isMicOn,
-    isCamOn,
-    isScreenSharing,
-    stopLocalStream: stopStream
-  });
+    endMeeting: endMeetingApi,
+  } = useMeeting({ meetingCode, initialMicOn, initialCamOn });
 
   const [chatInput, setChatInput] = useState("");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -94,10 +89,6 @@ export default function MeetingRoom() {
   const messagesListRef = useRef<HTMLDivElement | null>(null);
   const wasSmallScreenRef = useRef(isMobile);
 
-  const localParticipant = participants.find(p => p.participantId === currentUserId) || 
-      participants.find(p => p.user.id === currentUserId);
-  const isHandRaised = localParticipant?.handRaised || false;
-
   // Auto-navigate when meeting ends (for both host and participants)
   useEffect(() => {
     if (meetingState !== 'ended') return;
@@ -130,25 +121,43 @@ export default function MeetingRoom() {
 
   const closeMenu = () => setIsMenuOpen(false);
 
-  // Send Reaction Handler
+  // Send Reaction Handler — shows locally AND broadcasts to all peers
   const handleSendReaction = (emoji: string) => {
     const newReaction: FloatingReaction = {
       id: Date.now(),
       emoji,
       sender: displayName,
-      left: Math.floor(Math.random() * 80) + 10, // Random pos 10% to 90%
+      left: Math.floor(Math.random() * 80) + 10,
     };
 
     setFloatingReactions((prev) => [...prev, newReaction]);
     setIsReactionsOpen(false);
 
-    // Remove reaction after 3 seconds (animation duration)
+    // Broadcast to all other participants via LiveKit data channel
+    sendReaction(emoji);
+
     setTimeout(() => {
       setFloatingReactions((prev) =>
         prev.filter((r) => r.id !== newReaction.id),
       );
     }, 3000);
   };
+
+  // Incoming reaction from a remote participant
+  useEffect(() => {
+    if (!receivedReaction) return;
+    const incoming: FloatingReaction = {
+      id: Date.now() + Math.random(), // keep unique even if same ms
+      emoji: receivedReaction.emoji,
+      sender: receivedReaction.senderName,
+      left: Math.floor(Math.random() * 80) + 10,
+    };
+    setFloatingReactions((prev) => [...prev, incoming]);
+    const timer = setTimeout(() => {
+      setFloatingReactions((prev) => prev.filter((r) => r.id !== incoming.id));
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [receivedReaction]);
 
   // Click Outside Listener (Merged for both menus)
   useEffect(() => {
@@ -157,7 +166,6 @@ export default function MeetingRoom() {
     const onClick = (e: MouseEvent) => {
       const target = e.target as Node;
 
-      // Close More Options
       if (
         isMenuOpen &&
         moreOptionsWrapperRef.current &&
@@ -166,7 +174,6 @@ export default function MeetingRoom() {
         closeMenu();
       }
 
-      // Close Reactions Menu
       if (
         isReactionsOpen &&
         reactionsWrapperRef.current &&
@@ -336,24 +343,16 @@ export default function MeetingRoom() {
         <MeetingStage
           currentUserId={currentUserId}
           participants={participants}
-          remoteStreams={remoteStreams}
+          localParticipant={localParticipant}
+          remoteParticipants={remoteParticipants}
           isDimmed={Boolean(isDimmed)}
-          isCamOn={isCamOn}
+          isCamOn={isCamEnabled}
           displayName={displayName}
-          isMicOn={isMicOn}
+          isMicOn={isMicEnabled}
           isHandRaised={isHandRaised}
+          isScreenSharing={isScreenShareEnabled}
           isCaptionsOpen={isCaptionsOpen}
           captionsPanelRef={captionsPanelRef}
-          micError={micError}
-          camError={camError}
-          screenError={screenError}
-          onResetError={resetError}
-          onRetryMic={toggleMic}      
-          onRetryCam={toggleCam} 
-          onRetryScreen={toggleScreenShare}
-          localScreenStream={screenStream}
-          isScreenSharing={isScreenSharing}     
-          localStream={localStream}
         />
 
         <MeetingSidebar
@@ -363,6 +362,8 @@ export default function MeetingRoom() {
           closeChat={closeChat}
           currentUserId={currentUserId}
           participants={participants}
+          localParticipant={localParticipant}
+          remoteParticipants={remoteParticipants}
           messages={chatMessages}
           chatInput={chatInput}
           setChatInput={setChatInput}
@@ -374,14 +375,14 @@ export default function MeetingRoom() {
       <MeetingControlBar
         time={time}
         meetingCode={meetingCode}
-        isMicOn={isMicOn}
+        isMicOn={isMicEnabled}
         toggleMic={toggleMic}
-        isCamOn={isCamOn}
+        isCamOn={isCamEnabled}
         toggleCam={toggleCam}
-        isScreenSharing={isScreenSharing}
+        isScreenSharing={isScreenShareEnabled}
         toggleScreenShare={toggleScreenShare}
         isHandRaised={isHandRaised}
-        setIsHandRaised={toggleHandRaiseLocal}
+        setIsHandRaised={toggleHandRaise}
         isReactionsOpen={isReactionsOpen}
         setIsReactionsOpen={setIsReactionsOpen}
         isCaptionsOpen={isCaptionsOpen}

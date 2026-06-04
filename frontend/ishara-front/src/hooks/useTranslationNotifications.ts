@@ -5,9 +5,11 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080
 
 const resolveWebSocketUrl = () => {
   try {
-    const apiUrl = new URL(API_BASE_URL);
-    const protocol = apiUrl.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${protocol}//${apiUrl.host}/ws-raw`;
+    // If API_BASE_URL is relative (like '/api'), use the current window host
+    const isRelative = API_BASE_URL.startsWith('/');
+    const host = isRelative ? window.location.host : new URL(API_BASE_URL).host;
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${protocol}//${host}/ws-raw`;
   } catch {
     return 'ws://localhost:8080/ws-raw';
   }

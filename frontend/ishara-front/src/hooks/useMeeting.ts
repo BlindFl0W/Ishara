@@ -1,104 +1,129 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { ConnectionState } from 'livekit-client';
+import { useLiveKitRoom } from './useLiveKitRoom';
+import type { ReactionPayload } from './useLiveKitRoom';
 import { meetingService } from '../services/meeting.service';
+import { livekitService } from '../services/livekit.service';
 import { stompService } from '../services/stomp.service';
-import { useWebRTC } from './useWebRTC';
-import type { 
-  MeetingDetailResponse, 
-  MeetingParticipantResponse, 
-  ChatMessageResponse,
-  IceServerConfig,
-} from '../types/meeting.types';
-import { MeetingEventType } from '../types/meeting.types';
 import { authService } from '../services/auth.service';
+import { MeetingEventType } from '../types/meeting.types';
+import type { MeetingDetailResponse, MeetingParticipantResponse } from '../types/meeting.types';
+import type { ChatMessageResponse } from '../types/meeting.types';
+
+export type MeetingState = 'initializing' | 'connecting' | 'connected' | 'error' | 'ended';
 
 interface UseMeetingProps {
   meetingCode: string;
-  localStream: MediaStream | null;
-  screenStream: MediaStream | null;
-  isMicOn: boolean;
-  isCamOn: boolean;
-  isScreenSharing: boolean;
-  stopLocalStream: () => void;
+  initialMicOn?: boolean;
+  initialCamOn?: boolean;
 }
 
-export function useMeeting({
-  meetingCode,
-  localStream,
-  screenStream,
-  isMicOn,
-  isCamOn,
-  isScreenSharing,
-  stopLocalStream
-}: UseMeetingProps) {
-  const [meetingState, setMeetingState] = useState<'initializing' | 'connecting' | 'connected' | 'error' | 'ended'>('initializing');
+export function useMeeting({ meetingCode, initialMicOn, initialCamOn }: UseMeetingProps) {
+  const [meetingState, setMeetingState] = useState<MeetingState>('initializing');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   
   const [meetingDetail, setMeetingDetail] = useState<MeetingDetailResponse | null>(null);
   const [participants, setParticipants] = useState<MeetingParticipantResponse[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessageResponse[]>([]);
-  const [iceServers, setIceServers] = useState<IceServerConfig[]>([]);
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  // Holds the most recent reaction received from a remote participant
+  const [receivedReaction, setReceivedReaction] = useState<ReactionPayload | null>(null);
 
-  // Refs to track current values in the cleanup effect without making it re-run on state changes
-  const meetingStateRef = useRef<'initializing' | 'connecting' | 'connected' | 'error' | 'ended'>('initializing');
-  const meetingCodeRef = useRef(meetingCode);
+  // Display name used when broadcasting reactions
+  const [displayName, setDisplayName] = useState('User');
+
+  const [livekitUrl, setLivekitUrl] = useState('');
+  const [livekitToken, setLivekitToken] = useState('');
+
+  const meetingStateRef = useRef<MeetingState>('initializing');
   meetingStateRef.current = meetingState;
-  meetingCodeRef.current = meetingCode;
 
-  // Use WebRTC hook
-  const { 
-    remoteStreams, 
-    sendOffer, 
-    handleSignalingMessage, 
-    removePeerConnection,
-    resetConnections 
-  } = useWebRTC({
-    meetingCode,
-    localStream,
-    screenStream,
-    iceServers
+  // ─── LiveKit Room ────────────────────────────────────────────────────────
+  const {
+    room,
+    connectionState,
+    localParticipant,
+    remoteParticipants,
+    isMicEnabled,
+    isCamEnabled,
+    isScreenShareEnabled,
+    toggleMic,
+    toggleCam,
+    toggleScreenShare,
+    isHandRaised,
+    toggleHandRaise,
+    sendReaction,
+    disconnect: disconnectLiveKit,
+  } = useLiveKitRoom({
+    url: livekitUrl,
+    token: livekitToken,
+    initialMicOn,
+    initialCamOn,
+    localDisplayName: displayName,
+    onReactionReceived: (reaction) => {
+      // Stamp a unique nonce so MeetingRoom can detect each new reaction even if
+      // the same emoji is sent twice in a row.
+      setReceivedReaction({ ...reaction, _nonce: Date.now() } as ReactionPayload & { _nonce: number });
+    },
+    onDisconnected: (reason) => {
+      console.log('[Meeting] LiveKit disconnected, reason:', reason);
+      if (meetingStateRef.current === 'connected') {
+        setMeetingState('ended');
+      }
+    },
   });
 
-  // Fetch initial meeting details and user info
+  // Track LiveKit connection state → our meeting state
+  useEffect(() => {
+    if (connectionState === ConnectionState.Connected && meetingState === 'connecting') {
+      setMeetingState('connected');
+    }
+  }, [connectionState, meetingState]);
+
+  // ─── Step 1: Fetch initial data + LiveKit token ────────────────────────
   useEffect(() => {
     let active = true;
 
     const init = async () => {
       try {
         const user = await authService.getCurrentUser();
-        if (active) setCurrentUserId(user.id);
+        if (active) {
+          setCurrentUserId(user.id);
+          setDisplayName(user.username || 'User');
+        }
 
-        const [detailData, iceData, chatData] = await Promise.all([
+        // Step 1: Get token first — this registers us as a participant in the DB
+        const tokenData = await livekitService.getToken(meetingCode);
+
+        // Step 2: Now fetch meeting details (we're guaranteed to be in the participant list)
+        const [detailData, chatData] = await Promise.all([
           meetingService.getMeetingDetail(meetingCode),
-          meetingService.getIceServers(),
-          meetingService.getChatHistory(meetingCode)
+          meetingService.getChatHistory(meetingCode),
         ]);
 
         if (!active) return;
 
         setMeetingDetail(detailData);
         setParticipants(detailData.participants);
-        setIceServers(iceData);
         setChatMessages(chatData);
+
+        // 3. Set LiveKit connection details → triggers useLiveKitRoom connection
+        setLivekitUrl(tokenData.url);
+        setLivekitToken(tokenData.token);
         setMeetingState('connecting');
 
-        // Connect STOMP
-        const token = localStorage.getItem('accessToken');
-        if (token) {
+        // 4. Connect STOMP (for chat + meeting-ended only)
+        const jwtToken = localStorage.getItem('accessToken');
+        if (jwtToken) {
           stompService.connect(
-            token,
+            jwtToken,
             () => {
-              setMeetingState('connected');
-              stompService.sendJoin(meetingCode);
+              console.log('[Meeting] STOMP connected for chat/events');
             },
             (err) => {
-              setErrorMsg(err);
-              setMeetingState('error');
+              console.warn('[Meeting] STOMP connection failed:', err);
             }
           );
-        } else {
-          setErrorMsg('Not authenticated');
-          setMeetingState('error');
         }
       } catch (err: unknown) {
         if (!active) return;
@@ -115,62 +140,37 @@ export function useMeeting({
     };
   }, [meetingCode]);
 
-  // Keep refs to WebRTC callbacks so the subscription effect doesn't re-run when they change
-  const sendOfferRef = useRef(sendOffer);
-  sendOfferRef.current = sendOffer;
-  const handleSignalingMessageRef = useRef(handleSignalingMessage);
-  handleSignalingMessageRef.current = handleSignalingMessage;
-  const removePeerConnectionRef = useRef(removePeerConnection);
-  removePeerConnectionRef.current = removePeerConnection;
-  const resetConnectionsParentRef = useRef(resetConnections);
-  resetConnectionsParentRef.current = resetConnections;
-  const stopLocalStreamRef = useRef(stopLocalStream);
-  stopLocalStreamRef.current = stopLocalStream;
-  const currentUserIdRef = useRef(currentUserId);
-  currentUserIdRef.current = currentUserId;
-
-  // STOMP Subscriptions — only set up once when connected
+  // ─── Step 2: STOMP Subscriptions (chat + meeting-ended only) ───────────
   useEffect(() => {
-    if (meetingState !== 'connected') return;
+    if (meetingState !== 'connecting' && meetingState !== 'connected') return;
 
     const eventSub = stompService.subscribeMeetingEvents(meetingCode, (event) => {
-      console.log('[Meeting] Received event:', event.type, event.username);
-      
       switch (event.type) {
-        case MeetingEventType.PARTICIPANT_JOINED: {
-          const participant = event.data as MeetingParticipantResponse;
-          setParticipants(prev => {
-            const exists = prev.find(p => p.participantId === participant.participantId);
-            return exists ? prev : [...prev, participant];
-          });
-          // Do not send offer to yourself
-          if (currentUserIdRef.current && event.userId !== currentUserIdRef.current) {
-            sendOfferRef.current(event.userId);
-          }
-          break;
-        }
-          
-        case MeetingEventType.PARTICIPANT_LEFT:
-          setParticipants(prev => prev.filter(p => p.user.id !== event.userId));
-          removePeerConnectionRef.current(event.userId);
-          break;
-
-        case MeetingEventType.MEDIA_STATE_CHANGED:
-        case MeetingEventType.SCREEN_SHARE_STARTED:
-        case MeetingEventType.SCREEN_SHARE_STOPPED:
-        case MeetingEventType.HAND_RAISED:
-        case MeetingEventType.HAND_LOWERED: {
-          const updatedParticipant = event.data as MeetingParticipantResponse;
-          setParticipants(prev => prev.map(p => 
-            p.participantId === updatedParticipant.participantId ? updatedParticipant : p
-          ));
-          break;
-        }
-
         case MeetingEventType.MEETING_ENDED:
           setMeetingState('ended');
-          resetConnectionsParentRef.current();
-          stopLocalStreamRef.current();
+          disconnectLiveKit();
+          break;
+
+        case MeetingEventType.PARTICIPANT_JOINED:
+          // A new participant joined — add them to the DB metadata list so
+          // MeetingStage can show their display name without a refresh.
+          if (event.data) {
+            const joined = event.data as MeetingParticipantResponse;
+            setParticipants(prev => {
+              const exists = prev.some(p => p.participantId === joined.participantId);
+              return exists ? prev : [...prev, joined];
+            });
+          }
+          break;
+
+        case MeetingEventType.PARTICIPANT_LEFT:
+          // A participant left — remove them from the DB metadata list.
+          setParticipants(prev =>
+            prev.filter(p => p.user.id !== event.userId)
+          );
+          break;
+
+        default:
           break;
       }
     });
@@ -179,96 +179,40 @@ export function useMeeting({
       setChatMessages(prev => [...prev, message]);
     });
 
-    const signalSub = stompService.subscribeSignals((signal) => {
-      handleSignalingMessageRef.current(signal);
-    });
-
-    const errorSub = stompService.subscribeErrors((error) => {
-      console.error('[Meeting] STOMP error:', error);
-    });
-
     return () => {
       eventSub?.unsubscribe();
       chatSub?.unsubscribe();
-      signalSub?.unsubscribe();
-      errorSub?.unsubscribe();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meetingState, meetingCode]);
+  }, [meetingCode, meetingState, disconnectLiveKit]);
 
-  // Broadcast local media state changes
-  const lastMediaState = useRef({ isMicOn: false, isCamOn: false, isScreenSharing: false });
+  // ─── Actions ─────────────────────────────────────────────────────────────
   
-  useEffect(() => {
-    if (meetingState !== 'connected') return;
-    
-    // Only send if changed
-    if (
-        lastMediaState.current.isMicOn !== isMicOn ||
-        lastMediaState.current.isCamOn !== isCamOn ||
-        lastMediaState.current.isScreenSharing !== isScreenSharing
-    ) {
-        stompService.sendMediaState(meetingCode, {
-            audioEnabled: isMicOn,
-            videoEnabled: isCamOn,
-            screenSharing: isScreenSharing
-        });
-        
-        lastMediaState.current = { isMicOn, isCamOn, isScreenSharing };
-    }
-  }, [isMicOn, isCamOn, isScreenSharing, meetingState, meetingCode]);
+  const sendChatMessage = (message: string) => {
+    stompService.sendChat(meetingCode, { message });
+  };
 
-  // Actions
-  const toggleHandRaiseLocal = useCallback(() => {
-    if (meetingState === 'connected') {
-      stompService.sendHandRaise(meetingCode);
+  const leaveMeeting = async () => {
+    try {
+      disconnectLiveKit();
+      stompService.disconnect();
+      setMeetingState('ended');
+    } catch (err) {
+      console.error('Failed to leave meeting', err);
     }
-  }, [meetingCode, meetingState]);
+  };
 
-  const sendChatMessage = useCallback((message: string) => {
-    if (meetingState === 'connected') {
-      stompService.sendChat(meetingCode, { message });
-    }
-  }, [meetingCode, meetingState]);
-
-  const leaveMeeting = useCallback(() => {
-    if (meetingState === 'connected') {
-      stompService.sendLeave(meetingCode);
-    }
-    stompService.disconnect();
-    resetConnections();
-    stopLocalStream();
-  }, [meetingCode, meetingState, resetConnections, stopLocalStream]);
-
-  const endMeeting = useCallback(async () => {
+  const endMeeting = async () => {
     try {
       await meetingService.endMeeting(meetingCode);
-      // The backend updates the DB and MAY broadcast MEETING_ENDED via STOMP.
-      // As a reliable fallback, we also handle it locally immediately so the
-      // host's UI always transitions even if the STOMP event is not received.
-      setMeetingState('ended');
-      resetConnections();
-      stopLocalStream();
-    } catch (err) {
-      console.error('Failed to end meeting:', err);
-    }
-  }, [meetingCode, resetConnections, stopLocalStream]);
-
-  // Cleanup ONLY on actual unmount — empty dep array prevents this firing on every state
-  // change, which was causing the WebSocket to be killed right after it opened.
-  const resetConnectionsRef = useRef(resetConnections);
-  resetConnectionsRef.current = resetConnections;
-
-  useEffect(() => {
-    return () => {
-      if (meetingStateRef.current === 'connected') {
-        stompService.sendLeave(meetingCodeRef.current);
-      }
+      // The API call deletes the LiveKit room, which disconnects us.
+      // But we can also proactively clean up:
+      disconnectLiveKit();
       stompService.disconnect();
-      resetConnectionsRef.current();
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // intentionally empty — runs only on unmount
+      setMeetingState('ended');
+    } catch (err) {
+      console.error('Failed to end meeting', err);
+    }
+  };
 
   return {
     meetingState,
@@ -276,9 +220,30 @@ export function useMeeting({
     meetingDetail,
     participants,
     chatMessages,
-    remoteStreams,
     currentUserId,
-    toggleHandRaiseLocal,
+    
+    // LiveKit participants and tracks
+    room,
+    localParticipant,
+    remoteParticipants,
+    
+    // Media Controls
+    isMicEnabled,
+    isCamEnabled,
+    isScreenShareEnabled,
+    toggleMic,
+    toggleCam,
+    toggleScreenShare,
+    
+    // Hand raise
+    isHandRaised,
+    toggleHandRaise,
+
+    // Reactions
+    sendReaction,
+    receivedReaction,
+    
+    // Actions
     sendChatMessage,
     leaveMeeting,
     endMeeting

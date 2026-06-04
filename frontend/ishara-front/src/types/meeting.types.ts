@@ -1,38 +1,26 @@
+// ─── Meeting Event Types ─────────────────────────────────────────────────────
+// After LiveKit migration, only MEETING_ENDED is used via STOMP.
+// All other events (joins, leaves, media state, hand raise) are handled natively
+// by LiveKit's participant events.
+
 export type MeetingEventType = 
   | "PARTICIPANT_JOINED"
   | "PARTICIPANT_LEFT"
   | "MEETING_STARTED"
-  | "MEETING_ENDED"
-  | "MEDIA_STATE_CHANGED"
-  | "HAND_RAISED"
-  | "HAND_LOWERED"
-  | "SCREEN_SHARE_STARTED"
-  | "SCREEN_SHARE_STOPPED";
+  | "MEETING_ENDED";
 
 export const MeetingEventType = {
   PARTICIPANT_JOINED: "PARTICIPANT_JOINED" as MeetingEventType,
   PARTICIPANT_LEFT: "PARTICIPANT_LEFT" as MeetingEventType,
   MEETING_STARTED: "MEETING_STARTED" as MeetingEventType,
   MEETING_ENDED: "MEETING_ENDED" as MeetingEventType,
-  MEDIA_STATE_CHANGED: "MEDIA_STATE_CHANGED" as MeetingEventType,
-  HAND_RAISED: "HAND_RAISED" as MeetingEventType,
-  HAND_LOWERED: "HAND_LOWERED" as MeetingEventType,
-  SCREEN_SHARE_STARTED: "SCREEN_SHARE_STARTED" as MeetingEventType,
-  SCREEN_SHARE_STOPPED: "SCREEN_SHARE_STOPPED" as MeetingEventType,
-};
-
-export type SignalType = "OFFER" | "ANSWER" | "ICE_CANDIDATE";
-export const SignalType = {
-  OFFER: "OFFER" as SignalType,
-  ANSWER: "ANSWER" as SignalType,
-  ICE_CANDIDATE: "ICE_CANDIDATE" as SignalType
 };
 
 export type MeetingStatus = "SCHEDULED" | "ACTIVE" | "ENDED";
 
 export type MeetingType = "INSTANT" | "SCHEDULED";
 
-export type ParticipantRole = "HOST" | "GUEST";
+export type ParticipantRole = "HOST" | "GUEST" | "PARTICIPANT";
 
 // REST Response types
 export interface UserSummaryResponse {
@@ -65,7 +53,7 @@ export interface MeetingParticipantResponse {
   user: UserSummaryResponse;
   role: ParticipantRole;
   joinedAt: string;
-  leftAt: string;
+  leftAt: string | null;
   audioEnabled: boolean;
   videoEnabled: boolean;
   screenSharing: boolean;
@@ -95,8 +83,8 @@ export interface MeetingDetailResponse {
   createdAt: string;
   settings: MeetingSettings;
   participants: MeetingParticipantResponse[];
-  recordings: unknown[]; // Or appropriate RecordingResponse type if needed
-  summaries: unknown[]; // Or appropriate SummaryResponse type if needed
+  recordings: unknown[];
+  summaries: unknown[];
   chatMessages: ChatMessageResponse[];
 }
 
@@ -118,12 +106,6 @@ export interface MeetingResponse {
   participantCount: number;
 }
 
-export interface IceServerConfig {
-  urls: string;
-  username?: string;
-  credential?: string;
-}
-
 // Request types
 export interface CreateInstantMeetingRequest {
   title?: string;
@@ -139,20 +121,7 @@ export interface CreateScheduledMeetingRequest {
   settings?: MeetingSettings;
 }
 
-// STOMP message types
-export interface SignalMessage {
-  type: SignalType;
-  targetUserId: number;
-  payload: unknown;
-  senderUserId?: number;
-}
-
-export interface MediaStateMessage {
-  audioEnabled?: boolean | null;
-  videoEnabled?: boolean | null;
-  screenSharing?: boolean | null;
-}
-
+// STOMP message types (only chat remains — signaling removed with LiveKit migration)
 export interface ChatMessageRequest {
   message: string;
 }
