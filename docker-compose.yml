@@ -55,6 +55,37 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    container_name: redis-livekit
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - backend-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: livekit-server
+    command: --config /etc/livekit.yaml --node-ip 127.0.0.1
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7880:7880"   # HTTP + WebSocket API
+      - "7881:7881"   # RTC (WebRTC)
+      - "7882:7882/udp" # UDP WebRTC media
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - backend-network
+
   backend:
     build:
       context: ./backend/ishara-back
@@ -69,6 +100,9 @@ services:
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
       SPRING_RABBITMQ_HOST: rabbitmq
       JWT_SECRET: ${JWT_SECRET}
+      LIVEKIT_HOST: http://livekit:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
     ports:
       - "8080:8080"
     depends_on:
@@ -100,6 +134,7 @@ volumes:
   postgres-data:
   minio-data:
   rabbitmq-data:
+  redis-data:
 
 networks:
   backend-network:

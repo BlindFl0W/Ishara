@@ -111,10 +111,12 @@ jwt:
   expiration: 86400000  # 24 hours
   refresh-expiration: 604800000  # 7 days
 
-# Meeting & WebRTC Configuration
+# LiveKit SFU Configuration
+livekit:
+  host: ${LIVEKIT_HOST:http://localhost:7880}
+  api-key: ${LIVEKIT_API_KEY:devkey}
+  api-secret: ${LIVEKIT_API_SECRET:secret}
+
+# Meeting Configuration
 meeting:
-  default-max-participants: 10      # WebRTC mesh works well up to ~10 peers
-  # Comma-separated STUN URLs served to clients via GET /api/meetings/ice-servers.
-  # Add TURN server URLs here for production (e.g. turn:myserver.com:3478).
-  ice-servers:
-    stun-urls: stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302
+  default-max-participants: 50  # SFU supports far more than the old mesh limit of 10
