@@ -2,19 +2,17 @@ package com.ss.isharaback.controller;
 
 import com.ss.isharaback.dto.meeting.*;
 import com.ss.isharaback.dto.meeting.signal.ChatMessageResponse;
-import com.ss.isharaback.dto.meeting.signal.IceServerConfig;
 import com.ss.isharaback.dto.participant.MeetingParticipantResponse;
 import com.ss.isharaback.dto.response.ApiResponse;
+import com.ss.isharaback.service.LiveKitService;
 import com.ss.isharaback.service.MeetingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -28,9 +26,7 @@ import java.util.List;
 public class MeetingController {
 
     private final MeetingService meetingService;
-
-    @Value("${meeting.ice-servers.stun-urls:stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}")
-    private String stunUrls;
+    private final LiveKitService liveKitService;
 
     // ── Creation ──────────────────────────────────────────────────────────────
 
@@ -60,7 +56,10 @@ public class MeetingController {
 
     @PostMapping("/{code}/end")
     public ResponseEntity<ApiResponse<Void>> endMeeting(@PathVariable String code) {
+        // 1. DB: mark meeting as ENDED, close all participant sessions
         meetingService.endMeeting(code);
+        // 2. LiveKit: force-disconnect all participants from the SFU room
+        liveKitService.endRoom(code);
         return ResponseEntity.ok(ApiResponse.success("Meeting ended", null));
     }
 
@@ -91,24 +90,5 @@ public class MeetingController {
     public ResponseEntity<ApiResponse<List<MeetingResponse>>> getMyMeetings() {
         List<MeetingResponse> meetings = meetingService.getUserMeetings();
         return ResponseEntity.ok(ApiResponse.success(meetings));
-    }
-
-    // ── WebRTC Support ────────────────────────────────────────────────────────
-
-    /**
-     * Returns ICE server configuration to the client.
-     * Centralized here so TURN credentials can be rotated without a frontend
-     * deploy.
-     */
-    @GetMapping("/ice-servers")
-    public ResponseEntity<ApiResponse<List<IceServerConfig>>> getIceServers() {
-        List<IceServerConfig> servers = new ArrayList<>();
-        // Add Google public STUN servers (free, no credentials needed)
-        for (String url : stunUrls.split(",")) {
-            servers.add(IceServerConfig.builder()
-                    .urls(url.trim())
-                    .build());
-        }
-        return ResponseEntity.ok(ApiResponse.success(servers));
     }
 }

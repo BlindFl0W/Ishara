@@ -95,6 +95,13 @@
             <version>8.5.17</version>
         </dependency>
 
+        <!-- LiveKit Server SDK (token generation + room management) -->
+        <dependency>
+            <groupId>io.livekit</groupId>
+            <artifactId>livekit-server</artifactId>
+            <version>0.13.0</version>
+        </dependency>
+
         <!-- File type detection via magic bytes -->
         <dependency>
             <groupId>org.apache.tika</groupId>

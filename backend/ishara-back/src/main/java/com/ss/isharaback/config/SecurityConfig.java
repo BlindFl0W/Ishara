@@ -58,10 +58,14 @@ public class SecurityConfig {
                         // WebSocket handshake must be permitted at HTTP level.
                         // Actual authentication is enforced at the STOMP layer by
                         // WebSocketAuthInterceptor (validates JWT on every CONNECT frame).
-                        .requestMatchers("/ws", "/ws/**", "/ws-sockjs", "/ws-sockjs/**").permitAll()
+                        .requestMatchers("/ws", "/ws/**", "/ws-sockjs", "/ws-sockjs/**", "/ws-raw", "/ws-raw/**").permitAll()
 
                         // WebSocket test console (development only — remove in production)
                         .requestMatchers("/ws-test.html").permitAll()
+
+                        // LiveKit webhook endpoint — authenticated by LiveKit's own JWT signature,
+                        // not our user JWT. See LiveKitWebhookController.
+                        .requestMatchers("/api/livekit/webhook").permitAll()
 
                         // User endpoints
                         .requestMatchers(HttpMethod.GET, "/api/users/**").authenticated()
