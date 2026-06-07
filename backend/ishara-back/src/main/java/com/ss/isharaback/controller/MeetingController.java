@@ -91,4 +91,73 @@ public class MeetingController {
         List<MeetingResponse> meetings = meetingService.getUserMeetings();
         return ResponseEntity.ok(ApiResponse.success(meetings));
     }
+
+    // ── Host: Waiting Room ────────────────────────────────────────────────────
+
+    /**
+     * Admit or deny a participant from the waiting room.
+     * Body: { "userId": 123, "admit": true }
+     */
+    @PostMapping("/{code}/participants/{userId}/admit")
+    public ResponseEntity<ApiResponse<Void>> admitOrDenyParticipant(
+            @PathVariable String code,
+            @PathVariable Long userId,
+            @Valid @RequestBody AdmitParticipantRequest request) {
+        if (Boolean.TRUE.equals(request.getAdmit())) {
+            meetingService.admitParticipant(code, userId);
+            return ResponseEntity.ok(ApiResponse.success("Participant admitted", null));
+        } else {
+            meetingService.denyParticipant(code, userId);
+            return ResponseEntity.ok(ApiResponse.success("Participant denied", null));
+        }
+    }
+
+    // ── Host: Remove & Mute ───────────────────────────────────────────────────
+
+    /**
+     * Kick (remove) a participant from the LiveKit room.
+     * The participant_left webhook will fire and update the DB automatically.
+     */
+    @DeleteMapping("/{code}/participants/{userId}/kick")
+    public ResponseEntity<ApiResponse<Void>> kickParticipant(
+            @PathVariable String code,
+            @PathVariable Long userId) {
+        meetingService.kickParticipant(code, userId);
+        return ResponseEntity.ok(ApiResponse.success("Participant removed", null));
+    }
+
+    /**
+     * Server-side mute a participant's audio or video track.
+     * Body: { "trackSid": "TR_xxxx", "muted": true }
+     */
+    @PostMapping("/{code}/participants/{userId}/mute")
+    public ResponseEntity<ApiResponse<Void>> muteParticipant(
+            @PathVariable String code,
+            @PathVariable Long userId,
+            @Valid @RequestBody MuteParticipantRequest request) {
+        meetingService.muteParticipant(code, userId, request.getTrackSid(), request.getMuted());
+        return ResponseEntity.ok(ApiResponse.success(
+                request.getMuted() ? "Track muted" : "Track unmuted", null));
+    }
+
+    // ── Host: Spotlight ───────────────────────────────────────────────────────
+
+    /**
+     * Set spotlight on a specific participant (by LiveKit identity = userId string).
+     * Updates LiveKit room metadata; all clients react to RoomMetadataChanged in real-time.
+     */
+    @PutMapping("/{code}/spotlight/{identity}")
+    public ResponseEntity<ApiResponse<Void>> setSpotlight(
+            @PathVariable String code,
+            @PathVariable String identity) {
+        meetingService.setSpotlight(code, identity);
+        return ResponseEntity.ok(ApiResponse.success("Spotlight set", null));
+    }
+
+    /** Clear the spotlight, returning all participants to the grid layout. */
+    @DeleteMapping("/{code}/spotlight")
+    public ResponseEntity<ApiResponse<Void>> clearSpotlight(@PathVariable String code) {
+        meetingService.clearSpotlight(code);
+        return ResponseEntity.ok(ApiResponse.success("Spotlight cleared", null));
+    }
 }

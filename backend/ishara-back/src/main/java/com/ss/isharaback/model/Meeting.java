@@ -69,6 +69,14 @@ public class Meeting {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    /**
+     * The LiveKit room SID assigned by the SFU when the room is first created.
+     * Populated via the {@code room_started} webhook event.
+     * Useful for cross-referencing with LiveKit server logs or admin APIs.
+     */
+    @Column(name = "livekit_room_sid", length = 100)
+    private String livekitRoomSid;
+
     // Relationships - all lazy loaded for performance
     @OneToMany(mappedBy = "meeting", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default

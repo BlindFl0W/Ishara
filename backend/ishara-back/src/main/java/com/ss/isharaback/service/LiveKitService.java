@@ -2,6 +2,7 @@ package com.ss.isharaback.service;
 
 import io.livekit.server.AccessToken;
 import io.livekit.server.CanUpdateOwnMetadata;
+import io.livekit.server.RoomAdmin;
 import io.livekit.server.RoomJoin;
 import io.livekit.server.RoomName;
 import io.livekit.server.RoomServiceClient;
@@ -17,8 +18,9 @@ import java.time.Duration;
  * <p>
  * Responsibilities:
  * <ul>
- *   <li>Generate signed JWT access tokens for participants to connect to LiveKit rooms</li>
- *   <li>Manage room lifecycle (e.g., force-close a room when a meeting ends)</li>
+ *   <li>Generate signed JWT access tokens with role-based permissions</li>
+ *   <li>Manage room lifecycle (force-close a room when a meeting ends)</li>
+ *   <li>Host management: mute participants, remove participants, set spotlight</li>
  * </ul>
  * <p>
  * The room name in LiveKit maps 1:1 to the meeting code in our database.
@@ -39,67 +41,128 @@ public class LiveKitService {
     @Value("${livekit.host}")
     private String livekitHost;
 
+    // ── Token Generation ──────────────────────────────────────────────────────
+
     /**
-     * Generate a LiveKit JWT access token for a participant.
+     * Generate a LiveKit JWT access token with role-appropriate permissions.
      * <p>
-     * The token encodes:
-     * - Which room the participant can join (room name = meeting code)
-     * - The participant's identity (user ID as string, unique per room)
-     * - The participant's display name
-     * - Permissions: join room, publish audio/video, subscribe to others
+     * <b>Host grants:</b> {@code RoomAdmin=true} — allows muting other participants,
+     * removing participants, and updating room metadata (spotlight).<br>
+     * <b>Participant grants:</b> standard publish/subscribe only.
      *
-     * @param roomName            the LiveKit room name (= meeting code, e.g. "ABC-DEF-GHI")
-     * @param participantIdentity unique identity within the room (= user ID as string)
-     * @param participantName     display name shown to other participants
-     * @return signed JWT string that the frontend uses to connect to LiveKit
+     * @param roomName    the LiveKit room name (= meeting code)
+     * @param identity    unique identity within the room (= user ID as string)
+     * @param displayName display name shown to other participants
+     * @param isHost      true to include RoomAdmin privileges
+     * @return signed JWT string the frontend uses to connect to LiveKit
      */
-    public String generateToken(String roomName, String participantIdentity, String participantName) {
+    public String generateToken(String roomName, String identity, String displayName, boolean isHost) {
         AccessToken token = new AccessToken(apiKey, apiSecret);
-        token.setName(participantName);
-        token.setIdentity(participantIdentity);
-        token.addGrants(
-                new RoomJoin(true),
-                new RoomName(roomName),
-                new CanUpdateOwnMetadata(true)
-        );
+        token.setName(displayName);
+        token.setIdentity(identity);
 
-        // Token valid for 6 hours — covers long meetings; LiveKit will
-        // auto-refresh the connection before the token expires.
+        if (isHost) {
+            token.addGrants(
+                    new RoomJoin(true),
+                    new RoomName(roomName),
+                    new RoomAdmin(true),
+                    new CanUpdateOwnMetadata(true)
+            );
+            log.debug("Generated HOST token for '{}' in room '{}'", identity, roomName);
+        } else {
+            token.addGrants(
+                    new RoomJoin(true),
+                    new RoomName(roomName),
+                    new CanUpdateOwnMetadata(true)
+            );
+            log.debug("Generated PARTICIPANT token for '{}' in room '{}'", identity, roomName);
+        }
+
+        // 6-hour TTL — LiveKit auto-refreshes the connection before expiry
         token.setTtl(Duration.ofHours(6).toMillis());
-
-        String jwt = token.toJwt();
-        log.debug("Generated LiveKit token for participant '{}' in room '{}'",
-                participantIdentity, roomName);
-        return jwt;
+        return token.toJwt();
     }
 
+    // ── Room Lifecycle ────────────────────────────────────────────────────────
+
     /**
-     * Returns the LiveKit server URL that frontend clients connect to.
-     * In Docker, the backend sees "http://livekit:7880" but browsers
-     * connect directly to "ws://localhost:7880".
-     *
-     * @return the WebSocket URL for the frontend to connect to LiveKit
+     * Returns the LiveKit WebSocket URL for the frontend to connect to.
+     * In Docker, the backend resolves "http://livekit:7880" but browsers
+     * connect directly. In production, override via env vars.
      */
     public String getClientUrl() {
-        // In Docker, the backend resolves "http://livekit:7880" but the browser
-        // must connect directly. For local dev, this is ws://localhost:7880.
-        // In production, this should be overridden via env vars to the public URL.
         return livekitHost.replace("http://livekit:", "ws://localhost:");
     }
 
     /**
      * Force-close a LiveKit room. Called when the host ends a meeting.
      * All connected participants will be disconnected immediately.
-     *
-     * @param roomName the LiveKit room name (= meeting code)
      */
     public void endRoom(String roomName) {
         try {
             roomServiceClient.deleteRoom(roomName).execute();
             log.info("LiveKit room '{}' deleted successfully", roomName);
         } catch (Exception e) {
-            // Room may not exist if nobody connected yet — that's fine
             log.warn("Failed to delete LiveKit room '{}': {}", roomName, e.getMessage());
         }
     }
+
+    // ── Host Management ───────────────────────────────────────────────────────
+
+    /**
+     * Server-side mute or unmute a participant's track.
+     * The host calls this; the participant's client receives a forced mute event.
+     *
+     * @param roomName  the LiveKit room name (= meeting code)
+     * @param identity  the target participant's identity (= user ID as string)
+     * @param trackSid  the SID of the specific track to mute (audio or video)
+     * @param muted     true to mute, false to unmute
+     */
+    public void muteParticipant(String roomName, String identity, String trackSid, boolean muted) {
+        try {
+            roomServiceClient.mutePublishedTrack(roomName, identity, trackSid, muted).execute();
+            log.info("LiveKit: {} track {} for participant '{}' in room '{}'",
+                    muted ? "Muted" : "Unmuted", trackSid, identity, roomName);
+        } catch (Exception e) {
+            log.error("Failed to mute participant '{}' in room '{}': {}", identity, roomName, e.getMessage());
+            throw new RuntimeException("Failed to mute participant", e);
+        }
+    }
+
+    /**
+     * Forcibly remove (kick) a participant from a LiveKit room.
+     * The participant_left webhook will fire with reason SERVER_KICKED.
+     *
+     * @param roomName the LiveKit room name (= meeting code)
+     * @param identity the target participant's identity (= user ID as string)
+     */
+    public void removeParticipant(String roomName, String identity) {
+        try {
+            roomServiceClient.removeParticipant(roomName, identity).execute();
+            log.info("LiveKit: Removed participant '{}' from room '{}'", identity, roomName);
+        } catch (Exception e) {
+            log.error("Failed to remove participant '{}' from room '{}': {}", identity, roomName, e.getMessage());
+            throw new RuntimeException("Failed to remove participant", e);
+        }
+    }
+
+    /**
+     * Update the LiveKit room metadata. Used to broadcast spotlight state to all clients.
+     * <p>
+     * Frontend clients subscribe to {@code RoomEvent.RoomMetadataChanged} and parse
+     * the metadata JSON to determine which participant is spotlighted.
+     *
+     * @param roomName the LiveKit room name (= meeting code)
+     * @param metadata JSON string, e.g. {@code {"spotlight":"123"}} or {@code {}} to clear
+     */
+    public void updateRoomMetadata(String roomName, String metadata) {
+        try {
+            roomServiceClient.updateRoomMetadata(roomName, metadata).execute();
+            log.info("LiveKit: Updated room metadata for '{}': {}", roomName, metadata);
+        } catch (Exception e) {
+            log.error("Failed to update room metadata for '{}': {}", roomName, e.getMessage());
+            throw new RuntimeException("Failed to update room metadata", e);
+        }
+    }
 }
+

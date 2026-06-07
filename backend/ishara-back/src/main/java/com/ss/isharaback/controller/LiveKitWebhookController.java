@@ -1,9 +1,7 @@
 package com.ss.isharaback.controller;
 
-import com.ss.isharaback.mapper.MeetingMapper;
 import com.ss.isharaback.model.Meeting;
 import com.ss.isharaback.model.MeetingParticipant;
-import com.ss.isharaback.model.enums.MeetingEventType;
 import com.ss.isharaback.model.enums.MeetingStatus;
 import com.ss.isharaback.service.MeetingService;
 import io.livekit.server.WebhookReceiver;
@@ -34,8 +32,6 @@ public class LiveKitWebhookController {
 
     private final WebhookReceiver webhookReceiver;
     private final MeetingService meetingService;
-    private final MeetingSignalingController signalingController;
-    private final MeetingMapper meetingMapper;
 
     /**
      * Receives LiveKit webhook events.
@@ -65,14 +61,11 @@ public class LiveKitWebhookController {
         String eventName = event.getEvent();
         log.debug("Received LiveKit webhook: {}", eventName);
 
-        if (event.getRoom() == null) {
-            return ResponseEntity.ok("Ignored (no room data)");
-        }
-
         String meetingCode = event.getRoom().getName();
 
         try {
             switch (eventName) {
+                case "room_started"      -> handleRoomStarted(meetingCode, event);
                 case "participant_joined" -> handleParticipantJoined(meetingCode, event);
                 case "participant_left"   -> handleParticipantLeft(meetingCode, event);
                 case "room_finished"      -> handleRoomFinished(meetingCode);
@@ -89,11 +82,24 @@ public class LiveKitWebhookController {
     }
 
     /**
+     * A LiveKit room was first created (first participant connected).
+     * Saves the LiveKit-assigned room SID to the Meeting record.
+     */
+    private void handleRoomStarted(String meetingCode, WebhookEvent event) {
+        String roomSid = event.getRoom().getSid();
+        meetingService.saveLivekitRoomSid(meetingCode, roomSid);
+        log.info("LiveKit: Room {} started (SID: {})", meetingCode, roomSid);
+    }
+
+    /**
      * A participant connected to a LiveKit room.
      * Creates or re-activates their MeetingParticipant record in the DB.
+     * Saves their LiveKit SID and identity for future webhook lookups.
+     * <p>
+     * Note: No STOMP broadcast — frontend uses useParticipants() hook which
+     * reacts to LiveKit's native participant events in real-time.
      */
     private void handleParticipantJoined(String meetingCode, WebhookEvent event) {
-        if (event.getParticipant() == null) return;
 
         String userIdStr = event.getParticipant().getIdentity();
         String livekitSid = event.getParticipant().getSid();
@@ -101,20 +107,8 @@ public class LiveKitWebhookController {
         try {
             Long userId = Long.parseLong(userIdStr);
 
-            // Reuse existing joinMeeting logic (checks meeting status, capacity, de-duplication)
             MeetingParticipant participant = meetingService.joinMeeting(meetingCode, userId);
-
-            // Store the LiveKit Participant SID so we can look it up on disconnect
-            meetingService.setParticipantSessionId(participant.getId(), livekitSid);
-
-            // Broadcast to STOMP so all connected frontends update their participant list
-            signalingController.broadcast(
-                    meetingCode,
-                    MeetingEventType.PARTICIPANT_JOINED,
-                    userId,
-                    participant.getUser().getUsername(),
-                    meetingMapper.toParticipantResponse(participant)
-            );
+            meetingService.setLivekitParticipantInfo(participant.getId(), livekitSid, userIdStr);
 
             log.info("LiveKit: User {} joined room {} (SID: {})", userId, meetingCode, livekitSid);
         } catch (NumberFormatException e) {
@@ -124,29 +118,21 @@ public class LiveKitWebhookController {
 
     /**
      * A participant disconnected from a LiveKit room.
-     * Marks their MeetingParticipant record as left (sets leftAt).
-     * Idempotent — safe to receive multiple times for the same participant.
+     * Sets leftAt and records the disconnect reason.
+     * <p>
+     * Note: No STOMP broadcast — frontend uses useParticipants() hook which
+     * reacts to LiveKit's native participant events in real-time.
      */
     private void handleParticipantLeft(String meetingCode, WebhookEvent event) {
-        if (event.getParticipant() == null) return;
 
         String livekitSid = event.getParticipant().getSid();
+        // LiveKit provides a numeric reason code; map it to a readable string
+        String disconnectReason = event.getParticipant().getDisconnectReason().name();
 
-        // handleDisconnect finds the participant by sessionId (= LiveKit SID)
-        // and sets leftAt. Returns null if not found (already left or unknown).
-        MeetingParticipant participant = meetingService.handleDisconnect(livekitSid);
+        MeetingParticipant participant = meetingService.handleDisconnect(livekitSid, disconnectReason);
         if (participant != null) {
-            // Broadcast to STOMP so all connected frontends remove this participant
-            signalingController.broadcast(
-                    meetingCode,
-                    MeetingEventType.PARTICIPANT_LEFT,
-                    participant.getUser().getId(),
-                    participant.getUser().getUsername(),
-                    null
-            );
-
-            log.info("LiveKit: User {} left room {} (SID: {})",
-                    participant.getUser().getId(), meetingCode, livekitSid);
+            log.info("LiveKit: User {} left room {} (SID: {}, reason: {})",
+                    participant.getUser().getId(), meetingCode, livekitSid, disconnectReason);
         } else {
             log.debug("LiveKit: participant_left for unknown SID {} in room {}", livekitSid, meetingCode);
         }

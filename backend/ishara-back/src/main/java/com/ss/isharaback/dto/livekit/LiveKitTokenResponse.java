@@ -7,7 +7,6 @@ import lombok.NoArgsConstructor;
 
 /**
  * Response DTO for the LiveKit token endpoint.
- * Contains everything the frontend needs to connect to a LiveKit room.
  */
 @Data
 @Builder
@@ -16,12 +15,25 @@ import lombok.NoArgsConstructor;
 public class LiveKitTokenResponse {
 
     /**
-     * Signed JWT token that the frontend passes to livekit-client's Room.connect().
+     * Signed JWT token the frontend passes to LiveKitRoom.connect().
+     * Null when status = "WAITING" (token not issued yet).
      */
     private String token;
 
-    /**
-     * The WebSocket URL the frontend should connect to (e.g., "ws://localhost:7880").
-     */
+    /** The WebSocket URL the frontend should connect to. */
     private String url;
+
+    /**
+     * "JOINED"  — token is valid, frontend can connect to LiveKit immediately.
+     * "WAITING" — waiting room is enabled; user is pending host admission.
+     * "DENIED"  — host has denied this user entry.
+     */
+    private String status;
+
+    /**
+     * True if the authenticated user is the meeting host.
+     * Frontend uses this to decide which controls to show (mute others, spotlight, etc.).
+     */
+    private boolean isHost;
 }
+

@@ -2,14 +2,13 @@ package com.ss.isharaback.service;
 
 import com.ss.isharaback.dto.meeting.*;
 import com.ss.isharaback.dto.meeting.signal.ChatMessageResponse;
+import com.ss.isharaback.dto.meeting.signal.MeetingEventMessage;
 import com.ss.isharaback.dto.participant.MeetingParticipantResponse;
 import com.ss.isharaback.exception.ResourceNotFoundException;
 import com.ss.isharaback.exception.UnauthorizedException;
 import com.ss.isharaback.mapper.MeetingMapper;
 import com.ss.isharaback.model.*;
-import com.ss.isharaback.model.enums.MeetingStatus;
-import com.ss.isharaback.model.enums.MeetingType;
-import com.ss.isharaback.model.enums.ParticipantRole;
+import com.ss.isharaback.model.enums.*;
 import com.ss.isharaback.repository.MeetingChatRepository;
 import com.ss.isharaback.repository.MeetingParticipantRepository;
 import com.ss.isharaback.repository.MeetingRepository;
@@ -18,6 +17,7 @@ import com.ss.isharaback.util.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +38,8 @@ public class MeetingService {
     private final MeetingChatRepository chatRepository;
     private final UserRepository userRepository;
     private final MeetingMapper meetingMapper;
+    private final LiveKitService liveKitService;
+    private final SimpMessagingTemplate messagingTemplate;
 
     @Value("${meeting.default-max-participants:10}")
     private int defaultMaxParticipants;
@@ -62,7 +64,7 @@ public class MeetingService {
                 .title(request.getTitle() != null ? request.getTitle() : "Quick Meeting")
                 .description(request.getDescription())
                 .type(MeetingType.INSTANT)
-                .status(MeetingStatus.ACTIVE)
+                .status(MeetingStatus.CREATED)
                 .actualStartTime(OffsetDateTime.now())
                 .settings(settings)
                 .build();
@@ -70,7 +72,7 @@ public class MeetingService {
         meeting = meetingRepository.save(meeting);
 
         // Host auto-joins instantly
-        addParticipantToDatabase(meeting, host, ParticipantRole.HOST, settings.getMuteOnJoin());
+        addParticipantToDatabase(meeting, host, ParticipantRole.HOST, WaitingRoomStatus.ADMITTED);
 
         log.info("Instant meeting created: {} by user: {}", meetingCode, host.getEmail());
 
@@ -148,8 +150,7 @@ public class MeetingService {
 
         User host = meeting.getHost();
         if (!participantRepository.hasActiveSession(meeting, host)) {
-            addParticipantToDatabase(meeting, host, ParticipantRole.HOST,
-                    meeting.getSettings().getMuteOnJoin());
+            addParticipantToDatabase(meeting, host, ParticipantRole.HOST, WaitingRoomStatus.ADMITTED);
         }
 
         log.info("Scheduled meeting {} started by host", meetingCode);
@@ -178,10 +179,12 @@ public class MeetingService {
     /**
      * End a meeting triggered by a LiveKit webhook (room_finished event).
      * Unlike {@link #endMeeting(String)}, this does NOT require host authorization,
-     * because webhook calls have no SecurityContext — they come from the LiveKit server,
+     * because webhook calls have no SecurityContext — they come from the LiveKit
+     * server,
      * not from an authenticated browser user.
      * <p>
-     * Only transitions ACTIVE → ENDED. Silently ignores meetings that are already ENDED.
+     * Only transitions ACTIVE → ENDED. Silently ignores meetings that are already
+     * ENDED.
      */
     public void endMeetingFromWebhook(String meetingCode) {
         Meeting meeting = getMeetingByCode(meetingCode);
@@ -209,10 +212,17 @@ public class MeetingService {
     // ═══════════════════════════════════════════════════════════════════════════
 
     /**
-     * Join a meeting. Validates meeting is ACTIVE and participant cap is not
-     * exceeded.
-     * Returns the saved MeetingParticipant so the signaling controller can attach
-     * the WebSocket sessionId to it.
+     * Join a meeting. Handles the waiting room gate.
+     * <p>
+     * If the meeting has waitingRoomEnabled=true AND the user is not the host:
+     * → Creates a PENDING participant (no token issued yet)
+     * → Notifies the host via STOMP: PARTICIPANT_WAITING
+     * Otherwise:
+     * → Creates an ADMITTED participant (token will be issued by the token
+     * controller)
+     * <p>
+     * Always idempotent — returns existing record if user already has an active
+     * session.
      */
     public MeetingParticipant joinMeeting(String meetingCode, Long userId) {
         Meeting meeting = getMeetingByCode(meetingCode);
@@ -220,8 +230,8 @@ public class MeetingService {
 
         validateMeetingActive(meeting);
 
-        // If the user already has an active session (e.g. host auto-joined at creation),
-        // return the existing record so the WebSocket sessionId can be linked to it.
+        // Idempotent: return existing active session (e.g. host re-joining or page
+        // refresh)
         var existing = participantRepository.findActiveParticipant(meeting, user);
         if (existing.isPresent()) {
             log.info("User {} re-joined meeting {} (existing participantId: {})",
@@ -236,20 +246,33 @@ public class MeetingService {
                     "Meeting is full (%d/%d participants)".formatted(currentCount, maxAllowed));
         }
 
-        ParticipantRole role = meeting.getHost().getId().equals(userId)
-                ? ParticipantRole.HOST
-                : ParticipantRole.PARTICIPANT;
+        boolean isHost = meeting.getHost().getId().equals(userId);
+        ParticipantRole role = isHost ? ParticipantRole.HOST : ParticipantRole.PARTICIPANT;
+        boolean waitingRoomEnabled = meeting.getSettings().getWaitingRoomEnabled();
 
-        MeetingParticipant participant = addParticipantToDatabase(
-                meeting, user, role, meeting.getSettings().getMuteOnJoin());
+        // Waiting room gate: non-host participants go to PENDING if waiting room is on
+        WaitingRoomStatus admissionStatus = (!isHost && waitingRoomEnabled)
+                ? WaitingRoomStatus.PENDING
+                : WaitingRoomStatus.ADMITTED;
 
-        log.info("User {} joined meeting {} (participantId: {})",
-                user.getUsername(), meetingCode, participant.getId());
+        MeetingParticipant participant = addParticipantToDatabase(meeting, user, role, admissionStatus);
+
+        if (admissionStatus == WaitingRoomStatus.PENDING) {
+            // Notify the host that a participant is waiting
+            broadcastToMeeting(meetingCode, MeetingEventType.PARTICIPANT_WAITING,
+                    userId, user.getUsername(), meetingMapper.toParticipantResponse(participant));
+            log.info("User {} placed in waiting room for meeting {}", user.getUsername(), meetingCode);
+        } else {
+            log.info("User {} joined meeting {} (participantId: {})",
+                    user.getUsername(), meetingCode, participant.getId());
+        }
+
         return participant;
     }
 
     /**
      * Leave a meeting. Updates the active session's leftAt timestamp.
+     * Real-time state cleanup (mic/cam) is handled by LiveKit on the SFU.
      */
     public void leaveMeeting(String meetingCode, Long userId) {
         Meeting meeting = getMeetingByCode(meetingCode);
@@ -260,8 +283,7 @@ public class MeetingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Active session not found"));
 
         participant.setLeftAt(OffsetDateTime.now());
-        participant.setHandRaised(false);
-        participant.setScreenSharing(false);
+        participant.setDisconnectReason("CLIENT_INITIATED");
         participantRepository.save(participant);
 
         long duration = participant.getJoinedAt() != null
@@ -271,36 +293,161 @@ public class MeetingService {
     }
 
     /**
-     * Handle abrupt WebSocket disconnect — looks up participant by session ID.
-     * Returns the affected participant for event broadcasting, or null if not
+     * Handle abrupt disconnect — looks up participant by LiveKit Participant SID.
+     * Returns the affected participant for DB update (via webhook), or null if not
      * found.
      */
-    public MeetingParticipant handleDisconnect(String sessionId) {
-        return participantRepository.findActiveBySessionId(sessionId)
+    public MeetingParticipant handleDisconnect(String livekitParticipantSid, String disconnectReason) {
+        return participantRepository.findActiveBySessionId(livekitParticipantSid)
                 .map(participant -> {
                     participant.setLeftAt(OffsetDateTime.now());
-                    participant.setHandRaised(false);
-                    participant.setScreenSharing(false);
+                    participant.setDisconnectReason(disconnectReason);
                     participantRepository.save(participant);
-                    log.info("Participant {} disconnected (session: {})",
-                            participant.getUser().getUsername(), sessionId);
+                    log.info("Participant {} disconnected (SID: {}, reason: {})",
+                            participant.getUser().getUsername(), livekitParticipantSid, disconnectReason);
                     return participant;
                 })
                 .orElse(null);
     }
 
     /**
-     * Link a WebSocket session ID to a participant record.
-     * Called in the signaling controller after join.
+     * Link the LiveKit Participant SID and identity to the participant record.
+     * Called from the webhook controller on {@code participant_joined}.
      */
-    public void setParticipantSessionId(Long participantId, String sessionId) {
+    public void setLivekitParticipantInfo(Long participantId, String livekitSid, String livekitIdentity) {
         MeetingParticipant participant = participantRepository.findById(participantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Participant not found"));
-        participant.setSessionId(sessionId);
+        participant.setLivekitParticipantSid(livekitSid);
+        participant.setLivekitIdentity(livekitIdentity);
         participantRepository.save(participant);
     }
 
+    /**
+     * Save the LiveKit room SID to the Meeting record.
+     * Called from the webhook controller on {@code room_started}.
+     */
+    public void saveLivekitRoomSid(String meetingCode, String livekitRoomSid) {
+        Meeting meeting = getMeetingByCode(meetingCode);
+        meeting.setLivekitRoomSid(livekitRoomSid);
+        meeting.setStatus(MeetingStatus.ACTIVE);
+        meetingRepository.save(meeting);
+    }
 
+    // ═══════════════════════════════════════════════════════════════════════════
+    // Host Management
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Admit a waiting participant into the meeting.
+     * Sets their waitingRoomStatus to ADMITTED and notifies them via STOMP.
+     * The frontend then retries the token endpoint which will issue a live token.
+     */
+    public void admitParticipant(String meetingCode, Long targetUserId) {
+        Meeting meeting = getMeetingByCode(meetingCode);
+        requireHost(meeting);
+
+        User targetUser = getUserById(targetUserId);
+        MeetingParticipant participant = participantRepository
+                .findActiveParticipant(meeting, targetUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Participant not in waiting room"));
+
+        if (participant.getWaitingRoomStatus() != WaitingRoomStatus.PENDING) {
+            throw new IllegalStateException("Participant is not in PENDING state");
+        }
+
+        participant.setWaitingRoomStatus(WaitingRoomStatus.ADMITTED);
+        participantRepository.save(participant);
+
+        // Notify the waiting user so their frontend retries the token endpoint
+        broadcastToUser(targetUser.getEmail(), MeetingEventType.PARTICIPANT_ADMITTED,
+                targetUserId, targetUser.getUsername(), null);
+
+        log.info("Host admitted user {} into meeting {}", targetUser.getUsername(), meetingCode);
+    }
+
+    /**
+     * Deny a waiting participant entry to the meeting.
+     * Sets their waitingRoomStatus to DENIED and notifies them via STOMP.
+     */
+    public void denyParticipant(String meetingCode, Long targetUserId) {
+        Meeting meeting = getMeetingByCode(meetingCode);
+        requireHost(meeting);
+
+        User targetUser = getUserById(targetUserId);
+        MeetingParticipant participant = participantRepository
+                .findActiveParticipant(meeting, targetUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Participant not in waiting room"));
+
+        participant.setWaitingRoomStatus(WaitingRoomStatus.DENIED);
+        participant.setLeftAt(OffsetDateTime.now());
+        participant.setDisconnectReason("HOST_DENIED");
+        participantRepository.save(participant);
+
+        broadcastToUser(targetUser.getEmail(), MeetingEventType.PARTICIPANT_DENIED,
+                targetUserId, targetUser.getUsername(), null);
+
+        log.info("Host denied user {} entry to meeting {}", targetUser.getUsername(), meetingCode);
+    }
+
+    /**
+     * Kick (forcibly remove) an active participant from the LiveKit room.
+     * LiveKit fires participant_left webhook with reason SERVER_KICKED,
+     * which updates leftAt in the DB automatically.
+     */
+    public void kickParticipant(String meetingCode, Long targetUserId) {
+        Meeting meeting = getMeetingByCode(meetingCode);
+        requireHost(meeting);
+
+        // Call LiveKit server API to remove the participant
+        String identity = String.valueOf(targetUserId);
+        liveKitService.removeParticipant(meetingCode, identity);
+
+        log.info("Host kicked user {} from meeting {}", targetUserId, meetingCode);
+        // leftAt and disconnectReason are set automatically by the participant_left
+        // webhook
+    }
+
+    /**
+     * Server-side mute a participant's track via the LiveKit API.
+     * The participant receives a forced mute event on their client.
+     */
+    public void muteParticipant(String meetingCode, Long targetUserId, String trackSid, boolean muted) {
+        Meeting meeting = getMeetingByCode(meetingCode);
+        requireHost(meeting);
+
+        String identity = String.valueOf(targetUserId);
+        liveKitService.muteParticipant(meetingCode, identity, trackSid, muted);
+
+        log.info("Host {} track {} of user {} in meeting {}",
+                muted ? "muted" : "unmuted", trackSid, targetUserId, meetingCode);
+    }
+
+    /**
+     * Set spotlight on a specific participant for the whole meeting.
+     * Updates LiveKit room metadata to {"spotlight": "identity"}.
+     * All clients react to RoomEvent.RoomMetadataChanged in real-time.
+     */
+    public void setSpotlight(String meetingCode, String targetIdentity) {
+        Meeting meeting = getMeetingByCode(meetingCode);
+        requireHost(meeting);
+
+        String metadata = "{\"spotlight\":\"" + targetIdentity + "\"}";
+        liveKitService.updateRoomMetadata(meetingCode, metadata);
+
+        log.info("Host set spotlight on participant '{}' in meeting {}", targetIdentity, meetingCode);
+    }
+
+    /**
+     * Clear the spotlight, returning the meeting to normal grid layout.
+     */
+    public void clearSpotlight(String meetingCode) {
+        Meeting meeting = getMeetingByCode(meetingCode);
+        requireHost(meeting);
+
+        liveKitService.updateRoomMetadata(meetingCode, "{}");
+
+        log.info("Host cleared spotlight in meeting {}", meetingCode);
+    }
 
     // ═══════════════════════════════════════════════════════════════════════════
     // Chat
@@ -406,9 +553,11 @@ public class MeetingService {
     }
 
     private void validateMeetingActive(Meeting meeting) {
-        if (meeting.getStatus() != MeetingStatus.ACTIVE) {
+        // CREATED = instant meeting in DB, host hasn't connected to LiveKit yet
+        // ACTIVE = at least one participant has connected (room_started webhook fired)
+        if (meeting.getStatus() != MeetingStatus.ACTIVE && meeting.getStatus() != MeetingStatus.CREATED) {
             throw new IllegalStateException(
-                    "Meeting is not active (status: " + meeting.getStatus() + ")");
+                    "Meeting is not joinable (status: " + meeting.getStatus() + ")");
         }
     }
 
@@ -420,18 +569,45 @@ public class MeetingService {
     }
 
     private MeetingParticipant addParticipantToDatabase(
-            Meeting meeting, User user, ParticipantRole role, boolean muteOnJoin) {
+            Meeting meeting, User user, ParticipantRole role, WaitingRoomStatus admissionStatus) {
         MeetingParticipant participant = MeetingParticipant.builder()
                 .meeting(meeting)
                 .user(user)
                 .role(role)
                 .joinedAt(OffsetDateTime.now())
-                .audioEnabled(!muteOnJoin) // respect mute-on-join setting
-                .videoEnabled(true)
-                .screenSharing(false)
-                .handRaised(false)
+                .waitingRoomStatus(admissionStatus)
                 .build();
         return participantRepository.save(participant);
+    }
+
+    // ── STOMP helpers ─────────────────────────────────────────────────────────
+
+    /**
+     * Broadcast a meeting event to all subscribers of /topic/meeting/{code}/events.
+     */
+    private void broadcastToMeeting(String meetingCode, MeetingEventType type,
+            Long userId, String username, Object data) {
+        MeetingEventMessage event = MeetingEventMessage.builder()
+                .type(type)
+                .userId(userId)
+                .username(username)
+                .data(data)
+                .timestamp(OffsetDateTime.now())
+                .build();
+        messagingTemplate.convertAndSend("/topic/meeting/" + meetingCode + "/events", event);
+    }
+
+    /** Send an event to a single user's private queue (for admission decisions). */
+    private void broadcastToUser(String userEmail, MeetingEventType type,
+            Long userId, String username, Object data) {
+        MeetingEventMessage event = MeetingEventMessage.builder()
+                .type(type)
+                .userId(userId)
+                .username(username)
+                .data(data)
+                .timestamp(OffsetDateTime.now())
+                .build();
+        messagingTemplate.convertAndSendToUser(userEmail, "/queue/meeting-events", event);
     }
 
     private User getCurrentUser() {

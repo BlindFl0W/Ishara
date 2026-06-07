@@ -3,9 +3,12 @@ package com.ss.isharaback.controller;
 import com.ss.isharaback.dto.livekit.LiveKitTokenResponse;
 import com.ss.isharaback.dto.response.ApiResponse;
 import com.ss.isharaback.exception.ResourceNotFoundException;
+import com.ss.isharaback.exception.UnauthorizedException;
 import com.ss.isharaback.model.Meeting;
+import com.ss.isharaback.model.MeetingParticipant;
 import com.ss.isharaback.model.User;
 import com.ss.isharaback.model.enums.MeetingStatus;
+import com.ss.isharaback.model.enums.WaitingRoomStatus;
 import com.ss.isharaback.repository.UserRepository;
 import com.ss.isharaback.service.LiveKitService;
 import com.ss.isharaback.service.MeetingService;
@@ -51,11 +54,14 @@ public class LiveKitTokenController {
      */
     @GetMapping("/token")
     public ResponseEntity<ApiResponse<LiveKitTokenResponse>> getToken(@RequestParam String meetingCode) {
-        // 1. Validate the meeting exists and is ACTIVE
+        // 1. Validate the meeting exists and is in a joinable state.
+        //    CREATED = instant meeting exists in DB but no one has connected to LiveKit yet
+        //             (the host needs a token to trigger the room_started webhook → ACTIVE)
+        //    ACTIVE  = at least one participant has connected to LiveKit
         Meeting meeting = meetingService.getMeetingByCode(meetingCode);
 
-        if (meeting.getStatus() != MeetingStatus.ACTIVE) {
-            throw new IllegalStateException("Meeting is not active (status: " + meeting.getStatus() + ")");
+        if (meeting.getStatus() != MeetingStatus.ACTIVE && meeting.getStatus() != MeetingStatus.CREATED) {
+            throw new IllegalStateException("Meeting is not joinable (status: " + meeting.getStatus() + ")");
         }
 
         // 2. Identify the authenticated user
@@ -63,23 +69,51 @@ public class LiveKitTokenController {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        // 3. Register the user as a participant in our DB (idempotent — skips if already joined)
-        // Previously handled by STOMP joinMeeting; now done here since LiveKit manages presence.
-        meetingService.joinMeeting(meetingCode, user.getId());
+        // 3. Register the user as a participant in the DB.
+        //    joinMeeting handles the waiting room gate:
+        //    - If waiting room enabled and user is not host → sets PENDING, returns participant
+        //    - Otherwise → sets ADMITTED, returns participant
+        MeetingParticipant participant =
+                meetingService.joinMeeting(meetingCode, user.getId());
 
-        // 4. Generate the token
-        // Identity = User ID (string) — the frontend uses this to match participants to video tiles
+        // 4. Waiting room gate — check admission status before issuing a token
+        WaitingRoomStatus admissionStatus = participant.getWaitingRoomStatus();
+
+        if (admissionStatus == WaitingRoomStatus.PENDING) {
+            // No token issued — user must wait for the host to admit them
+            log.info("User {} is in waiting room for meeting {}", user.getUsername(), meetingCode);
+            return ResponseEntity.ok(ApiResponse.success(
+                    LiveKitTokenResponse.builder()
+                            .status("WAITING")
+                            .isHost(false)
+                            .build()
+            ));
+        }
+
+        if (admissionStatus == WaitingRoomStatus.DENIED) {
+            throw new UnauthorizedException("Host has denied your entry to this meeting");
+        }
+
+        // 5. ADMITTED — generate a role-appropriate token
+        boolean isHost = meeting.getHost().getId().equals(user.getId());
         String token = liveKitService.generateToken(
                 meetingCode,
                 String.valueOf(user.getId()),
-                user.getUsername()
+                user.getUsername(),
+                isHost
         );
 
-        log.info("Issued LiveKit token for user {} (ID: {}) to join meeting {}", 
-                user.getUsername(), user.getId(), meetingCode);
+        log.info("Issued LiveKit {} token for user {} to join meeting {}",
+                isHost ? "HOST" : "PARTICIPANT", user.getUsername(), meetingCode);
 
         return ResponseEntity.ok(ApiResponse.success(
-                new LiveKitTokenResponse(token, liveKitService.getClientUrl())
+                LiveKitTokenResponse.builder()
+                        .token(token)
+                        .url(liveKitService.getClientUrl())
+                        .status("JOINED")
+                        .isHost(isHost)
+                        .build()
         ));
     }
 }
+
