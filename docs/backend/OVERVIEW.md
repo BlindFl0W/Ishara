@@ -35,8 +35,10 @@ com.ss.isharaback
 ├── controller/
 │   ├── AuthController.java         — /api/auth/* (register, login, refresh, logout, me)
 │   ├── LanguageController.java     — /api/languages/* (list, filter by type)
-│   ├── MeetingController.java      — /api/meetings/* (CRUD, lifecycle, ICE servers)
-│   ├── MeetingSignalingController.java — STOMP @MessageMapping (join, leave, signal, chat, media)
+│   ├── LiveKitTokenController.java — /api/livekit/token (LiveKit auth token issuance)
+│   ├── LiveKitWebhookController.java — /api/livekit/webhook (Server-to-server webhook receiver)
+│   ├── MeetingController.java      — /api/meetings/* (CRUD, host controls, ICE servers)
+│   ├── MeetingSignalingController.java — STOMP @MessageMapping (chat, legacy signals)
 │   ├── UserController.java         — /api/users/* (profile CRUD, search)
 │   └── VideoTranslationController.java — /api/translations/* (upload, poll, history, retry, delete)
 │
@@ -96,7 +98,8 @@ com.ss.isharaback
 │   ├── AIService.java              — Calls external AI endpoint for translation
 │   ├── AuthService.java            — Register, login, refresh, logout, getCurrentUser
 │   ├── LanguageService.java        — Language CRUD, filtered queries
-│   ├── MeetingService.java         — Meeting lifecycle, participants, chat, media state
+│   ├── LiveKitService.java         — LiveKit SDK interactions (tokens, server APIs)
+│   ├── MeetingService.java         — Meeting lifecycle, participants, chat
 │   ├── MinioStorageService.java    — Upload/download/delete videos, bucket management
 │   ├── TranslationConsumer.java    — RabbitMQ @RabbitListener, processes translation jobs
 │   ├── TranslationProducer.java    — RabbitMQ publisher
