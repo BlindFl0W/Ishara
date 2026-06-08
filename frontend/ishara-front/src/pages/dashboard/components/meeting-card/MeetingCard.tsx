@@ -32,6 +32,7 @@ function formatDuration(start: Date, end: Date): string {
 }
 
 const STATUS_CONFIG = {
+  CREATED:   { label: 'Ready',     cls: 'status-scheduled' },
   ACTIVE:    { label: 'Live',      cls: 'status-active' },
   SCHEDULED: { label: 'Scheduled', cls: 'status-scheduled' },
   ENDED:     { label: 'Ended',     cls: 'status-ended' },

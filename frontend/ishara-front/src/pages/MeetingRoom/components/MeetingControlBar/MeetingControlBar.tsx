@@ -21,10 +21,12 @@ interface MeetingControlBarProps {
   meetingCode: string;
   isMicOn: boolean;
   toggleMic: () => void;
+  isMicLocked?: boolean;
   isCamOn: boolean;
   toggleCam: () => void;
   isScreenSharing: boolean;
   toggleScreenShare: () => void;
+  canShareScreen?: boolean;
   isHandRaised: boolean;
   setIsHandRaised: (v: boolean) => void;
   isReactionsOpen: boolean;
@@ -40,6 +42,7 @@ interface MeetingControlBarProps {
   toggleParticipants: () => void;
   isChatOpen: boolean;
   toggleChat: () => void;
+  chatEnabled?: boolean;
   endMeeting: () => void;
   leaveMeeting: () => void;
   isHost: boolean;
@@ -58,10 +61,12 @@ export default function MeetingControlBar({
   meetingCode,
   isMicOn,
   toggleMic,
+  isMicLocked = false,
   isCamOn,
   toggleCam,
   isScreenSharing,
   toggleScreenShare,
+  canShareScreen = true,
   isHandRaised,
   setIsHandRaised,
   isReactionsOpen,
@@ -77,6 +82,7 @@ export default function MeetingControlBar({
   toggleParticipants,
   isChatOpen,
   toggleChat,
+  chatEnabled = true,
   endMeeting,
   leaveMeeting,
   isHost,
@@ -88,12 +94,49 @@ export default function MeetingControlBar({
 }: MeetingControlBarProps) {
   // Available Emojis
   const emojis = ["👍", "❤️", "😂", "👏", "🎉", "😮"];
+  const [isEndMenuOpen, setIsEndMenuOpen] = React.useState(false);
+  const endCallWrapperRef = React.useRef<HTMLDivElement>(null);
+  const [copied, setCopied] = React.useState(false);
+
+  const handleCopyCode = () => {
+    navigator.clipboard.writeText(meetingCode).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        isEndMenuOpen &&
+        endCallWrapperRef.current &&
+        !endCallWrapperRef.current.contains(event.target as Node)
+      ) {
+        setIsEndMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isEndMenuOpen]);
 
   return (
     <div className={styles["control-bar"]}>
       <div className={styles["meeting-info"]}>
         <span id="clock">{time}</span>
-        <span className={styles["divider"]}>|</span> {meetingCode}
+        <span className={styles["divider"]}>|</span> 
+        <div className={styles["meeting-code-container"]}>
+          {meetingCode}
+          <button 
+            className={styles["btn-copy"]} 
+            onClick={handleCopyCode}
+            data-tooltip={copied ? "Copied!" : "Copy Code"}
+            aria-label="Copy meeting code"
+          >
+            <i className={`fa-regular ${copied ? "fa-circle-check" : "fa-copy"}`}></i>
+          </button>
+        </div>
       </div>
 
       <div className={styles["controls-center"]}>
@@ -103,6 +146,7 @@ export default function MeetingControlBar({
             }`}
           data-tooltip={isMicOn ? "Mute" : "Unmute"}
           onClick={toggleMic}
+          disabled={isMicLocked}
         >
           {isMicOn ? MIC_ON_SVG : MIC_OFF_SVG}
         </button>
@@ -123,6 +167,7 @@ export default function MeetingControlBar({
             }`}
           data-tooltip={isScreenSharing ? "Stop Sharing" : "Share Screen"}
           onClick={toggleScreenShare}
+          disabled={!canShareScreen}
         >
           {Share_Screen_SVG}
         </button>
@@ -211,6 +256,26 @@ export default function MeetingControlBar({
             ref={moreMenuRef}
             aria-hidden={!isMenuOpen}
           >
+            {/* Meeting Code inside More Menu */}
+            <div className={styles["menu-meeting-info"]}>
+              <span style={{ flex: 1, textAlign: 'left', fontWeight: '500', color: 'var(--g-100)', fontSize: '14px', letterSpacing: '1px' }}>
+                {meetingCode}
+              </span>
+              <button 
+                className={styles["btn-copy"]} 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCopyCode();
+                }}
+                data-tooltip={copied ? "Copied!" : "Copy Code"}
+                aria-label="Copy meeting code"
+                style={{ marginLeft: '12px' }}
+              >
+                <i className={`fa-regular ${copied ? "fa-circle-check" : "fa-copy"}`}></i>
+              </button>
+            </div>
+
+            <div className={styles["hr-separator"]} style={{ margin: '0 8px 8px 8px' }}></div>
             {/* 1. Share Screen (Standard Item) */}
             <button
               className={`${styles["menu-item"]} ${styles["width-600"]}`}
@@ -218,6 +283,7 @@ export default function MeetingControlBar({
                 toggleScreenShare();
                 closeMenu();
               }}
+              disabled={!canShareScreen}
             >
               {Share_Screen_SVG}
               <span>Share Screen</span>
@@ -292,6 +358,7 @@ export default function MeetingControlBar({
                 toggleChat();
                 closeMenu();
               }}
+              disabled={!chatEnabled}
             >
               {Chat_SVG}
               <span>Chat</span>
@@ -316,13 +383,39 @@ export default function MeetingControlBar({
 
         {/* END CALL */}
         {isHost ? (
-          <button
-            className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
-            data-tooltip="End Meeting"
-            onClick={endMeeting}
-          >
-            {EndCallIcon}
-          </button>
+          <div className={styles["end-call-wrapper"]} ref={endCallWrapperRef}>
+            <button
+              className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
+              data-tooltip="Leave or End"
+              aria-expanded={isEndMenuOpen}
+              onClick={() => setIsEndMenuOpen((open) => !open)}
+            >
+              {EndCallIcon}
+            </button>
+
+            {isEndMenuOpen && (
+              <div className={styles["end-call-menu"]}>
+                <button
+                  className={styles["end-call-menu-item"]}
+                  onClick={() => {
+                    setIsEndMenuOpen(false);
+                    leaveMeeting();
+                  }}
+                >
+                  <span>Leave meeting</span>
+                </button>
+                <button
+                  className={`${styles["end-call-menu-item"]} ${styles.danger}`}
+                  onClick={() => {
+                    setIsEndMenuOpen(false);
+                    endMeeting();
+                  }}
+                >
+                  <span>End for everyone</span>
+                </button>
+              </div>
+            )}
+          </div>
         ) : (
           <button
             className={`${styles["btn-icon"]} ${styles["btn-end"]}`}
@@ -351,6 +444,7 @@ export default function MeetingControlBar({
           id="chatBtn"
           data-tooltip="Chat"
           onClick={() => toggleChat()}
+          disabled={!chatEnabled}
         >
           {Chat_SVG}
         </button>

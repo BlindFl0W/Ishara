@@ -6,8 +6,9 @@
   padding: 16px;
   gap: 12px;
   min-width: 0;
-  transition: opacity 0.3s ease;
+  min-height: 0;
   overflow: hidden;
+  transition: opacity 0.3s ease;
 }
 
 .video-stage.dimmed {
@@ -15,258 +16,92 @@
   pointer-events: none;
 }
 
-/* --- Base Container configuration --- */
-.presentation-container {
-  flex: 3;
+.grid-layout,
+.focus-layout {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   width: 100%;
-  height: 100%;
-  background-color: #000;
-  border-radius: 12px;
-  overflow: hidden;
-  position: relative;
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
-.tiles-container {
-  flex: 1;          /* fills remaining height, shrinks when captions expand */
-  min-height: 0;   /* let flex shrink below intrinsic size */
-  width: 100%;
+.grid-layout {
+  --lk-grid-gap: 12px;
+}
+
+.focus-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
   gap: 12px;
+}
+
+.carousel-layout {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  order: 2;
+}
+
+.focus-shell {
+  order: 1;
   position: relative;
-  align-content: center;
-  justify-content: center;
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* --- Grid Layouts (Normal Mode) --- */
-/* 1 Participant - Maximize */
-.grid-1 {
-  grid-template-columns: 1fr;
-  grid-template-rows: 1fr;
-}
-
-/* 2 Participants - Side by Side */
-.grid-2 {
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: 1fr;
-}
-
-/* 3 to 4 Participants - 2x2 Grid */
-.grid-3, .grid-4 {
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-}
-
-/* 5 to 6 Participants - 3 Columns, up to 2 Rows */
-.grid-5, .grid-6 {
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-}
-
-/* 7 to 9 Participants - 3x3 Grid */
-.grid-7, .grid-8, .grid-9 {
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-}
-
-/* --- Presentation Mode Layout --- */
-.layout-presentation {
-  flex-direction: row; /* Switch to horizontal layout */
-  padding-bottom: 24px;
-}
-
-.sidebar-grid {
-  flex: 0 0 240px; /* Fixed width sidebar for tiles */
-  grid-template-columns: 1fr; /* 1 column */
-  grid-auto-rows: 150px; /* Fixed height for tiles */
-  align-content: flex-start;
-  overflow-y: auto;
-  padding-right: 8px; /* for scrollbar */
-}
-
-/* Scrollbar styles for sidebar grid */
-.sidebar-grid::-webkit-scrollbar {
-  width: 6px;
-}
-.sidebar-grid::-webkit-scrollbar-thumb {
-  background-color: var(--g-600);
-  border-radius: 4px;
-}
-
-/* --- Individual Video Section --- */
-.video-section {
-  position: relative;
-  background-color: var(--bg-panel);
-  border-radius: 12px;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  width: 100%;
-}
-
-.video-feed {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scaleX(-1); /* Mirror effect by default */
-}
-
-.screen-share-presentation .screen-share-video {
-  object-fit: contain; /* Screen shares shouldn't be cropped */
-  transform: none; /* Screen share shouldn't be mirrored */
-  background: black;
-}
-
-.video-feed.hidden {
-  display: none;
-}
-
-/* Optional: Make specific videos not mirrored if requested later, but usually webcams are mirrored */
-
-/* --- Pagination Controls --- */
-.pagination-controls {
-  position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  background: rgba(0,0,0,0.6);
-  padding: 6px 16px;
-  border-radius: 20px;
-  color: white;
-  z-index: 10;
-  backdrop-filter: blur(4px);
-}
-.pagination-controls button {
-  background: none;
-  border: none;
-  color: white;
-  cursor: pointer;
-}
-.pagination-controls button:disabled {
-  color: var(--g-600);
-  cursor: not-allowed;
-}
-
-.sidebar-pagination {
-  position: absolute;
-  bottom: 0;
-  right: 16px;
-  display: flex;
-  gap: 8px;
-}
-.sidebar-pagination button {
-  background: var(--bg-panel);
-  border: none;
-  color: white;
-  width: 32px;
-  height: 32px;
-  border-radius: 16px;
-  cursor: pointer;
-}
-.sidebar-pagination button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* --- Existing Placeholders & Overlays --- */
-
-.camera-placeholder {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 16px;
-  animation: fadeIn 0.4s ease;
-  z-index: 1; /* Below the label/badges */
-}
-
-.permission-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  background: rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(8px);
-  z-index: 20;
   border-radius: 12px;
-  text-align: center;
-  padding: 24px;
+  background: #000;
 }
 
-.permission-overlay i {
-  font-size: 32px;
-  color: #fbbf24;
-  margin-bottom: 12px;
+.focus-tile,
+.tile-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 
-.permission-overlay h3 {
-  font-size: 18px;
-  font-weight: 500;
-  margin-bottom: 8px;
+.tile-shell :global(.lk-participant-tile),
+.focus-tile {
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  background: var(--bg-panel);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
 
-.permission-overlay p {
-  color: var(--g-500);
-  font-size: 14px;
+.tile-shell :global(.lk-participant-media-video),
+.focus-tile :global(.lk-participant-media-video) {
+  width: 100%;
+  height: 100%;
 }
 
-.avatar-preview {
-  width: 100px;
-  height: 100px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--i-600) 0%, var(--i-800) 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 40px;
-  font-weight: 500;
-  color: var(--text-main);
-  box-shadow:
-    0 12px 24px -8px rgba(0, 0, 0, 0.5),
-    inset 0 2px 4px rgba(255, 255, 255, 0.2);
+.screen-share-tile :global(.lk-participant-media-video),
+.focus-tile :global(.lk-participant-media-video[data-lk-source="screen_share"]) {
+  object-fit: contain;
+  background: #000;
 }
 
-.camera-placeholder p {
-  color: var(--g-400);
-  font-size: 14px;
-  font-weight: 500;
-  background: rgba(0, 0, 0, 0.4);
-  padding: 4px 12px;
-  border-radius: 100px;
-  backdrop-filter: blur(4px);
-}
-
-.badge-signing {
-  position: absolute;
-  top: 16px;
+.tile-shell :global(.lk-participant-metadata),
+.focus-tile :global(.lk-participant-metadata) {
+  right: 16px;
+  bottom: 16px;
   left: 16px;
-  background: rgba(34, 197, 94, 0.15); /* Green tint */
-  border: 1px solid rgba(34, 197, 94, 0.3);
-  color: #4ade80; /* Brighter green text */
+}
+
+.tile-shell :global(.lk-participant-metadata-item),
+.focus-tile :global(.lk-participant-metadata-item) {
+  background: rgba(21, 22, 22, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
   padding: 6px 12px;
-  border-radius: 100px;
-  font-size: 13px;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 8px;
   backdrop-filter: blur(8px);
-  z-index: 2;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.tile-shell :global(.lk-participant-name),
+.focus-tile :global(.lk-participant-name) {
+  color: var(--g-100);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .badge-hand-raised {
@@ -284,66 +119,26 @@
   gap: 8px;
   z-index: 2;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-
-  /* Hidden by default */
   opacity: 0;
   transform: translateY(-10px);
-  /* Use pointer-events none to prevent blocking clicks when hidden */
   pointer-events: none;
   transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
-/* The .visible class to show it with the slide-down bounce */
 .badge-hand-raised.visible {
   opacity: 1;
   transform: translateY(0);
 }
 
-/* Hide text on mobile */
-@media (max-width: 600px) {
-  .badge-hand-raised span {
-    display: none;
-  }
-  .badge-hand-raised {
-    padding: 8px;
-  }
-}
-
-.participant-label {
-  position: absolute;
-  bottom: 16px;
-  left: 16px;
-  background: rgba(21, 22, 22, 0.7);
-  backdrop-filter: blur(8px);
-  padding: 6px 12px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  z-index: 2;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
-.participant-label span {
-  font-weight: 500;
-  font-size: 14px;
-  color: var(--g-100);
-}
-
-/* Captions Section — slides in from bottom, shares space with the grid (Google Meet style) */
 .captions-section {
-  /* Participates in the stage's flex column flow */
   width: 100%;
   max-height: 0;
   overflow: hidden;
   opacity: 0;
-  /* Smooth height expansion */
   transition:
     max-height 0.4s cubic-bezier(0.16, 1, 0.3, 1),
     opacity 0.3s ease,
     padding 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-  /* Layout */
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -368,12 +163,12 @@
   pointer-events: auto;
 }
 
-/* ---- Generic Message Row Framework ---- */
 .message-row {
   display: flex;
-  align-items: flex-end; /* Avatars jump to bottom */
+  align-items: flex-end;
   gap: 12px;
   width: 100%;
+  animation: captionFadeIn 0.3s ease forwards;
 }
 
 .avatar {
@@ -381,7 +176,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--blue); /* Default for remote */
+  background: var(--blue);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -413,15 +208,12 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
-/* ---- Variants: Remote vs Local ---- */
-
-/* Remote messages: Avatar on left, dark gray bubble */
 .message-row.remote {
   flex-direction: row;
 }
 
 .message-row.remote .message-content {
-  align-items: flex-start; /* Name on left */
+  align-items: flex-start;
 }
 
 .message-row.remote .message-text {
@@ -430,13 +222,12 @@
   border-bottom-left-radius: 4px;
 }
 
-/* Local messages: Avatar on right, blue bubble */
 .message-row.local {
   flex-direction: row-reverse;
 }
 
 .message-row.local .message-content {
-  align-items: flex-end; /* Name on right */
+  align-items: flex-end;
 }
 
 .message-row.local .message-text {
@@ -445,10 +236,9 @@
 }
 
 .message-row.local .local-avatar {
-  background: var(--i-800); /* Purple-ish for 'You' */
+  background: var(--i-800);
 }
 
-/* --- Scrollbar styling --- */
 .captions-section::-webkit-scrollbar {
   width: 6px;
 }
@@ -466,32 +256,39 @@
   background-color: var(--g-600);
 }
 
-/* Optional: Fade in animation for individual captions */
 @keyframes captionFadeIn {
   from {
     opacity: 0;
     transform: translateY(10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
-.message-row {
-  animation: captionFadeIn 0.3s ease forwards;
+@media (max-width: 900px) {
+  .focus-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) 120px;
+  }
+
+  .carousel-layout {
+    order: 2;
+  }
+
+  .focus-shell {
+    order: 1;
+  }
 }
 
-@media (max-width: 900px) {
-  .layout-presentation {
-    flex-direction: column;
+@media (max-width: 600px) {
+  .badge-hand-raised span {
+    display: none;
   }
-  .sidebar-grid {
-    flex: 0 0 auto;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    grid-auto-rows: 100px;
-    height: 120px;
-    overflow-y: hidden;
-    overflow-x: auto;
+
+  .badge-hand-raised {
+    padding: 8px;
   }
 }

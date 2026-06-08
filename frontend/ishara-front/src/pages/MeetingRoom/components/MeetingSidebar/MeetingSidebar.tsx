@@ -1,31 +1,33 @@
 import React from "react";
-import { type LocalParticipant, type RemoteParticipant } from 'livekit-client';
+import { type LocalParticipant, type RemoteParticipant } from "livekit-client";
 import styles from "./MeetingSidebar.module.css";
 import { Close_ICON, Send_MSG_SVG } from "../MeetingIcons";
-import { parseMetadata } from '../../../../hooks/useLiveKitRoom';
-
-import type { ChatMessageResponse, MeetingParticipantResponse } from '../../../../types/meeting.types';
+import { parseParticipantMetadata } from "../../../../utils/livekitMetadata";
+import type { ChatMessageResponse, MeetingParticipantResponse } from "../../../../types/meeting.types";
 
 interface MeetingSidebarProps {
   isParticipantsOpen: boolean;
   closeParticipants: () => void;
   isChatOpen: boolean;
   closeChat: () => void;
-
-  // Data for Participants List
   currentUserId: number | null;
   participants: MeetingParticipantResponse[];
-  /** LiveKit local participant — for live media state */
   localParticipant: LocalParticipant | null;
-  /** LiveKit remote participants — for live media state */
   remoteParticipants: RemoteParticipant[];
-
-  // Data for Chat
+  isHost: boolean;
+  spotlightIdentity?: string;
+  forcedMutedIdentities: string[];
+  onAdmitParticipant: (userId: number, admit: boolean) => Promise<void>;
+  onKickParticipant: (userId: number) => Promise<void>;
+  onMuteParticipantMic: (userId: number, muted: boolean) => Promise<void>;
+  onSpotlightParticipant: (identity: string) => Promise<void>;
+  onClearSpotlight: () => Promise<void>;
   messages: ChatMessageResponse[];
   chatInput: string;
   setChatInput: (val: string) => void;
   sendMessage: () => void;
   messagesListRef: React.RefObject<HTMLDivElement | null>;
+  chatEnabled: boolean;
 }
 
 export default function MeetingSidebar({
@@ -37,75 +39,203 @@ export default function MeetingSidebar({
   participants,
   localParticipant,
   remoteParticipants,
+  isHost,
+  spotlightIdentity,
+  forcedMutedIdentities,
+  onAdmitParticipant,
+  onKickParticipant,
+  onMuteParticipantMic,
+  onSpotlightParticipant,
+  onClearSpotlight,
   messages,
   chatInput,
   setChatInput,
   sendMessage,
   messagesListRef,
+  chatEnabled,
 }: MeetingSidebarProps) {
+  const [openActionMenuSid, setOpenActionMenuSid] = React.useState<string | null>(null);
+  const [pendingAction, setPendingAction] = React.useState<string | null>(null);
 
-  // Helper: find the LiveKit participant object for a DB participant's user ID
-  const findLkParticipant = (userId: number) => {
-    if (localParticipant && Number(localParticipant.identity) === userId) {
-      return localParticipant;
+  React.useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (openActionMenuSid && !target.closest(`.${styles["participant-menu-wrapper"]}`)) {
+        setOpenActionMenuSid(null);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [openActionMenuSid]);
+
+  const liveParticipants = [
+    ...(localParticipant ? [localParticipant] : []),
+    ...remoteParticipants,
+  ];
+
+  const participantRows = liveParticipants.map((lkp) => {
+    const dbParticipant = participants.find((p) =>
+      p.livekitIdentity === lkp.identity || p.user.id === Number(lkp.identity)
+    );
+    return { lkp, dbParticipant };
+  });
+
+  const waitingParticipants = participants.filter((p) => p.waitingRoomStatus === "PENDING");
+
+  const runParticipantAction = async (key: string, action: () => Promise<void>) => {
+    setPendingAction(key);
+    try {
+      await action();
+    } finally {
+      setPendingAction(null);
+      setOpenActionMenuSid(null);
     }
-    return remoteParticipants.find(rp => Number(rp.identity) === userId);
   };
 
   return (
     <>
-      {/* --- PARTICIPANTS SIDEBAR --- */}
-      <aside
-        className={`${styles.sidebar} ${isParticipantsOpen && styles.open}`}
-      >
+      <aside className={`${styles.sidebar} ${isParticipantsOpen && styles.open}`}>
         <div className={styles["sidebar-header"]}>
-          <h2>Participants ({participants.length})</h2>
-
-          <button
-            className={styles["btn-close-sidebar"]}
-            onClick={closeParticipants}
-          >
+          <h2>Participants ({participantRows.length})</h2>
+          <button className={styles["btn-close-sidebar"]} onClick={closeParticipants}>
             {Close_ICON}
           </button>
         </div>
 
         <div className={styles["participants-list"]}>
-          {participants.map((p) => {
-            const isMe = currentUserId === p.user.id;
-            const lkp = findLkParticipant(p.user.id);
+          {isHost && waitingParticipants.length > 0 && (
+            <div className={styles["waiting-section"]}>
+              <div className={styles["section-title"]}>Waiting Room</div>
+              {waitingParticipants.map((p) => (
+                <div key={p.participantId} className={styles["participant-container"]}>
+                  <div className={styles["participant-item"]}>
+                    <div className={styles.avatar}>{p.user.username.charAt(0).toUpperCase()}</div>
+                    <div className={styles["p-info"]}>
+                      <span className={styles["p-name"]}>{p.user.username}</span>
+                      <span className={styles["p-status"]}>Waiting for admission</span>
+                    </div>
+                  </div>
+                  <div className={styles["p-actions"]}>
+                    <button
+                      disabled={pendingAction === `admit-${p.user.id}`}
+                      onClick={() => void runParticipantAction(
+                        `admit-${p.user.id}`,
+                        () => onAdmitParticipant(p.user.id, true),
+                      )}
+                    >
+                      Admit
+                    </button>
+                    <button
+                      disabled={pendingAction === `deny-${p.user.id}`}
+                      onClick={() => void runParticipantAction(
+                        `deny-${p.user.id}`,
+                        () => onAdmitParticipant(p.user.id, false),
+                      )}
+                    >
+                      Deny
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
-            // Prefer LiveKit's live state; fall back to DB snapshot
-            const audioOn = lkp ? lkp.isMicrophoneEnabled : p.audioEnabled;
-            const videoOn = lkp ? lkp.isCameraEnabled : p.videoEnabled;
-            const handRaised = lkp
-              ? parseMetadata(lkp.metadata).handRaised ?? false
-              : p.handRaised;
+          {participantRows.map(({ lkp, dbParticipant }) => {
+            const userId = dbParticipant?.user.id ?? Number(lkp.identity);
+            const username = dbParticipant?.user.username ?? lkp.name ?? "Participant";
+            const isMe = currentUserId === userId || lkp.isLocal;
+            const audioOn = lkp.isMicrophoneEnabled;
+            const videoOn = lkp.isCameraEnabled;
+            const handRaised = parseParticipantMetadata(lkp.metadata).handRaised ?? false;
+            const isSpotlighted = spotlightIdentity === lkp.identity;
+            // const micPublication = lkp.getTrackPublication(Track.Source.Microphone);
+            const menuOpen = openActionMenuSid === lkp.sid;
+            // const canMuteMic = Boolean(micPublication?.trackSid && audioOn);
+            const isForcedMuted = forcedMutedIdentities.includes(lkp.identity);
 
             return (
-              <div key={p.participantId} className={styles["participant-container"]}>
+              <div key={lkp.sid} className={styles["participant-container"]}>
                 <div className={styles["participant-item"]}>
                   <div className={`${styles.avatar} ${isMe ? styles["local-avatar"] : ""}`}>
-                    {p.user.username.charAt(0).toUpperCase()}
+                    {username.charAt(0).toUpperCase()}
                   </div>
                   <div className={styles["p-info"]}>
                     <span className={styles["p-name"]}>
-                      {p.user.username} {isMe ? '(YOU)' : ''}
+                      {username} {isMe ? "(YOU)" : ""}
                     </span>
-                    {p.role === 'HOST' && <span className={styles["p-status"]}>Meeting Host</span>}
+                    {dbParticipant?.role === "HOST" && <span className={styles["p-status"]}>Meeting Host</span>}
+                    {isSpotlighted && <span className={styles["p-status"]}>Spotlighted</span>}
+                    {isForcedMuted && <span className={styles["p-status"]}>Muted by host</span>}
                   </div>
                 </div>
                 <div className={styles["p-icons"]}>
-                  {handRaised && <i className="fa-solid fa-hand text-blue" style={{marginRight: '8px', color: '#3b82f6'}}></i>}
-                  <i className={`fa-solid ${audioOn ? "fa-microphone" : "fa-microphone-slash"} ${!audioOn ? 'text-red' : ''}`}></i>
-                  <i className={`fa-solid ${videoOn ? "fa-video" : "fa-video-slash"} ${!videoOn ? 'text-red' : ''}`}></i>
+                  {handRaised && <i className="fa-solid fa-hand fa-fw" style={{ marginRight: "8px", color: "#3b82f6" }}></i>}
+                  <i className={`fa-solid fa-fw ${audioOn ? "fa-microphone" : "fa-microphone-slash"} ${!audioOn ? styles["text-red"] : ""}`}></i>
+                  <i className={`fa-solid fa-fw ${videoOn ? "fa-video" : "fa-video-slash"} ${!videoOn ? styles["text-red"] : ""}`}></i>
                 </div>
+
+                {isHost && Number.isFinite(userId) && (
+                  <div className={styles["participant-menu-wrapper"]}>
+                    <button
+                      className={styles["participant-menu-trigger"]}
+                      aria-label={`Manage ${username}`}
+                      aria-expanded={menuOpen}
+                      onClick={() => setOpenActionMenuSid(menuOpen ? null : lkp.sid)}
+                    >
+                      <i className="fa-solid fa-ellipsis-vertical"></i>
+                    </button>
+
+                    {menuOpen && (
+                      <div className={styles["participant-action-menu"]}>
+                        {!isMe && (
+                          <button
+                            disabled={pendingAction === `mute-${userId}`}
+                            onClick={() => void runParticipantAction(
+                              `mute-${userId}`,
+                              () => onMuteParticipantMic(userId, !isForcedMuted),
+                            )}
+                          >
+                            {isForcedMuted ? "Enable mic" : "Disable mic"}
+                          </button>
+                        )}
+                        <button
+                          disabled={pendingAction === `spotlight-${lkp.identity}`}
+                          onClick={() => void runParticipantAction(
+                            `spotlight-${lkp.identity}`,
+                            () => (
+                              isSpotlighted
+                                ? onClearSpotlight()
+                                : onSpotlightParticipant(lkp.identity)
+                            ),
+                          )}
+                        >
+                          {isSpotlighted ? "Remove spotlight" : "Spotlight"}
+                        </button>
+                        {!isMe && (
+                          <button
+                            className={styles.danger}
+                            disabled={pendingAction === `kick-${userId}`}
+                            onClick={() => {
+                              if (!window.confirm(`Remove ${username} from this meeting?`)) return;
+                              void runParticipantAction(
+                                `kick-${userId}`,
+                                () => onKickParticipant(userId),
+                              );
+                            }}
+                          >
+                            Kick
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
       </aside>
 
-      {/* --- CHAT SIDEBAR --- */}
       <aside className={`${styles.sidebar} ${isChatOpen && styles.open}`}>
         <div className={styles["sidebar-header"]}>
           <h2>In-call Messages</h2>
@@ -115,14 +245,17 @@ export default function MeetingSidebar({
         </div>
 
         <div className={styles["messages-list"]} ref={messagesListRef}>
-          {messages.map((msg) => {
+          {!chatEnabled && (
+            <div className={styles["empty-state"]}>Chat is disabled for this meeting.</div>
+          )}
+          {chatEnabled && messages.map((msg) => {
             const isMe = currentUserId === msg.senderId;
-            const timeStr = new Date(msg.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const timeStr = new Date(msg.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
             return (
               <div key={msg.id} className={styles["message-group"]}>
                 <div className={styles["msg-meta"]}>
-                  <span>{isMe ? 'You' : msg.senderName}</span>
-                  <span className={styles["time"]}>{timeStr}</span>
+                  <span>{isMe ? "You" : msg.senderName}</span>
+                  <span className={styles.time}>{timeStr}</span>
                 </div>
                 <div className={`${styles["msg-bubble"]} ${isMe ? styles.outgoing : styles.incoming}`}>
                   {msg.message}
@@ -138,6 +271,7 @@ export default function MeetingSidebar({
               type="text"
               placeholder="Type message here..."
               value={chatInput}
+              disabled={!chatEnabled}
               onChange={(e) => setChatInput(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && chatInput.trim()) {
@@ -149,7 +283,7 @@ export default function MeetingSidebar({
             <button
               className={styles["btn-send"]}
               onClick={sendMessage}
-              disabled={!chatInput.trim()}
+              disabled={!chatEnabled || !chatInput.trim()}
             >
               {Send_MSG_SVG}
             </button>
