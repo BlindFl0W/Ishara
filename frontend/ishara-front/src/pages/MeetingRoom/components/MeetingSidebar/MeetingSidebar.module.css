@@ -6,20 +6,23 @@
   height: 100%;
   overflow: hidden;
   flex-shrink: 0;
-  z-index: 50; /* Always on top */
+  z-index: 50;
+  /* Always on top */
 }
 
 /* NEW: This forces the internal content to stay full width 
    so it looks like it's sliding behind a mask, rather than shrinking */
-.sidebar > * {
-  min-width: 320px; /* Must match the responsive width */
+.sidebar>* {
+  min-width: 320px;
+  /* Must match the responsive width */
 }
 
 .sidebar.open {
   /* DESKTOP OPEN */
   /* width: 320px !important; */
   opacity: 1;
-  margin-left: 16px; /* Gap between video and sidebar */
+  margin-left: 16px;
+  /* Gap between video and sidebar */
 
   /* min-width: 320px !important; */
   /* margin-left: 16px; */
@@ -28,12 +31,14 @@
 }
 
 .sidebar-header {
-  padding: 8px 16px; /* Increased slightly */
+  padding: 8px 16px;
+  /* Increased slightly */
   border-bottom: 1px solid var(--g-900);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  flex-shrink: 0; /* Prevent header from shrinking */
+  flex-shrink: 0;
+  /* Prevent header from shrinking */
 }
 
 .sidebar-header h2 {
@@ -42,7 +47,8 @@
 }
 
 .btn-close-sidebar {
-  width: 32px; /* Good touch target size */
+  width: 32px;
+  /* Good touch target size */
   height: 32px;
   background: transparent;
   border: none;
@@ -52,7 +58,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  transition: background-color 0.2s; /* Only animate background */
+  transition: background-color 0.2s;
+  /* Only animate background */
 }
 
 .btn-close-sidebar:hover {
@@ -70,8 +77,10 @@
 }
 
 .messages-list {
-  flex: 1; /* Takes available space */
-  overflow-y: auto; /* Internal scroll */
+  flex: 1;
+  /* Takes available space */
+  overflow-y: auto;
+  /* Internal scroll */
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -80,8 +89,9 @@
   scrollbar-color: var(--g-600) var(--g-800);
 }
 
-.messages-list > :first-child {
-  margin-top: auto; /* Pushes messages to bottom if list is short */
+.messages-list> :first-child {
+  margin-top: auto;
+  /* Pushes messages to bottom if list is short */
 }
 
 .message-group {
@@ -132,7 +142,8 @@
 }
 
 .msg-bubble.outgoing {
-  background-color: var(--i-600); /* Adjusted to standard purple */
+  background-color: var(--i-600);
+  /* Adjusted to standard purple */
   color: var(--g-100);
   border-top-right-radius: 2px;
   text-align: left;
@@ -140,7 +151,8 @@
 
 .input-area {
   padding: 16px;
-  flex-shrink: 0; /* Prevent input from squishing */
+  flex-shrink: 0;
+  /* Prevent input from squishing */
 }
 
 .input-wrapper {
@@ -161,7 +173,8 @@
   color: var(--g-100);
   outline: none;
 
-  padding: 8px 0; /* Add padding to prevent text hitting the edge */
+  padding: 8px 0;
+  /* Add padding to prevent text hitting the edge */
 }
 
 .btn-send {
@@ -239,6 +252,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 140px;
+  display: block;
 }
 
 .p-status {
@@ -391,7 +406,8 @@
   }
 
   .sidebar.open {
-    width: 360px; /* Fixed Desktop Width */
+    width: 360px;
+    /* Fixed Desktop Width */
     opacity: 1;
     margin-left: 16px;
     box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
@@ -421,7 +437,8 @@
   }
 
   .sidebar.open {
-    transform: translateX(0); /* Slide In */
+    transform: translateX(0);
+    /* Slide In */
   }
 }
 
@@ -429,6 +446,7 @@
 @media (max-width: 480px) {
   .sidebar.open {
     width: 100%;
-    max-width: 100%; /* Truly full screen */
+    max-width: 100%;
+    /* Truly full screen */
   }
 }

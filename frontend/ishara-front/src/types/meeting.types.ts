@@ -49,6 +49,7 @@ export interface MeetingCreatedResponse {
 
 export interface MeetingParticipantResponse {
   participantId: number;
+  participantName: string | null;
   user: UserSummaryResponse;
   role: ParticipantRole;
   joinedAt: string;

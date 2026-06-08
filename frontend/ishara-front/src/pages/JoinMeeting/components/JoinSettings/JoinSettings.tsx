@@ -51,6 +51,7 @@ const JoinSettings = ({
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder="Enter your name"
+            maxLength={30}
           />
         </div>
       </div>

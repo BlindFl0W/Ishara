@@ -106,12 +106,14 @@ export default function MeetingSidebar({
           {isHost && waitingParticipants.length > 0 && (
             <div className={styles["waiting-section"]}>
               <div className={styles["section-title"]}>Waiting Room</div>
-              {waitingParticipants.map((p) => (
+              {waitingParticipants.map((p) => {
+                const wName = p.participantName || p.user.username;
+                return (
                 <div key={p.participantId} className={styles["participant-container"]}>
                   <div className={styles["participant-item"]}>
-                    <div className={styles.avatar}>{p.user.username.charAt(0).toUpperCase()}</div>
+                    <div className={styles.avatar}>{wName.charAt(0).toUpperCase()}</div>
                     <div className={styles["p-info"]}>
-                      <span className={styles["p-name"]}>{p.user.username}</span>
+                      <span className={styles["p-name"]}>{wName}</span>
                       <span className={styles["p-status"]}>Waiting for admission</span>
                     </div>
                   </div>
@@ -136,13 +138,13 @@ export default function MeetingSidebar({
                     </button>
                   </div>
                 </div>
-              ))}
+              )})}
             </div>
           )}
 
           {participantRows.map(({ lkp, dbParticipant }) => {
             const userId = dbParticipant?.user.id ?? Number(lkp.identity);
-            const username = dbParticipant?.user.username ?? lkp.name ?? "Participant";
+            const username = dbParticipant?.participantName || lkp.name || dbParticipant?.user.username || "Participant";
             const isMe = currentUserId === userId || lkp.isLocal;
             const audioOn = lkp.isMicrophoneEnabled;
             const videoOn = lkp.isCameraEnabled;

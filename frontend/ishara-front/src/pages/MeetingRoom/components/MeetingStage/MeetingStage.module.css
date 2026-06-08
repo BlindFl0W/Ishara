@@ -102,6 +102,12 @@
   color: var(--g-100);
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
+  display: inline-block;
+  vertical-align: bottom;
 }
 
 .badge-hand-raised {
