@@ -11,10 +11,12 @@ export const livekitService = {
    * The backend validates meeting access and waiting-room state.
    * When status is WAITING, no token/url is issued yet.
    */
-  getToken: async (meetingCode: string): Promise<LiveKitTokenResponse> => {
-    const response = await apiClient.get<LiveKitTokenResponse>(
-      `/livekit/token?meetingCode=${encodeURIComponent(meetingCode)}`
-    );
+  getToken: async (meetingCode: string, participantName?: string): Promise<LiveKitTokenResponse> => {
+    let url = `/livekit/token?meetingCode=${encodeURIComponent(meetingCode)}`;
+    if (participantName && participantName.trim() !== '') {
+      url += `&participantName=${encodeURIComponent(participantName.trim())}`;
+    }
+    const response = await apiClient.get<LiveKitTokenResponse>(url);
     return response.data;
   }
 };

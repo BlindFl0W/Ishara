@@ -197,7 +197,7 @@ export default function JoinMeeting() {
     setStatusMessage(null);
 
     try {
-      const tokenData = await livekitService.getToken(meetingCode);
+      const tokenData = await livekitService.getToken(meetingCode, displayName);
 
       if (tokenData.status === "JOINED" && tokenData.token && tokenData.url) {
         navigateToMeeting(tokenData.token, tokenData.url, tokenData.isHost);

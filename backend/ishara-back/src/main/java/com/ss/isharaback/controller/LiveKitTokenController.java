@@ -53,7 +53,9 @@ public class LiveKitTokenController {
      * @return A LiveKitTokenResponse containing the signed JWT and the LiveKit WebSocket URL
      */
     @GetMapping("/token")
-    public ResponseEntity<ApiResponse<LiveKitTokenResponse>> getToken(@RequestParam String meetingCode) {
+    public ResponseEntity<ApiResponse<LiveKitTokenResponse>> getToken(
+            @RequestParam String meetingCode,
+            @RequestParam(required = false) String participantName) {
         // 1. Validate the meeting exists and is in a joinable state.
         //    CREATED = instant meeting exists in DB but no one has connected to LiveKit yet
         //             (the host needs a token to trigger the room_started webhook → ACTIVE)
@@ -73,8 +75,12 @@ public class LiveKitTokenController {
         //    joinMeeting handles the waiting room gate:
         //    - If waiting room enabled and user is not host → sets PENDING, returns participant
         //    - Otherwise → sets ADMITTED, returns participant
+        String displayName = (participantName != null && !participantName.trim().isEmpty())
+                ? participantName.trim()
+                : user.getUsername();
+
         MeetingParticipant participant =
-                meetingService.joinMeeting(meetingCode, user.getId());
+                meetingService.joinMeeting(meetingCode, user.getId(), displayName);
 
         // 4. Waiting room gate — check admission status before issuing a token
         WaitingRoomStatus admissionStatus = participant.getWaitingRoomStatus();
@@ -96,10 +102,11 @@ public class LiveKitTokenController {
 
         // 5. ADMITTED — generate a role-appropriate token
         boolean isHost = meeting.getHost().getId().equals(user.getId());
+
         String token = liveKitService.generateToken(
                 meetingCode,
                 String.valueOf(user.getId()),
-                user.getUsername(),
+                displayName,
                 isHost,
                 Boolean.TRUE.equals(meeting.getSettings().getScreenShareEnabled())
         );

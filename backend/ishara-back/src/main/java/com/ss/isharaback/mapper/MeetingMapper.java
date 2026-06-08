@@ -91,6 +91,7 @@ public class MeetingMapper {
 
         return MeetingParticipantResponse.builder()
                 .participantId(participant.getId())
+                .participantName(participant.getParticipantName())
                 .user(userMapper.toSummaryResponse(participant.getUser()))
                 .role(participant.getRole())
                 .joinedAt(participant.getJoinedAt())

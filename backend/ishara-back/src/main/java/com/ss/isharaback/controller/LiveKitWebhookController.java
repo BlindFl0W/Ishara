@@ -65,7 +65,7 @@ public class LiveKitWebhookController {
 
         try {
             switch (eventName) {
-                case "room_started"      -> handleRoomStarted(meetingCode, event);
+                case "room_started"       -> handleRoomStarted(meetingCode, event);
                 case "participant_joined" -> handleParticipantJoined(meetingCode, event);
                 case "participant_left"   -> handleParticipantLeft(meetingCode, event);
                 case "room_finished"      -> handleRoomFinished(meetingCode);
@@ -103,11 +103,12 @@ public class LiveKitWebhookController {
 
         String userIdStr = event.getParticipant().getIdentity();
         String livekitSid = event.getParticipant().getSid();
+        String participantName = event.getParticipant().getName();
 
         try {
             Long userId = Long.parseLong(userIdStr);
 
-            MeetingParticipant participant = meetingService.joinMeeting(meetingCode, userId);
+            MeetingParticipant participant = meetingService.joinMeeting(meetingCode, userId, participantName);
             meetingService.setLivekitParticipantInfo(participant.getId(), livekitSid, userIdStr);
 
             log.info("LiveKit: User {} joined room {} (SID: {})", userId, meetingCode, livekitSid);

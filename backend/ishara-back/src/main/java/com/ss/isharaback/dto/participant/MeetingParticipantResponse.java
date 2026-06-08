@@ -17,6 +17,7 @@ import java.time.OffsetDateTime;
 public class MeetingParticipantResponse {
 
     private Long participantId;
+    private String participantName;
     private UserSummaryResponse user;
     private ParticipantRole role;
     private OffsetDateTime joinedAt;

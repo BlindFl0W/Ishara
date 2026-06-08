@@ -71,9 +71,6 @@ public class MeetingService {
 
         meeting = meetingRepository.save(meeting);
 
-        // Host auto-joins instantly
-        addParticipantToDatabase(meeting, host, ParticipantRole.HOST, WaitingRoomStatus.ADMITTED);
-
         log.info("Instant meeting created: {} by user: {}", meetingCode, host.getEmail());
 
         return MeetingCreatedResponse.builder()
@@ -148,11 +145,6 @@ public class MeetingService {
         meeting.setActualStartTime(OffsetDateTime.now());
         meetingRepository.save(meeting);
 
-        User host = meeting.getHost();
-        if (!participantRepository.hasActiveSession(meeting, host)) {
-            addParticipantToDatabase(meeting, host, ParticipantRole.HOST, WaitingRoomStatus.ADMITTED);
-        }
-
         log.info("Scheduled meeting {} started by host", meetingCode);
     }
 
@@ -224,7 +216,7 @@ public class MeetingService {
      * Always idempotent — returns existing record if user already has an active
      * session.
      */
-    public MeetingParticipant joinMeeting(String meetingCode, Long userId) {
+    public MeetingParticipant joinMeeting(String meetingCode, Long userId, String participantName) {
         Meeting meeting = getMeetingByCode(meetingCode);
         User user = getUserById(userId);
 
@@ -255,7 +247,8 @@ public class MeetingService {
                 ? WaitingRoomStatus.PENDING
                 : WaitingRoomStatus.ADMITTED;
 
-        MeetingParticipant participant = addParticipantToDatabase(meeting, user, role, admissionStatus);
+        MeetingParticipant participant = addParticipantToDatabase(meeting, user, role, admissionStatus,
+                participantName);
 
         if (admissionStatus == WaitingRoomStatus.PENDING) {
             // Notify the host that a participant is waiting
@@ -578,10 +571,12 @@ public class MeetingService {
     }
 
     private MeetingParticipant addParticipantToDatabase(
-            Meeting meeting, User user, ParticipantRole role, WaitingRoomStatus admissionStatus) {
+            Meeting meeting, User user, ParticipantRole role, WaitingRoomStatus admissionStatus,
+            String participantName) {
         MeetingParticipant participant = MeetingParticipant.builder()
                 .meeting(meeting)
                 .user(user)
+                .participantName(participantName)
                 .role(role)
                 .joinedAt(OffsetDateTime.now())
                 .waitingRoomStatus(admissionStatus)
