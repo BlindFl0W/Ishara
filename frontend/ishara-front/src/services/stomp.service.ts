@@ -17,11 +17,11 @@ console.log('[STOMP] Will connect to:', WS_URL);
  * 
  * After the LiveKit migration, this service is used ONLY for:
  * - Meeting chat (persisted messages)
- * - Meeting lifecycle events (MEETING_ENDED broadcast)
  * - Error notifications
+ * - Waiting room admission decisions
  * 
  * All media transport, signaling, presence, and media state are now
- * handled by LiveKit via the useLiveKitRoom hook.
+ * handled by LiveKit.
  */
 class StompService {
   private client: Client | null = null;
@@ -130,6 +130,10 @@ class StompService {
 
   public subscribeMeetingEvents(code: string, callback: (event: MeetingEventMessage) => void) {
     return this.subscribe(`/topic/meeting/${code}/events`, callback);
+  }
+
+  public subscribeUserMeetingEvents(callback: (event: MeetingEventMessage) => void) {
+    return this.subscribe(`/user/queue/meeting-events`, callback);
   }
 
   public subscribeMeetingChat(code: string, callback: (message: ChatMessageResponse) => void) {

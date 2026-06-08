@@ -7,6 +7,9 @@ import type {
   MeetingParticipantResponse,
   ChatMessageResponse,
   MeetingResponse,
+  AdmitParticipantRequest,
+  MuteParticipantRequest,
+  RoomMetadataUpdateRequest,
 } from '../types/meeting.types';
 
 export const meetingService = {
@@ -46,5 +49,37 @@ export const meetingService = {
   getMyMeetings: async (): Promise<MeetingResponse[]> => {
     const response = await apiClient.get<MeetingResponse[]>('/meetings/my');
     return response.data;
+  },
+
+  admitParticipant: async (code: string, userId: number, admit: boolean): Promise<void> => {
+    const request: AdmitParticipantRequest = { userId, admit };
+    await apiClient.post<void>(`/meetings/${code}/participants/${userId}/admit`, request);
+  },
+
+  kickParticipant: async (code: string, userId: number): Promise<void> => {
+    await apiClient.delete<void>(`/meetings/${code}/participants/${userId}/kick`);
+  },
+
+  muteParticipant: async (
+    code: string,
+    userId: number,
+    trackSid: string,
+    muted: boolean
+  ): Promise<void> => {
+    const request: MuteParticipantRequest = { trackSid, muted };
+    await apiClient.post<void>(`/meetings/${code}/participants/${userId}/mute`, request);
+  },
+
+  setSpotlight: async (code: string, identity: string): Promise<void> => {
+    await apiClient.put<void>(`/meetings/${code}/spotlight/${identity}`);
+  },
+
+  clearSpotlight: async (code: string): Promise<void> => {
+    await apiClient.delete<void>(`/meetings/${code}/spotlight`);
+  },
+
+  updateRoomMetadata: async (code: string, metadata: string): Promise<void> => {
+    const request: RoomMetadataUpdateRequest = { metadata };
+    await apiClient.put<void>(`/meetings/${code}/metadata`, request);
   },
 };

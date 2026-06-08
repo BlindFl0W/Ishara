@@ -1,26 +1,25 @@
-// ─── Meeting Event Types ─────────────────────────────────────────────────────
-// After LiveKit migration, only MEETING_ENDED is used via STOMP.
-// All other events (joins, leaves, media state, hand raise) are handled natively
-// by LiveKit's participant events.
-
 export type MeetingEventType = 
-  | "PARTICIPANT_JOINED"
-  | "PARTICIPANT_LEFT"
-  | "MEETING_STARTED"
-  | "MEETING_ENDED";
+  | "CHAT_MESSAGE"
+  | "PARTICIPANT_WAITING"
+  | "PARTICIPANT_ADMITTED"
+  | "PARTICIPANT_DENIED";
 
 export const MeetingEventType = {
-  PARTICIPANT_JOINED: "PARTICIPANT_JOINED" as MeetingEventType,
-  PARTICIPANT_LEFT: "PARTICIPANT_LEFT" as MeetingEventType,
-  MEETING_STARTED: "MEETING_STARTED" as MeetingEventType,
-  MEETING_ENDED: "MEETING_ENDED" as MeetingEventType,
+  CHAT_MESSAGE: "CHAT_MESSAGE" as MeetingEventType,
+  PARTICIPANT_WAITING: "PARTICIPANT_WAITING" as MeetingEventType,
+  PARTICIPANT_ADMITTED: "PARTICIPANT_ADMITTED" as MeetingEventType,
+  PARTICIPANT_DENIED: "PARTICIPANT_DENIED" as MeetingEventType,
 };
 
-export type MeetingStatus = "SCHEDULED" | "ACTIVE" | "ENDED";
+export type MeetingStatus = "CREATED" | "SCHEDULED" | "ACTIVE" | "ENDED";
 
 export type MeetingType = "INSTANT" | "SCHEDULED";
 
-export type ParticipantRole = "HOST" | "GUEST" | "PARTICIPANT";
+export type ParticipantRole = "HOST" | "PARTICIPANT" | "INTERPRETER";
+
+export type WaitingRoomStatus = "PENDING" | "ADMITTED" | "DENIED";
+
+export type LiveKitTokenStatus = "WAITING" | "JOINED" | "DENIED";
 
 // REST Response types
 export interface UserSummaryResponse {
@@ -42,8 +41,8 @@ export interface MeetingCreatedResponse {
   meetingCode: string;
   title: string;
   hostName: string;
-  type: string;
-  scheduledStartTime: string;
+  type: MeetingType;
+  scheduledStartTime: string | null;
   joinUrl: string;
   settings: MeetingSettings;
 }
@@ -54,10 +53,10 @@ export interface MeetingParticipantResponse {
   role: ParticipantRole;
   joinedAt: string;
   leftAt: string | null;
-  audioEnabled: boolean;
-  videoEnabled: boolean;
-  screenSharing: boolean;
-  handRaised: boolean;
+  livekitIdentity: string | null;
+  livekitParticipantSid: string | null;
+  disconnectReason: string | null;
+  waitingRoomStatus: WaitingRoomStatus;
 }
 
 export interface ChatMessageResponse {
@@ -66,6 +65,13 @@ export interface ChatMessageResponse {
   senderName: string;
   message: string;
   sentAt: string;
+}
+
+export interface LiveKitTokenResponse {
+  token: string | null;
+  url: string | null;
+  status: LiveKitTokenStatus;
+  isHost: boolean;
 }
 
 export interface MeetingDetailResponse {
@@ -124,6 +130,20 @@ export interface CreateScheduledMeetingRequest {
 // STOMP message types (only chat remains — signaling removed with LiveKit migration)
 export interface ChatMessageRequest {
   message: string;
+}
+
+export interface AdmitParticipantRequest {
+  userId: number;
+  admit: boolean;
+}
+
+export interface MuteParticipantRequest {
+  trackSid: string;
+  muted: boolean;
+}
+
+export interface RoomMetadataUpdateRequest {
+  metadata: string;
 }
 
 export interface MeetingEventMessage {

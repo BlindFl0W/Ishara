@@ -1,9 +1,5 @@
 import { apiClient } from './api';
-
-export interface LiveKitTokenResponse {
-  token: string;
-  url: string;
-}
+import type { LiveKitTokenResponse } from '../types/meeting.types';
 
 /**
  * Service for LiveKit-related API calls.
@@ -12,12 +8,12 @@ export interface LiveKitTokenResponse {
 export const livekitService = {
   /**
    * Fetch a LiveKit access token for the given meeting.
-   * The backend validates that the meeting exists and is ACTIVE,
-   * then returns a signed JWT + the LiveKit WebSocket URL.
+   * The backend validates meeting access and waiting-room state.
+   * When status is WAITING, no token/url is issued yet.
    */
   getToken: async (meetingCode: string): Promise<LiveKitTokenResponse> => {
     const response = await apiClient.get<LiveKitTokenResponse>(
-      `/livekit/token?meetingCode=${meetingCode}`
+      `/livekit/token?meetingCode=${encodeURIComponent(meetingCode)}`
     );
     return response.data;
   }
