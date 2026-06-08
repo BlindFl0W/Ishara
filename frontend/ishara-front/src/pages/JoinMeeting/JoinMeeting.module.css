@@ -44,18 +44,15 @@
 
 /* Page Layout Containers */
 .app-container {
-  height: 100vh;
-
-  color: var(--text-main);
-  overflow: hidden;
-  position: relative;
-
   min-height: 100vh;
+  color: var(--text-main);
+  position: relative;
   display: flex;
   flex-direction: column;
   max-width: 1200px;
   margin: 0 auto;
   padding: 0 24px;
+  overflow-x: hidden;
 }
 
 /* Main Content Centered */
@@ -83,9 +80,18 @@
     height: auto;
     overflow-y: auto;
   }
+  .app-container {
+    height: auto;
+    padding-bottom: 40px;
+  }
   .setup-grid {
     grid-template-columns: 1fr;
     max-height: none;
+    gap: 24px;
+  }
+  .main-content {
+    padding-top: 24px;
+    justify-content: flex-start;
   }
 }
 

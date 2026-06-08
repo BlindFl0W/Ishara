@@ -67,14 +67,39 @@
   transition: 0.2s;
   text-decoration: none;
   display: inline-block;
+  border: 0;
+  cursor: pointer;
 }
 .btn--full:hover {
   background: var(--primary-hover);
   transform: translateY(-2px);
 }
 
-.disabled-link {
+.btn--full:disabled {
   opacity: 0.5;
-  pointer-events: none;
   background: #333;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.join-status {
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  padding: 12px 14px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.join-status--waiting {
+  border-color: rgba(79, 70, 229, 0.45);
+  color: #c7d2fe;
+  background: rgba(79, 70, 229, 0.14);
+}
+
+.join-status--denied,
+.join-status--error {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.12);
 }

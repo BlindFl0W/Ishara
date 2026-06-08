@@ -1,11 +1,18 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { StompSubscription } from "@stomp/stompjs";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import LobbyHeader from "./components/LobbyHeader/LobbyHeader";
 import VideoPreview from "./components/VideoPreview/VideoPreview";
 import JoinSettings from "./components/JoinSettings/JoinSettings";
+import type { JoinStatus } from "./components/JoinSettings/JoinSettings";
 import styles from "./JoinMeeting.module.css";
 import { authService } from "../../services/auth.service";
 import { usePreviewMedia } from "../../hooks/usePreviewMedia";
+import { livekitService } from "../../services/livekit.service";
+import { meetingService } from "../../services/meeting.service";
+import { stompService } from "../../services/stomp.service";
+import { MeetingEventType } from "../../types/meeting.types";
+import type { MeetingDetailResponse } from "../../types/meeting.types";
 
   /* =========================
       UI Icons (SVGs)
@@ -32,6 +39,9 @@ import { usePreviewMedia } from "../../hooks/usePreviewMedia";
 export default function JoinMeeting() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const location = useLocation();
+  const navigate = useNavigate();
+  const waitingRoomSubRef = useRef<StompSubscription | null>(null);
+  const requestJoinTokenRef = useRef<() => void>(() => {});
 
   // --- Initial State Logic ---
   const { code } = useParams<{code: string}>();
@@ -48,10 +58,14 @@ export default function JoinMeeting() {
     micError,
     camError,
     resetError,
+    stopTracks,
   } = usePreviewMedia();
 
   // const [permissionDenied, setPermissionDenied] = useState(false);
   const [displayName, setDisplayName] = useState(initialName);
+  const [meetingDetail, setMeetingDetail] = useState<MeetingDetailResponse | null>(null);
+  const [joinStatus, setJoinStatus] = useState<JoinStatus>("idle");
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   // --- Effect: Attach Stream to Video Element ---
   useEffect(() => {
@@ -93,20 +107,137 @@ export default function JoinMeeting() {
     const fetchUserName = async () => {
       console.log("Fetching user name..."); // DEBUG LOG
       try {
-        const user = await authService.getCurrentUser();
+        const [user, detail] = await Promise.all([
+          authService.getCurrentUser(),
+          meetingService.getMeetingDetail(meetingCode),
+        ]);
         console.log("Fetched user:", user); // DEBUG LOG
 
         if (user?.username) {
           console.log("Setting display name to:", user.username); // DEBUG LOG
           setDisplayName(user.username);
         }
+        setMeetingDetail(detail);
       } catch (error) {
         console.error("Failed to fetch user name:", error);
       }
     };
 
     fetchUserName();
-  }, [location.state]);
+  }, [location.state, meetingCode]);
+
+  useEffect(() => {
+    if (!location.state?.userName) return;
+    void meetingService.getMeetingDetail(meetingCode)
+      .then(setMeetingDetail)
+      .catch((error) => console.error("Failed to fetch meeting detail:", error));
+  }, [location.state, meetingCode]);
+
+  const cleanupWaitingRoomSocket = useCallback(() => {
+    waitingRoomSubRef.current?.unsubscribe();
+    waitingRoomSubRef.current = null;
+    stompService.disconnect();
+  }, []);
+
+  const navigateToMeeting = useCallback((token: string, url: string, isHost: boolean) => {
+    cleanupWaitingRoomSocket();
+    stopTracks();
+    const shouldMuteOnJoin = !isHost && meetingDetail?.settings?.muteOnJoin === true;
+    navigate(`/meeting/${meetingCode}`, {
+      state: {
+        userName: displayName.trim(),
+        micOn: shouldMuteOnJoin ? false : isMicOn,
+        camOn: isCamOn,
+        livekitToken: token,
+        livekitUrl: url,
+        isHost,
+      },
+    });
+  }, [
+    cleanupWaitingRoomSocket,
+    displayName,
+    isCamOn,
+    isMicOn,
+    meetingDetail,
+    meetingCode,
+    navigate,
+    stopTracks,
+  ]);
+
+  const connectWaitingRoomSocket = useCallback(() => {
+    const jwtToken = localStorage.getItem("accessToken");
+    if (!jwtToken || waitingRoomSubRef.current) return;
+
+    stompService.connect(
+      jwtToken,
+      () => {
+        waitingRoomSubRef.current = stompService.subscribeUserMeetingEvents((event) => {
+          if (event.type === MeetingEventType.PARTICIPANT_ADMITTED) {
+            setStatusMessage("The host admitted you. Joining now...");
+            requestJoinTokenRef.current();
+          }
+
+          if (event.type === MeetingEventType.PARTICIPANT_DENIED) {
+            setJoinStatus("denied");
+            setStatusMessage("The host denied your request to join this meeting.");
+            cleanupWaitingRoomSocket();
+          }
+        });
+      },
+      (message) => {
+        console.warn("[JoinMeeting] Waiting-room socket failed:", message);
+      }
+    );
+  }, [cleanupWaitingRoomSocket]);
+
+  const requestJoinToken = useCallback(async () => {
+    if (!meetingCode || !displayName.trim()) return;
+
+    setJoinStatus("joining");
+    setStatusMessage(null);
+
+    try {
+      const tokenData = await livekitService.getToken(meetingCode);
+
+      if (tokenData.status === "JOINED" && tokenData.token && tokenData.url) {
+        navigateToMeeting(tokenData.token, tokenData.url, tokenData.isHost);
+        return;
+      }
+
+      if (tokenData.status === "WAITING") {
+        setJoinStatus("waiting");
+        setStatusMessage("Waiting for the host to admit you.");
+        return;
+      }
+
+      setJoinStatus("denied");
+      setStatusMessage("You cannot join this meeting.");
+    } catch (error) {
+      console.error("Failed to request LiveKit token:", error);
+      setJoinStatus("error");
+      setStatusMessage((error as Error).message || "Failed to join meeting.");
+    }
+  }, [displayName, meetingCode, navigateToMeeting]);
+
+  useEffect(() => {
+    requestJoinTokenRef.current = () => {
+      void requestJoinToken();
+    };
+  }, [requestJoinToken]);
+
+  useEffect(() => {
+    if (joinStatus !== "waiting") return;
+
+    connectWaitingRoomSocket();
+
+    const retryId = window.setInterval(() => {
+      void requestJoinToken();
+    }, 5000);
+
+    return () => window.clearInterval(retryId);
+  }, [connectWaitingRoomSocket, joinStatus, requestJoinToken]);
+
+  useEffect(() => cleanupWaitingRoomSocket, [cleanupWaitingRoomSocket]);
 
     /* =========================
       Validation Logic
@@ -155,10 +286,10 @@ export default function JoinMeeting() {
           <JoinSettings
             displayName={displayName}
             setDisplayName={setDisplayName}
-            meetingCode={meetingCode}
             isJoinDisabled={isJoinDisabled}
-            isAudioEnabled={isMicOn}
-            isVideoEnabled={isCamOn}
+            joinStatus={joinStatus}
+            statusMessage={statusMessage}
+            onJoin={() => void requestJoinToken()}
           />
         </div>
       </main>

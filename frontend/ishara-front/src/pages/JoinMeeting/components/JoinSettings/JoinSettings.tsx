@@ -1,23 +1,32 @@
-import { Link } from "react-router-dom";
 import styles from "./JoinSettings.module.css";
+
+export type JoinStatus = "idle" | "joining" | "waiting" | "denied" | "error";
 
 interface JoinSettingsProps {
   displayName: string;
   setDisplayName: (name: string) => void;
-  meetingCode: string;
   isJoinDisabled: boolean;
-  isAudioEnabled: boolean;
-  isVideoEnabled: boolean;
+  joinStatus: JoinStatus;
+  statusMessage: string | null;
+  onJoin: () => void;
 }
 
 const JoinSettings = ({
   displayName,
   setDisplayName,
-  meetingCode,
   isJoinDisabled,
-  isAudioEnabled,
-  isVideoEnabled,
+  joinStatus,
+  statusMessage,
+  onJoin,
 }: JoinSettingsProps) => {
+  const isBusy = joinStatus === "joining" || joinStatus === "waiting";
+  const buttonLabel =
+    joinStatus === "joining"
+      ? "Joining..."
+      : joinStatus === "waiting"
+        ? "Waiting for host"
+        : "Join Now";
+
   return (
     <div className={styles["join-options-card"]}>
       <div className={styles["card-header"]}>
@@ -63,22 +72,20 @@ const JoinSettings = ({
         </div>
       </div>
 
-      <Link
-        to={isJoinDisabled ? "#" : `/meeting/${meetingCode}`}
-        state={{
-          userName: displayName,
-          micOn: isAudioEnabled,
-          camOn: isVideoEnabled,
-        }}
-        className={`btn btn--primary ${styles["btn--full"]} ${
-          isJoinDisabled ? styles["disabled-link"] : ""
-        }`}
-        onClick={(e) => {
-          if (isJoinDisabled) e.preventDefault();
-        }}
+      {statusMessage && (
+        <div className={`${styles["join-status"]} ${styles[`join-status--${joinStatus}`]}`}>
+          {statusMessage}
+        </div>
+      )}
+
+      <button
+        type="button"
+        className={`btn btn--primary ${styles["btn--full"]}`}
+        disabled={isJoinDisabled || isBusy}
+        onClick={onJoin}
       >
-        Join Now
-      </Link>
+        {buttonLabel}
+      </button>
     </div>
   );
 };
