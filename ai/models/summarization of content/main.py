@@ -4,10 +4,12 @@ main.py — CLI entry point for the Arabic Video Transcription, Normalization & 
 Usage:
     python main.py --video path/to/video.mp4
     python main.py --video path/to/video.mp4 --output my_results.txt
+    python main.py --video path/to/video.mp4 --transcribe-only
     python main.py --video path/to/video.mp4 --verbose
 """
 
 import argparse
+import json
 import logging
 import os
 import shutil
@@ -116,7 +118,7 @@ def _build_output(
 #  Main pipeline
 # ─────────────────────────────────────────────────────────────────────────────
 
-def run_pipeline(video_path: str, output_file: str) -> None:
+def run_pipeline(video_path: str, output_file: str, transcribe_only: bool = False) -> None:
     logger = logging.getLogger(__name__)
     log = logger.info
 
@@ -138,6 +140,24 @@ def run_pipeline(video_path: str, output_file: str) -> None:
     log("\n[Step 3/5] Transcribing chunks with EgypTalk ASR …")
     dialect_chunks = transcribe_chunks(chunk_paths)
     log(f"  ✓ Transcription complete ({len(dialect_chunks)} chunk(s)).")
+
+    # ── Transcribe-only mode: save JSON and exit early ─────────────────────
+    if transcribe_only:
+        os.makedirs(OUTPUT_DIR, exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        json_path = os.path.join(OUTPUT_DIR, f"transcription_{timestamp}.json")
+        payload = {
+            "video": video_path,
+            "created_at": timestamp,
+            "chunks": dialect_chunks,
+        }
+        with open(json_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        log(f"\n{'━' * 50}")
+        log(f"  [transcribe-only] Transcription saved to: {json_path}")
+        log(f"  Upload this JSON to Google Colab for normalization & summarization.")
+        log(f"{'━' * 50}\n")
+        return
 
     # ── Step 4: Normalization ──────────────────────────────────────────────
     log("\n[Step 4/5] Normalizing dialect → Modern Standard Arabic (Qwen3-4B) …")
@@ -208,6 +228,11 @@ def main() -> None:
         help="Keep the temp_audio directory after processing (useful for debugging).",
     )
     parser.add_argument(
+        "--transcribe-only",
+        action="store_true",
+        help="Run only Steps 1-3 (audio extraction, VAD, ASR) and save transcription to a JSON file. Use this to offload normalization/summarization to Google Colab.",
+    )
+    parser.add_argument(
         "--verbose",
         action="store_true",
         help="Enable verbose/debug logging.",
@@ -232,7 +257,7 @@ def main() -> None:
         sys.exit(1)
 
     try:
-        run_pipeline(video_path, output_file)
+        run_pipeline(video_path, output_file, transcribe_only=args.transcribe_only)
     except Exception as exc:
         logger.exception(f"Pipeline failed: {exc}")
         sys.exit(1)
