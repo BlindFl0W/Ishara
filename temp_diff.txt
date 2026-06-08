@@ -1,0 +1,896 @@
+﻿diff --git a/backend/ishara-back/src/main/java/com/ss/isharaback/controller/LiveKitTokenController.java b/backend/ishara-back/src/main/java/com/ss/isharaback/controller/LiveKitTokenController.java
+index d6732b8..1df9897 100644
+--- a/backend/ishara-back/src/main/java/com/ss/isharaback/controller/LiveKitTokenController.java
++++ b/backend/ishara-back/src/main/java/com/ss/isharaback/controller/LiveKitTokenController.java
+@@ -13,6 +13,8 @@ import com.ss.isharaback.repository.UserRepository;
+ import com.ss.isharaback.service.LiveKitService;
+ import com.ss.isharaback.service.MeetingService;
+ import com.ss.isharaback.util.SecurityUtils;
++import com.fasterxml.jackson.core.JsonProcessingException;
++import com.fasterxml.jackson.databind.ObjectMapper;
+ import lombok.RequiredArgsConstructor;
+ import lombok.extern.slf4j.Slf4j;
+ import org.springframework.http.ResponseEntity;
+@@ -38,6 +40,7 @@ public class LiveKitTokenController {
+     private final LiveKitService liveKitService;
+     private final MeetingService meetingService;
+     private final UserRepository userRepository;
++    private final ObjectMapper objectMapper = new ObjectMapper();
+ 
+     /**
+      * Get a LiveKit access token for the authenticated user to join a meeting room.
+@@ -102,11 +105,18 @@ public class LiveKitTokenController {
+ 
+         // 5. ADMITTED ΓÇö generate a role-appropriate token
+         boolean isHost = meeting.getHost().getId().equals(user.getId());
++        String signLanguageCode = user.getPreferredSignLanguage() == null
++                ? null
++                : user.getPreferredSignLanguage().getCode();
++        String spokenLanguageCode = user.getPreferredCaptionLanguage() == null
++                ? null
++                : user.getPreferredCaptionLanguage().getCode();
+ 
+         String token = liveKitService.generateToken(
+                 meetingCode,
+                 String.valueOf(user.getId()),
+                 displayName,
++                buildParticipantMetadata(signLanguageCode, spokenLanguageCode),
+                 isHost,
+                 Boolean.TRUE.equals(meeting.getSettings().getScreenShareEnabled())
+         );
+@@ -120,7 +130,23 @@ public class LiveKitTokenController {
+                         .url(liveKitService.getClientUrl())
+                         .status("JOINED")
+                         .isHost(isHost)
++                        .signLanguageCode(signLanguageCode)
++                        .spokenLanguageCode(spokenLanguageCode)
+                         .build()
+         ));
+     }
++
++    private String buildParticipantMetadata(String signLanguageCode, String spokenLanguageCode) {
++        try {
++            return objectMapper.writeValueAsString(new ParticipantLanguageMetadata(
++                    signLanguageCode,
++                    spokenLanguageCode
++            ));
++        } catch (JsonProcessingException e) {
++            throw new IllegalStateException("Failed to build LiveKit participant metadata", e);
++        }
++    }
++
++    private record ParticipantLanguageMetadata(String signLanguageCode, String spokenLanguageCode) {
++    }
+ }
+diff --git a/backend/ishara-back/src/main/java/com/ss/isharaback/controller/UserController.java b/backend/ishara-back/src/main/java/com/ss/isharaback/controller/UserController.java
+index eacc312..9494244 100644
+--- a/backend/ishara-back/src/main/java/com/ss/isharaback/controller/UserController.java
++++ b/backend/ishara-back/src/main/java/com/ss/isharaback/controller/UserController.java
+@@ -2,6 +2,7 @@ package com.ss.isharaback.controller;
+ 
+ import com.ss.isharaback.dto.response.ApiResponse;
+ import com.ss.isharaback.dto.user.ChangePasswordRequest;
++import com.ss.isharaback.dto.user.UserLanguagePreferencesRequest;
+ import com.ss.isharaback.dto.user.UserResponse;
+ import com.ss.isharaback.dto.user.UserSummaryResponse;
+ import com.ss.isharaback.dto.user.UserUpdateRequest;
+@@ -48,6 +49,17 @@ public class UserController {
+         return ResponseEntity.ok(ApiResponse.success("Profile updated successfully", user));
+     }
+ 
++    @PutMapping("/me/languages")
++    @PreAuthorize("isAuthenticated()")
++    public ResponseEntity<ApiResponse<UserResponse>> updateCurrentUserLanguagePreferences(
++            @RequestBody UserLanguagePreferencesRequest request) {
++        String currentUserEmail = SecurityUtils.getCurrentUsername();
++        UserResponse currentUser = userService.getUserByEmail(currentUserEmail);
++
++        UserResponse user = userService.updateLanguagePreferences(currentUser.getId(), request);
++        return ResponseEntity.ok(ApiResponse.success("Language preferences updated successfully", user));
++    }
++
+     @PatchMapping("/{id}/password")
+     @PreAuthorize("isAuthenticated()")
+     public ResponseEntity<ApiResponse<Void>> changePassword(
+@@ -80,4 +92,4 @@ public class UserController {
+         List<UserSummaryResponse> users = userService.searchUsers(keyword);
+         return ResponseEntity.ok(ApiResponse.success(users));
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/backend/ishara-back/src/main/java/com/ss/isharaback/dto/livekit/LiveKitTokenResponse.java b/backend/ishara-back/src/main/java/com/ss/isharaback/dto/livekit/LiveKitTokenResponse.java
+index dff87c6..34ce18b 100644
+--- a/backend/ishara-back/src/main/java/com/ss/isharaback/dto/livekit/LiveKitTokenResponse.java
++++ b/backend/ishara-back/src/main/java/com/ss/isharaback/dto/livekit/LiveKitTokenResponse.java
+@@ -35,5 +35,10 @@ public class LiveKitTokenResponse {
+      * Frontend uses this to decide which controls to show (mute others, spotlight, etc.).
+      */
+     private boolean isHost;
+-}
+ 
++    /** Saved sign language preference for meeting UI bootstrap. */
++    private String signLanguageCode;
++
++    /** Saved spoken language preference for meeting UI bootstrap and caption defaults. */
++    private String spokenLanguageCode;
++}
+diff --git a/backend/ishara-back/src/main/java/com/ss/isharaback/exception/GlobalExceptionHandler.java b/backend/ishara-back/src/main/java/com/ss/isharaback/exception/GlobalExceptionHandler.java
+index dd507fc..33f6cc5 100644
+--- a/backend/ishara-back/src/main/java/com/ss/isharaback/exception/GlobalExceptionHandler.java
++++ b/backend/ishara-back/src/main/java/com/ss/isharaback/exception/GlobalExceptionHandler.java
+@@ -177,6 +177,27 @@ public class GlobalExceptionHandler {
+         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+     }
+ 
++    /**
++     * Handle invalid request arguments
++     */
++    @ExceptionHandler(IllegalArgumentException.class)
++    public ResponseEntity<ErrorResponse> handleIllegalArgumentException(
++            IllegalArgumentException ex,
++            HttpServletRequest request
++    ) {
++        log.error("Invalid request: {}", ex.getMessage());
++
++        ErrorResponse errorResponse = ErrorResponse.builder()
++                .timestamp(OffsetDateTime.now())
++                .status(HttpStatus.BAD_REQUEST.value())
++                .error("Bad Request")
++                .message(ex.getMessage())
++                .path(request.getRequestURI())
++                .build();
++
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
++    }
++
+     /**
+      * Handle user not found
+      */
+diff --git a/backend/ishara-back/src/main/java/com/ss/isharaback/service/LiveKitService.java b/backend/ishara-back/src/main/java/com/ss/isharaback/service/LiveKitService.java
+index f000948..aa9ea0e 100644
+--- a/backend/ishara-back/src/main/java/com/ss/isharaback/service/LiveKitService.java
++++ b/backend/ishara-back/src/main/java/com/ss/isharaback/service/LiveKitService.java
+@@ -62,11 +62,13 @@ public class LiveKitService {
+             String roomName,
+             String identity,
+             String displayName,
++            String metadata,
+             boolean isHost,
+             boolean screenShareEnabled) {
+         AccessToken token = new AccessToken(apiKey, apiSecret);
+         token.setName(displayName);
+         token.setIdentity(identity);
++        token.setMetadata(metadata);
+ 
+         List<String> publishSources = screenShareEnabled
+                 ? List.of("microphone", "camera", "screen_share", "screen_share_audio")
+diff --git a/backend/ishara-back/src/main/java/com/ss/isharaback/service/UserService.java b/backend/ishara-back/src/main/java/com/ss/isharaback/service/UserService.java
+index 1e85fac..fa87d0b 100644
+--- a/backend/ishara-back/src/main/java/com/ss/isharaback/service/UserService.java
++++ b/backend/ishara-back/src/main/java/com/ss/isharaback/service/UserService.java
+@@ -7,6 +7,7 @@ import com.ss.isharaback.exception.ResourceNotFoundException;
+ import com.ss.isharaback.mapper.UserMapper;
+ import com.ss.isharaback.model.Language;
+ import com.ss.isharaback.model.User;
++import com.ss.isharaback.model.enums.LanguageType;
+ import com.ss.isharaback.repository.LanguageRepository;
+ import com.ss.isharaback.repository.UserRepository;
+ import lombok.RequiredArgsConstructor;
+@@ -158,6 +159,28 @@ public class UserService {
+         return userMapper.toResponse(user);
+     }
+ 
++    /**
++     * Replace the current user's in-meeting language preferences.
++     * Null/blank values intentionally clear the corresponding preference.
++     */
++    public UserResponse updateLanguagePreferences(Long id, UserLanguagePreferencesRequest request) {
++        log.info("Updating language preferences for user ID: {}", id);
++
++        User user = userRepository.findById(id)
++                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
++
++        user.setPreferredSignLanguage(resolveLanguageOrNull(
++                request.getSignLanguageCode(),
++                LanguageType.SIGN,
++                "Sign language not found: "));
++        user.setPreferredCaptionLanguage(resolveLanguageOrNull(
++                request.getSpokenLanguageCode(),
++                LanguageType.SPOKEN,
++                "Spoken language not found: "));
++
++        return userMapper.toResponse(userRepository.save(user));
++    }
++
+     /**
+      * Change user password
+      */
+@@ -198,20 +221,37 @@ public class UserService {
+ 
+     private User setPreferredLanguages(User user, String preferredSignLanguageCode, String preferredCaptionLanguageCode) {
+         if (preferredSignLanguageCode != null) {
+-            Language signLanguage = languageRepository.findById(preferredSignLanguageCode)
+-                    .orElseThrow(() -> new ResourceNotFoundException(
+-                            "Sign language not found: " + preferredSignLanguageCode));
++            Language signLanguage = resolveLanguageOrNull(
++                    preferredSignLanguageCode,
++                    LanguageType.SIGN,
++                    "Sign language not found: ");
+             user.setPreferredSignLanguage(signLanguage);
+         }
+ 
+         if (preferredCaptionLanguageCode != null) {
+-            Language captionLanguage = languageRepository.findById(preferredCaptionLanguageCode)
+-                    .orElseThrow(() -> new ResourceNotFoundException(
+-                            "Caption language not found: " + preferredCaptionLanguageCode));
++            Language captionLanguage = resolveLanguageOrNull(
++                    preferredCaptionLanguageCode,
++                    LanguageType.SPOKEN,
++                    "Caption language not found: ");
+             user.setPreferredCaptionLanguage(captionLanguage);
+         }
+ 
+         user = userRepository.save(user);
+         return user;
+     }
++
++    private Language resolveLanguageOrNull(String code, LanguageType expectedType, String notFoundPrefix) {
++        if (code == null || code.isBlank()) {
++            return null;
++        }
++
++        Language language = languageRepository.findById(code)
++                .orElseThrow(() -> new ResourceNotFoundException(notFoundPrefix + code));
++
++        if (language.getType() != expectedType) {
++            throw new IllegalArgumentException("Language " + code + " must be of type " + expectedType);
++        }
++
++        return language;
++    }
+ }
+diff --git a/frontend/ishara-front/src/App.tsx b/frontend/ishara-front/src/App.tsx
+index 0e7c8cd..c910974 100644
+--- a/frontend/ishara-front/src/App.tsx
++++ b/frontend/ishara-front/src/App.tsx
+@@ -15,6 +15,7 @@ import './App.css'
+ const Dashboard = lazy(() => import('./pages/dashboard/Dashboard.tsx'));
+ const Upload = lazy(() => import('./pages/upload/Upload.tsx'));
+ const Settings = lazy(() => import('./pages/settings/Settings.tsx'));
++const LanguageSettings = lazy(() => import('./pages/settings/LanguageSettings.tsx'));
+ const Profile = lazy(() => import('./pages/profile/Profile.tsx'));
+ const History = lazy(() => import('./pages/history/History.tsx'));
+ 
+@@ -85,6 +86,15 @@ function App() {
+               </Suspense>
+             }
+           />
++
++          <Route
++            path="settings/language"
++            element={
++              <Suspense fallback={<LoadingFallback />}>
++                <LanguageSettings />
++              </Suspense>
++            }
++          />
+         </Route>
+       </Route>
+ 
+@@ -94,4 +104,4 @@ function App() {
+   )
+ }
+ 
+-export default App
+\ No newline at end of file
++export default App
+diff --git a/frontend/ishara-front/src/pages/MeetingRoom/MeetingRoom.module.css b/frontend/ishara-front/src/pages/MeetingRoom/MeetingRoom.module.css
+index 473b758..2c37bfd 100644
+--- a/frontend/ishara-front/src/pages/MeetingRoom/MeetingRoom.module.css
++++ b/frontend/ishara-front/src/pages/MeetingRoom/MeetingRoom.module.css
+@@ -234,3 +234,160 @@
+     transform: translateY(-300px);
+   }
+ }
++
++.settings-backdrop {
++  position: fixed;
++  inset: 0;
++  z-index: 10000;
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  padding: 24px;
++  background: rgba(0, 0, 0, 0.58);
++}
++
++.settings-modal {
++  width: min(440px, 100%);
++  display: flex;
++  flex-direction: column;
++  gap: 18px;
++  padding: 20px;
++  border-radius: 8px;
++  background: var(--g-800);
++  border: 1px solid var(--g-700);
++  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
++}
++
++.settings-modal-header {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 12px;
++}
++
++.settings-modal-header h2 {
++  margin: 0;
++  color: var(--g-100);
++  font-size: 18px;
++  font-weight: 600;
++}
++
++.settings-close {
++  width: 32px;
++  height: 32px;
++  border: none;
++  border-radius: 8px;
++  background: var(--g-900);
++  color: var(--g-100);
++  cursor: pointer;
++  font-size: 16px;
++  line-height: 1;
++}
++
++.settings-close:hover {
++  background: var(--g-700);
++}
++
++.settings-warning,
++.settings-error {
++  border-radius: 8px;
++  padding: 10px 12px;
++  font-size: 13px;
++  line-height: 1.4;
++}
++
++.settings-warning {
++  color: var(--i-100);
++  background: rgba(79, 70, 229, 0.16);
++  border: 1px solid rgba(129, 140, 248, 0.35);
++}
++
++.settings-error {
++  color: #fecaca;
++  background: rgba(231, 0, 11, 0.12);
++  border: 1px solid rgba(231, 0, 11, 0.35);
++}
++
++.settings-field {
++  display: flex;
++  flex-direction: column;
++  gap: 8px;
++}
++
++.settings-field label,
++.settings-checkbox {
++  color: var(--g-100);
++  font-size: 14px;
++  font-weight: 500;
++}
++
++.settings-field select {
++  min-height: 44px;
++  border: 1px solid var(--g-700);
++  border-radius: 8px;
++  background: var(--g-900);
++  color: var(--g-100);
++  padding: 0 12px;
++  outline: none;
++}
++
++.settings-field select:focus {
++  border-color: var(--i-500);
++}
++
++.settings-checkbox {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++}
++
++.settings-checkbox input {
++  width: 16px;
++  height: 16px;
++  accent-color: var(--i-600);
++}
++
++.settings-actions {
++  display: flex;
++  justify-content: flex-end;
++  gap: 10px;
++}
++
++.settings-button {
++  min-height: 40px;
++  border: none;
++  border-radius: 8px;
++  padding: 0 16px;
++  color: var(--g-100);
++  cursor: pointer;
++  font-size: 14px;
++  font-weight: 600;
++}
++
++.settings-button:disabled {
++  opacity: 0.55;
++  cursor: not-allowed;
++}
++
++.settings-button.primary {
++  background: var(--i-600);
++}
++
++.settings-button.secondary {
++  background: var(--g-900);
++}
++
++@media (max-width: 600px) {
++  .settings-backdrop {
++    align-items: flex-end;
++    padding: 16px;
++  }
++
++  .settings-actions {
++    flex-direction: column-reverse;
++  }
++
++  .settings-button {
++    width: 100%;
++  }
++}
+diff --git a/frontend/ishara-front/src/pages/MeetingRoom/MeetingRoom.tsx b/frontend/ishara-front/src/pages/MeetingRoom/MeetingRoom.tsx
+index bc9bee2..55d2676 100644
+--- a/frontend/ishara-front/src/pages/MeetingRoom/MeetingRoom.tsx
++++ b/frontend/ishara-front/src/pages/MeetingRoom/MeetingRoom.tsx
+@@ -26,6 +26,8 @@ import { authService } from "../../services/auth.service";
+ import { livekitService } from "../../services/livekit.service";
+ import { meetingService } from "../../services/meeting.service";
+ import { stompService } from "../../services/stomp.service";
++import { userService } from "../../services/user.service";
++import { useLanguages } from "../../contexts/LanguageContext";
+ import {
+   parseParticipantMetadata,
+   parseRoomMetadata,
+@@ -53,6 +55,8 @@ type MeetingRouteState = {
+   livekitToken?: string;
+   livekitUrl?: string;
+   isHost?: boolean;
++  signLanguageCode?: string | null;
++  spokenLanguageCode?: string | null;
+ };
+ 
+ function useMeetingBackendState(meetingCode: string) {
+@@ -61,6 +65,8 @@ function useMeetingBackendState(meetingCode: string) {
+   const [chatMessages, setChatMessages] = useState<ChatMessageResponse[]>([]);
+   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+   const [displayName, setDisplayName] = useState("User");
++  const [savedSignLanguageCode, setSavedSignLanguageCode] = useState<string | null>(null);
++  const [savedSpokenLanguageCode, setSavedSpokenLanguageCode] = useState<string | null>(null);
+   const eventSubRef = useRef<StompSubscription | null>(null);
+   const chatSubRef = useRef<StompSubscription | null>(null);
+ 
+@@ -95,6 +101,8 @@ function useMeetingBackendState(meetingCode: string) {
+         if (!active) return;
+         setCurrentUserId(user.id);
+         setDisplayName(user.username || "User");
++        setSavedSignLanguageCode(user.preferredSignLanguage?.code ?? null);
++        setSavedSpokenLanguageCode(user.preferredCaptionLanguage?.code ?? null);
+         setMeetingDetail(detail);
+         setParticipants(detail.participants);
+         setChatMessages(chat);
+@@ -148,20 +156,155 @@ function useMeetingBackendState(meetingCode: string) {
+     chatMessages,
+     currentUserId,
+     displayName,
++    savedSignLanguageCode,
++    savedSpokenLanguageCode,
+     refreshParticipants,
+     sendChatMessage,
+   };
+ }
+ 
++type MeetingLanguageSettingsProps = {
++  isOpen: boolean;
++  signLanguageCode: string;
++  spokenLanguageCode: string;
++  rememberChoice: boolean;
++  isSaving: boolean;
++  error: string;
++  requiresSpokenLanguage: boolean;
++  onClose: () => void;
++  onSave: () => void;
++  onSignLanguageChange: (code: string) => void;
++  onSpokenLanguageChange: (code: string) => void;
++  onRememberChoiceChange: (remember: boolean) => void;
++};
++
++function MeetingLanguageSettingsModal({
++  isOpen,
++  signLanguageCode,
++  spokenLanguageCode,
++  rememberChoice,
++  isSaving,
++  error,
++  requiresSpokenLanguage,
++  onClose,
++  onSave,
++  onSignLanguageChange,
++  onSpokenLanguageChange,
++  onRememberChoiceChange,
++}: MeetingLanguageSettingsProps) {
++  const { signLanguages, spokenLanguages, isLoading } = useLanguages();
++
++  if (!isOpen) return null;
++
++  return (
++    <div className={styles["settings-backdrop"]} role="presentation" onClick={onClose}>
++      <div
++        className={styles["settings-modal"]}
++        role="dialog"
++        aria-modal="true"
++        aria-labelledby="meeting-language-title"
++        onClick={(event) => event.stopPropagation()}
++      >
++        <div className={styles["settings-modal-header"]}>
++          <h2 id="meeting-language-title">In-Meeting Language</h2>
++          <button
++            type="button"
++            className={styles["settings-close"]}
++            onClick={onClose}
++            aria-label="Close settings"
++          >
++            x
++          </button>
++        </div>
++
++        {requiresSpokenLanguage && (
++          <div className={styles["settings-warning"]}>
++            Choose a spoken language before turning captions on.
++          </div>
++        )}
++
++        {error && <div className={styles["settings-error"]}>{error}</div>}
++
++        <div className={styles["settings-field"]}>
++          <label htmlFor="meetingSpokenLanguage">Spoken language</label>
++          <select
++            id="meetingSpokenLanguage"
++            value={spokenLanguageCode}
++            disabled={isLoading || isSaving}
++            onChange={(event) => onSpokenLanguageChange(event.target.value)}
++          >
++            <option value="">Not selected</option>
++            {spokenLanguages.map((language) => (
++              <option key={language.code} value={language.code}>
++                {language.name}
++              </option>
++            ))}
++          </select>
++        </div>
++
++        <div className={styles["settings-field"]}>
++          <label htmlFor="meetingSignLanguage">Sign language</label>
++          <select
++            id="meetingSignLanguage"
++            value={signLanguageCode}
++            disabled={isLoading || isSaving}
++            onChange={(event) => onSignLanguageChange(event.target.value)}
++          >
++            <option value="">Not selected</option>
++            {signLanguages.map((language) => (
++              <option key={language.code} value={language.code}>
++                {language.name}
++              </option>
++            ))}
++          </select>
++        </div>
++
++        <label className={styles["settings-checkbox"]}>
++          <input
++            type="checkbox"
++            checked={rememberChoice}
++            disabled={isSaving}
++            onChange={(event) => onRememberChoiceChange(event.target.checked)}
++          />
++          <span>Remember my choice</span>
++        </label>
++
++        <div className={styles["settings-actions"]}>
++          <button
++            type="button"
++            className={`${styles["settings-button"]} ${styles.secondary}`}
++            onClick={onClose}
++            disabled={isSaving}
++          >
++            Cancel
++          </button>
++          <button
++            type="button"
++            className={`${styles["settings-button"]} ${styles.primary}`}
++            onClick={onSave}
++            disabled={isSaving || isLoading}
++          >
++            {isSaving ? "Saving..." : "Apply"}
++          </button>
++        </div>
++      </div>
++    </div>
++  );
++}
++
+ function MeetingRoomInner({
+   meetingCode,
+   routeDisplayName,
+   tokenIsHost,
++  initialSignLanguageCode,
++  initialSpokenLanguageCode,
+   onEnded,
+ }: {
+   meetingCode: string;
+   routeDisplayName: string;
+   tokenIsHost: boolean;
++  initialSignLanguageCode?: string | null;
++  initialSpokenLanguageCode?: string | null;
+   onEnded: () => void;
+ }) {
+   const navigate = useNavigate();
+@@ -179,6 +322,8 @@ function MeetingRoomInner({
+     chatMessages,
+     currentUserId,
+     displayName: backendDisplayName,
++    savedSignLanguageCode,
++    savedSpokenLanguageCode,
+     refreshParticipants,
+     sendChatMessage,
+   } = useMeetingBackendState(meetingCode);
+@@ -196,6 +341,14 @@ function MeetingRoomInner({
+   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false);
+   const [isReactionsOpen, setIsReactionsOpen] = useState(false);
+   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
++  const [signLanguageCode, setSignLanguageCode] = useState(initialSignLanguageCode ?? "");
++  const [spokenLanguageCode, setSpokenLanguageCode] = useState(initialSpokenLanguageCode ?? "");
++  const [draftSignLanguageCode, setDraftSignLanguageCode] = useState(signLanguageCode);
++  const [draftSpokenLanguageCode, setDraftSpokenLanguageCode] = useState(spokenLanguageCode);
++  const [rememberLanguageChoice, setRememberLanguageChoice] = useState(false);
++  const [isSavingLanguages, setIsSavingLanguages] = useState(false);
++  const [languageSettingsError, setLanguageSettingsError] = useState("");
++  const [captionsNeedLanguage, setCaptionsNeedLanguage] = useState(false);
+   const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
+   const [seconds, setSeconds] = useState(0);
+   const [spotlightIdentity, setSpotlightIdentity] = useState<string | undefined>(() => (
+@@ -226,6 +379,37 @@ function MeetingRoomInner({
+   const isForcedMuted = forcedMutedIdentities.includes(localParticipant.identity);
+   const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+ 
++  useEffect(() => {
++    const nextSignLanguageCode = initialSignLanguageCode ?? savedSignLanguageCode ?? "";
++    const nextSpokenLanguageCode = initialSpokenLanguageCode ?? savedSpokenLanguageCode ?? "";
++    setSignLanguageCode((current) => current || nextSignLanguageCode);
++    setSpokenLanguageCode((current) => current || nextSpokenLanguageCode);
++  }, [
++    initialSignLanguageCode,
++    initialSpokenLanguageCode,
++    savedSignLanguageCode,
++    savedSpokenLanguageCode,
++  ]);
++
++  useEffect(() => {
++    if (!isSettingsOpen) return;
++    setDraftSignLanguageCode(signLanguageCode);
++    setDraftSpokenLanguageCode(spokenLanguageCode);
++    setLanguageSettingsError("");
++  }, [isSettingsOpen, signLanguageCode, spokenLanguageCode]);
++
++  const updateLocalParticipantLanguageMetadata = useCallback(async (
++    nextSignLanguageCode: string,
++    nextSpokenLanguageCode: string,
++  ) => {
++    const currentMeta = parseParticipantMetadata(localParticipant.metadata);
++    await localParticipant.setMetadata(JSON.stringify({
++      ...currentMeta,
++      signLanguageCode: nextSignLanguageCode || null,
++      spokenLanguageCode: nextSpokenLanguageCode || null,
++    }));
++  }, [localParticipant]);
++
+   const updateRoomMetadata = useCallback(async (next: {
+     spotlight?: string;
+     forcedMuted?: string[];
+@@ -375,8 +559,72 @@ function MeetingRoomInner({
+     void localParticipant.setMetadata(JSON.stringify({
+       ...currentMeta,
+       handRaised: !(currentMeta.handRaised ?? false),
++      signLanguageCode: signLanguageCode || null,
++      spokenLanguageCode: spokenLanguageCode || null,
+     }));
+-  }, [localParticipant]);
++  }, [localParticipant, signLanguageCode, spokenLanguageCode]);
++
++  const openLanguageSettings = useCallback((requiresSpokenLanguage = false) => {
++    setDraftSignLanguageCode(signLanguageCode);
++    setDraftSpokenLanguageCode(spokenLanguageCode);
++    setCaptionsNeedLanguage(requiresSpokenLanguage);
++    setLanguageSettingsError("");
++    setIsSettingsOpen(true);
++  }, [signLanguageCode, spokenLanguageCode]);
++
++  const applyLanguageSettings = useCallback(async () => {
++    if (captionsNeedLanguage && !draftSpokenLanguageCode) {
++      setLanguageSettingsError("Choose a spoken language to enable captions.");
++      return;
++    }
++
++    setIsSavingLanguages(true);
++    setLanguageSettingsError("");
++
++    try {
++      let nextSignLanguageCode = draftSignLanguageCode;
++      let nextSpokenLanguageCode = draftSpokenLanguageCode;
++
++      if (rememberLanguageChoice) {
++        const updatedUser = await userService.updateLanguagePreferences({
++          signLanguageCode: draftSignLanguageCode || null,
++          spokenLanguageCode: draftSpokenLanguageCode || null,
++        });
++        nextSignLanguageCode = updatedUser.preferredSignLanguage?.code ?? "";
++        nextSpokenLanguageCode = updatedUser.preferredCaptionLanguage?.code ?? "";
++      }
++
++      setSignLanguageCode(nextSignLanguageCode);
++      setSpokenLanguageCode(nextSpokenLanguageCode);
++      await updateLocalParticipantLanguageMetadata(nextSignLanguageCode, nextSpokenLanguageCode);
++
++      if (captionsNeedLanguage && nextSpokenLanguageCode) {
++        setIsCaptionsOpen(true);
++      }
++
++      setCaptionsNeedLanguage(false);
++      setIsSettingsOpen(false);
++    } catch (error) {
++      console.error("Failed to update meeting language settings:", error);
++      setLanguageSettingsError((error as Error).message || "Could not update language settings.");
++    } finally {
++      setIsSavingLanguages(false);
++    }
++  }, [
++    captionsNeedLanguage,
++    draftSignLanguageCode,
++    draftSpokenLanguageCode,
++    rememberLanguageChoice,
++    updateLocalParticipantLanguageMetadata,
++  ]);
++
++  const toggleCaptions = useCallback((open: boolean) => {
++    if (open && !spokenLanguageCode) {
++      openLanguageSettings(true);
++      return;
++    }
++    setIsCaptionsOpen(open);
++  }, [openLanguageSettings, spokenLanguageCode]);
+ 
+   const handleSendReaction = useCallback((emoji: string) => {
+     const newReaction: FloatingReaction = {
+@@ -533,9 +781,15 @@ function MeetingRoomInner({
+         isReactionsOpen={isReactionsOpen}
+         setIsReactionsOpen={setIsReactionsOpen}
+         isCaptionsOpen={isCaptionsOpen}
+-        setIsCaptionsOpen={setIsCaptionsOpen}
++        setIsCaptionsOpen={toggleCaptions}
+         isSettingsOpen={isSettingsOpen}
+-        setIsSettingsOpen={setIsSettingsOpen}
++        setIsSettingsOpen={(open) => {
++          if (open) {
++            openLanguageSettings(false);
++          } else {
++            setIsSettingsOpen(false);
++          }
++        }}
+         isMenuOpen={isMenuOpen}
+         toggleMenu={(e) => {
+           e.stopPropagation();
+@@ -556,6 +810,25 @@ function MeetingRoomInner({
+         reactionsWrapperRef={reactionsWrapperRef}
+         onSendReaction={handleSendReaction}
+       />
++
++      <MeetingLanguageSettingsModal
++        isOpen={isSettingsOpen}
++        signLanguageCode={draftSignLanguageCode}
++        spokenLanguageCode={draftSpokenLanguageCode}
++        rememberChoice={rememberLanguageChoice}
++        isSaving={isSavingLanguages}
++        error={languageSettingsError}
++        requiresSpokenLanguage={captionsNeedLanguage}
++        onClose={() => {
++          setIsSettingsOpen(false);
++          setCaptionsNeedLanguage(false);
++          setLanguageSettingsError("");
++        }}
++        onSave={applyLanguageSettings}
++        onSignLanguageChange={setDraftSignLanguageCode}
++        onSpokenLanguageChange={setDraftSpokenLanguageCode}
++        onRememberChoiceChange={setRememberLanguageChoice}
++      />
+     </div>
+   );
+ }
+@@ -575,6 +848,8 @@ export default function MeetingRoom() {
+   const [livekitUrl, setLivekitUrl] = useState(routeState.livekitUrl ?? "");
+   const [livekitToken, setLivekitToken] = useState(routeState.livekitToken ?? "");
+   const [isHost, setIsHost] = useState(routeState.isHost ?? false);
++  const [signLanguageCode, setSignLanguageCode] = useState(routeState.signLanguageCode ?? null);
++  const [spokenLanguageCode, setSpokenLanguageCode] = useState(routeState.spokenLanguageCode ?? null);
+   const [redirectCountdown, setRedirectCountdown] = useState(3);
+   const hasConnectedRef = useRef(false);
+ 
+@@ -610,6 +885,8 @@ export default function MeetingRoom() {
+         setLivekitToken(tokenData.token);
+         setLivekitUrl(tokenData.url);
+         setIsHost(tokenData.isHost);
++        setSignLanguageCode(tokenData.signLanguageCode ?? null);
++        setSpokenLanguageCode(tokenData.spokenLanguageCode ?? null);
+         setBootstrapState("ready");
+       } catch (error) {
+         if (!active) return;
+@@ -723,6 +1000,8 @@ export default function MeetingRoom() {
+         meetingCode={meetingCode}
+         routeDisplayName={displayName}
+         tokenIsHost={isHost}
++        initialSignLanguageCode={signLanguageCode}
++        initialSpokenLanguageCode={spokenLanguageCode}
+         onEnded={() => setBootstrapState("ended")}
+       />
+     </LiveKitRoom>
+diff --git a/frontend/ishara-front/src/types/auth.types.ts b/frontend/ishara-front/src/types/auth.types.ts
+index 9d38089..f40aa89 100644
+--- a/frontend/ishara-front/src/types/auth.types.ts
++++ b/frontend/ishara-front/src/types/auth.types.ts
+@@ -23,6 +23,11 @@ export interface User {
+   updatedAt: string;
+ }
+ 
++export interface UserLanguagePreferencesRequest {
++  signLanguageCode: string | null;
++  spokenLanguageCode: string | null;
++}
++
+ export interface AuthResponse {
+   accessToken: string;
+   refreshToken: string;
+diff --git a/frontend/ishara-front/src/types/meeting.types.ts b/frontend/ishara-front/src/types/meeting.types.ts
+index 8155601..cdc9a37 100644
+--- a/frontend/ishara-front/src/types/meeting.types.ts
++++ b/frontend/ishara-front/src/types/meeting.types.ts
+@@ -73,6 +73,8 @@ export interface LiveKitTokenResponse {
+   url: string | null;
+   status: LiveKitTokenStatus;
+   isHost: boolean;
++  signLanguageCode?: string | null;
++  spokenLanguageCode?: string | null;
+ }
+ 
+ export interface MeetingDetailResponse {
+diff --git a/frontend/ishara-front/src/utils/livekitMetadata.ts b/frontend/ishara-front/src/utils/livekitMetadata.ts
+index b3c1b56..7cc83fd 100644
+--- a/frontend/ishara-front/src/utils/livekitMetadata.ts
++++ b/frontend/ishara-front/src/utils/livekitMetadata.ts
+@@ -1,5 +1,7 @@
+ export interface ParticipantMetadata {
+   handRaised?: boolean;
++  signLanguageCode?: string | null;
++  spokenLanguageCode?: string | null;
+ }
+ 
+ export interface RoomMetadata {

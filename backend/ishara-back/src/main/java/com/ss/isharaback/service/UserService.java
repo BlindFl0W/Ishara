@@ -7,6 +7,7 @@ import com.ss.isharaback.exception.ResourceNotFoundException;
 import com.ss.isharaback.mapper.UserMapper;
 import com.ss.isharaback.model.Language;
 import com.ss.isharaback.model.User;
+import com.ss.isharaback.model.enums.LanguageType;
 import com.ss.isharaback.repository.LanguageRepository;
 import com.ss.isharaback.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -159,6 +160,28 @@ public class UserService {
     }
 
     /**
+     * Replace the current user's in-meeting language preferences.
+     * Null/blank values intentionally clear the corresponding preference.
+     */
+    public UserResponse updateLanguagePreferences(Long id, UserLanguagePreferencesRequest request) {
+        log.info("Updating language preferences for user ID: {}", id);
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
+
+        user.setPreferredSignLanguage(resolveLanguageOrNull(
+                request.getSignLanguageCode(),
+                LanguageType.SIGN,
+                "Sign language not found: "));
+        user.setPreferredCaptionLanguage(resolveLanguageOrNull(
+                request.getSpokenLanguageCode(),
+                LanguageType.SPOKEN,
+                "Spoken language not found: "));
+
+        return userMapper.toResponse(userRepository.save(user));
+    }
+
+    /**
      * Change user password
      */
     public void changePassword(Long userId, ChangePasswordRequest request) {
@@ -198,20 +221,37 @@ public class UserService {
 
     private User setPreferredLanguages(User user, String preferredSignLanguageCode, String preferredCaptionLanguageCode) {
         if (preferredSignLanguageCode != null) {
-            Language signLanguage = languageRepository.findById(preferredSignLanguageCode)
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            "Sign language not found: " + preferredSignLanguageCode));
+            Language signLanguage = resolveLanguageOrNull(
+                    preferredSignLanguageCode,
+                    LanguageType.SIGN,
+                    "Sign language not found: ");
             user.setPreferredSignLanguage(signLanguage);
         }
 
         if (preferredCaptionLanguageCode != null) {
-            Language captionLanguage = languageRepository.findById(preferredCaptionLanguageCode)
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            "Caption language not found: " + preferredCaptionLanguageCode));
+            Language captionLanguage = resolveLanguageOrNull(
+                    preferredCaptionLanguageCode,
+                    LanguageType.SPOKEN,
+                    "Caption language not found: ");
             user.setPreferredCaptionLanguage(captionLanguage);
         }
 
         user = userRepository.save(user);
         return user;
+    }
+
+    private Language resolveLanguageOrNull(String code, LanguageType expectedType, String notFoundPrefix) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+
+        Language language = languageRepository.findById(code)
+                .orElseThrow(() -> new ResourceNotFoundException(notFoundPrefix + code));
+
+        if (language.getType() != expectedType) {
+            throw new IllegalArgumentException("Language " + code + " must be of type " + expectedType);
+        }
+
+        return language;
     }
 }

@@ -73,6 +73,8 @@ export interface LiveKitTokenResponse {
   url: string | null;
   status: LiveKitTokenStatus;
   isHost: boolean;
+  signLanguageCode?: string | null;
+  spokenLanguageCode?: string | null;
 }
 
 export interface MeetingDetailResponse {

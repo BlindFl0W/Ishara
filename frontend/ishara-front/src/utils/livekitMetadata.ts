@@ -1,5 +1,7 @@
 export interface ParticipantMetadata {
   handRaised?: boolean;
+  signLanguageCode?: string | null;
+  spokenLanguageCode?: string | null;
 }
 
 export interface RoomMetadata {

@@ -26,6 +26,8 @@ import { authService } from "../../services/auth.service";
 import { livekitService } from "../../services/livekit.service";
 import { meetingService } from "../../services/meeting.service";
 import { stompService } from "../../services/stomp.service";
+import { userService } from "../../services/user.service";
+import { useLanguages } from "../../contexts/LanguageContext";
 import {
   parseParticipantMetadata,
   parseRoomMetadata,
@@ -53,6 +55,8 @@ type MeetingRouteState = {
   livekitToken?: string;
   livekitUrl?: string;
   isHost?: boolean;
+  signLanguageCode?: string | null;
+  spokenLanguageCode?: string | null;
 };
 
 function useMeetingBackendState(meetingCode: string) {
@@ -61,6 +65,8 @@ function useMeetingBackendState(meetingCode: string) {
   const [chatMessages, setChatMessages] = useState<ChatMessageResponse[]>([]);
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [displayName, setDisplayName] = useState("User");
+  const [savedSignLanguageCode, setSavedSignLanguageCode] = useState<string | null>(null);
+  const [savedSpokenLanguageCode, setSavedSpokenLanguageCode] = useState<string | null>(null);
   const eventSubRef = useRef<StompSubscription | null>(null);
   const chatSubRef = useRef<StompSubscription | null>(null);
 
@@ -95,6 +101,8 @@ function useMeetingBackendState(meetingCode: string) {
         if (!active) return;
         setCurrentUserId(user.id);
         setDisplayName(user.username || "User");
+        setSavedSignLanguageCode(user.preferredSignLanguage?.code ?? null);
+        setSavedSpokenLanguageCode(user.preferredCaptionLanguage?.code ?? null);
         setMeetingDetail(detail);
         setParticipants(detail.participants);
         setChatMessages(chat);
@@ -148,20 +156,155 @@ function useMeetingBackendState(meetingCode: string) {
     chatMessages,
     currentUserId,
     displayName,
+    savedSignLanguageCode,
+    savedSpokenLanguageCode,
     refreshParticipants,
     sendChatMessage,
   };
+}
+
+type MeetingLanguageSettingsProps = {
+  isOpen: boolean;
+  signLanguageCode: string;
+  spokenLanguageCode: string;
+  rememberChoice: boolean;
+  isSaving: boolean;
+  error: string;
+  requiresSpokenLanguage: boolean;
+  onClose: () => void;
+  onSave: () => void;
+  onSignLanguageChange: (code: string) => void;
+  onSpokenLanguageChange: (code: string) => void;
+  onRememberChoiceChange: (remember: boolean) => void;
+};
+
+function MeetingLanguageSettingsModal({
+  isOpen,
+  signLanguageCode,
+  spokenLanguageCode,
+  rememberChoice,
+  isSaving,
+  error,
+  requiresSpokenLanguage,
+  onClose,
+  onSave,
+  onSignLanguageChange,
+  onSpokenLanguageChange,
+  onRememberChoiceChange,
+}: MeetingLanguageSettingsProps) {
+  const { signLanguages, spokenLanguages, isLoading } = useLanguages();
+
+  if (!isOpen) return null;
+
+  return (
+    <div className={styles["settings-backdrop"]} role="presentation" onClick={onClose}>
+      <div
+        className={styles["settings-modal"]}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="meeting-language-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className={styles["settings-modal-header"]}>
+          <h2 id="meeting-language-title">In-Meeting Language</h2>
+          <button
+            type="button"
+            className={styles["settings-close"]}
+            onClick={onClose}
+            aria-label="Close settings"
+          >
+            x
+          </button>
+        </div>
+
+        {requiresSpokenLanguage && (
+          <div className={styles["settings-warning"]}>
+            Choose a spoken language before turning captions on.
+          </div>
+        )}
+
+        {error && <div className={styles["settings-error"]}>{error}</div>}
+
+        <div className={styles["settings-field"]}>
+          <label htmlFor="meetingSpokenLanguage">Spoken language</label>
+          <select
+            id="meetingSpokenLanguage"
+            value={spokenLanguageCode}
+            disabled={isLoading || isSaving}
+            onChange={(event) => onSpokenLanguageChange(event.target.value)}
+          >
+            <option value="">Not selected</option>
+            {spokenLanguages.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className={styles["settings-field"]}>
+          <label htmlFor="meetingSignLanguage">Sign language</label>
+          <select
+            id="meetingSignLanguage"
+            value={signLanguageCode}
+            disabled={isLoading || isSaving}
+            onChange={(event) => onSignLanguageChange(event.target.value)}
+          >
+            <option value="">Not selected</option>
+            {signLanguages.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <label className={styles["settings-checkbox"]}>
+          <input
+            type="checkbox"
+            checked={rememberChoice}
+            disabled={isSaving}
+            onChange={(event) => onRememberChoiceChange(event.target.checked)}
+          />
+          <span>Remember my choice</span>
+        </label>
+
+        <div className={styles["settings-actions"]}>
+          <button
+            type="button"
+            className={`${styles["settings-button"]} ${styles.secondary}`}
+            onClick={onClose}
+            disabled={isSaving}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={`${styles["settings-button"]} ${styles.primary}`}
+            onClick={onSave}
+            disabled={isSaving || isLoading}
+          >
+            {isSaving ? "Saving..." : "Apply"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function MeetingRoomInner({
   meetingCode,
   routeDisplayName,
   tokenIsHost,
+  initialSignLanguageCode,
+  initialSpokenLanguageCode,
   onEnded,
 }: {
   meetingCode: string;
   routeDisplayName: string;
   tokenIsHost: boolean;
+  initialSignLanguageCode?: string | null;
+  initialSpokenLanguageCode?: string | null;
   onEnded: () => void;
 }) {
   const navigate = useNavigate();
@@ -179,6 +322,8 @@ function MeetingRoomInner({
     chatMessages,
     currentUserId,
     displayName: backendDisplayName,
+    savedSignLanguageCode,
+    savedSpokenLanguageCode,
     refreshParticipants,
     sendChatMessage,
   } = useMeetingBackendState(meetingCode);
@@ -196,6 +341,14 @@ function MeetingRoomInner({
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false);
   const [isReactionsOpen, setIsReactionsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [signLanguageCode, setSignLanguageCode] = useState(initialSignLanguageCode ?? "");
+  const [spokenLanguageCode, setSpokenLanguageCode] = useState(initialSpokenLanguageCode ?? "");
+  const [draftSignLanguageCode, setDraftSignLanguageCode] = useState(signLanguageCode);
+  const [draftSpokenLanguageCode, setDraftSpokenLanguageCode] = useState(spokenLanguageCode);
+  const [rememberLanguageChoice, setRememberLanguageChoice] = useState(false);
+  const [isSavingLanguages, setIsSavingLanguages] = useState(false);
+  const [languageSettingsError, setLanguageSettingsError] = useState("");
+  const [captionsNeedLanguage, setCaptionsNeedLanguage] = useState(false);
   const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
   const [seconds, setSeconds] = useState(0);
   const [spotlightIdentity, setSpotlightIdentity] = useState<string | undefined>(() => (
@@ -225,6 +378,37 @@ function MeetingRoomInner({
   const screenShareEnabled = meetingSettings?.screenShareEnabled === true;
   const isForcedMuted = forcedMutedIdentities.includes(localParticipant.identity);
   const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+
+  useEffect(() => {
+    const nextSignLanguageCode = initialSignLanguageCode ?? savedSignLanguageCode ?? "";
+    const nextSpokenLanguageCode = initialSpokenLanguageCode ?? savedSpokenLanguageCode ?? "";
+    setSignLanguageCode((current) => current || nextSignLanguageCode);
+    setSpokenLanguageCode((current) => current || nextSpokenLanguageCode);
+  }, [
+    initialSignLanguageCode,
+    initialSpokenLanguageCode,
+    savedSignLanguageCode,
+    savedSpokenLanguageCode,
+  ]);
+
+  useEffect(() => {
+    if (!isSettingsOpen) return;
+    setDraftSignLanguageCode(signLanguageCode);
+    setDraftSpokenLanguageCode(spokenLanguageCode);
+    setLanguageSettingsError("");
+  }, [isSettingsOpen, signLanguageCode, spokenLanguageCode]);
+
+  const updateLocalParticipantLanguageMetadata = useCallback(async (
+    nextSignLanguageCode: string,
+    nextSpokenLanguageCode: string,
+  ) => {
+    const currentMeta = parseParticipantMetadata(localParticipant.metadata);
+    await localParticipant.setMetadata(JSON.stringify({
+      ...currentMeta,
+      signLanguageCode: nextSignLanguageCode || null,
+      spokenLanguageCode: nextSpokenLanguageCode || null,
+    }));
+  }, [localParticipant]);
 
   const updateRoomMetadata = useCallback(async (next: {
     spotlight?: string;
@@ -375,8 +559,72 @@ function MeetingRoomInner({
     void localParticipant.setMetadata(JSON.stringify({
       ...currentMeta,
       handRaised: !(currentMeta.handRaised ?? false),
+      signLanguageCode: signLanguageCode || null,
+      spokenLanguageCode: spokenLanguageCode || null,
     }));
-  }, [localParticipant]);
+  }, [localParticipant, signLanguageCode, spokenLanguageCode]);
+
+  const openLanguageSettings = useCallback((requiresSpokenLanguage = false) => {
+    setDraftSignLanguageCode(signLanguageCode);
+    setDraftSpokenLanguageCode(spokenLanguageCode);
+    setCaptionsNeedLanguage(requiresSpokenLanguage);
+    setLanguageSettingsError("");
+    setIsSettingsOpen(true);
+  }, [signLanguageCode, spokenLanguageCode]);
+
+  const applyLanguageSettings = useCallback(async () => {
+    if (captionsNeedLanguage && !draftSpokenLanguageCode) {
+      setLanguageSettingsError("Choose a spoken language to enable captions.");
+      return;
+    }
+
+    setIsSavingLanguages(true);
+    setLanguageSettingsError("");
+
+    try {
+      let nextSignLanguageCode = draftSignLanguageCode;
+      let nextSpokenLanguageCode = draftSpokenLanguageCode;
+
+      if (rememberLanguageChoice) {
+        const updatedUser = await userService.updateLanguagePreferences({
+          signLanguageCode: draftSignLanguageCode || null,
+          spokenLanguageCode: draftSpokenLanguageCode || null,
+        });
+        nextSignLanguageCode = updatedUser.preferredSignLanguage?.code ?? "";
+        nextSpokenLanguageCode = updatedUser.preferredCaptionLanguage?.code ?? "";
+      }
+
+      setSignLanguageCode(nextSignLanguageCode);
+      setSpokenLanguageCode(nextSpokenLanguageCode);
+      await updateLocalParticipantLanguageMetadata(nextSignLanguageCode, nextSpokenLanguageCode);
+
+      if (captionsNeedLanguage && nextSpokenLanguageCode) {
+        setIsCaptionsOpen(true);
+      }
+
+      setCaptionsNeedLanguage(false);
+      setIsSettingsOpen(false);
+    } catch (error) {
+      console.error("Failed to update meeting language settings:", error);
+      setLanguageSettingsError((error as Error).message || "Could not update language settings.");
+    } finally {
+      setIsSavingLanguages(false);
+    }
+  }, [
+    captionsNeedLanguage,
+    draftSignLanguageCode,
+    draftSpokenLanguageCode,
+    rememberLanguageChoice,
+    updateLocalParticipantLanguageMetadata,
+  ]);
+
+  const toggleCaptions = useCallback((open: boolean) => {
+    if (open && !spokenLanguageCode) {
+      openLanguageSettings(true);
+      return;
+    }
+    setIsCaptionsOpen(open);
+  }, [openLanguageSettings, spokenLanguageCode]);
 
   const handleSendReaction = useCallback((emoji: string) => {
     const newReaction: FloatingReaction = {
@@ -533,9 +781,15 @@ function MeetingRoomInner({
         isReactionsOpen={isReactionsOpen}
         setIsReactionsOpen={setIsReactionsOpen}
         isCaptionsOpen={isCaptionsOpen}
-        setIsCaptionsOpen={setIsCaptionsOpen}
+        setIsCaptionsOpen={toggleCaptions}
         isSettingsOpen={isSettingsOpen}
-        setIsSettingsOpen={setIsSettingsOpen}
+        setIsSettingsOpen={(open) => {
+          if (open) {
+            openLanguageSettings(false);
+          } else {
+            setIsSettingsOpen(false);
+          }
+        }}
         isMenuOpen={isMenuOpen}
         toggleMenu={(e) => {
           e.stopPropagation();
@@ -556,6 +810,25 @@ function MeetingRoomInner({
         reactionsWrapperRef={reactionsWrapperRef}
         onSendReaction={handleSendReaction}
       />
+
+      <MeetingLanguageSettingsModal
+        isOpen={isSettingsOpen}
+        signLanguageCode={draftSignLanguageCode}
+        spokenLanguageCode={draftSpokenLanguageCode}
+        rememberChoice={rememberLanguageChoice}
+        isSaving={isSavingLanguages}
+        error={languageSettingsError}
+        requiresSpokenLanguage={captionsNeedLanguage}
+        onClose={() => {
+          setIsSettingsOpen(false);
+          setCaptionsNeedLanguage(false);
+          setLanguageSettingsError("");
+        }}
+        onSave={applyLanguageSettings}
+        onSignLanguageChange={setDraftSignLanguageCode}
+        onSpokenLanguageChange={setDraftSpokenLanguageCode}
+        onRememberChoiceChange={setRememberLanguageChoice}
+      />
     </div>
   );
 }
@@ -575,6 +848,8 @@ export default function MeetingRoom() {
   const [livekitUrl, setLivekitUrl] = useState(routeState.livekitUrl ?? "");
   const [livekitToken, setLivekitToken] = useState(routeState.livekitToken ?? "");
   const [isHost, setIsHost] = useState(routeState.isHost ?? false);
+  const [signLanguageCode, setSignLanguageCode] = useState(routeState.signLanguageCode ?? null);
+  const [spokenLanguageCode, setSpokenLanguageCode] = useState(routeState.spokenLanguageCode ?? null);
   const [redirectCountdown, setRedirectCountdown] = useState(3);
   const hasConnectedRef = useRef(false);
 
@@ -610,6 +885,8 @@ export default function MeetingRoom() {
         setLivekitToken(tokenData.token);
         setLivekitUrl(tokenData.url);
         setIsHost(tokenData.isHost);
+        setSignLanguageCode(tokenData.signLanguageCode ?? null);
+        setSpokenLanguageCode(tokenData.spokenLanguageCode ?? null);
         setBootstrapState("ready");
       } catch (error) {
         if (!active) return;
@@ -723,6 +1000,8 @@ export default function MeetingRoom() {
         meetingCode={meetingCode}
         routeDisplayName={displayName}
         tokenIsHost={isHost}
+        initialSignLanguageCode={signLanguageCode}
+        initialSpokenLanguageCode={spokenLanguageCode}
         onEnded={() => setBootstrapState("ended")}
       />
     </LiveKitRoom>

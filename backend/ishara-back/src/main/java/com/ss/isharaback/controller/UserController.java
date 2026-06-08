@@ -2,6 +2,7 @@ package com.ss.isharaback.controller;
 
 import com.ss.isharaback.dto.response.ApiResponse;
 import com.ss.isharaback.dto.user.ChangePasswordRequest;
+import com.ss.isharaback.dto.user.UserLanguagePreferencesRequest;
 import com.ss.isharaback.dto.user.UserResponse;
 import com.ss.isharaback.dto.user.UserSummaryResponse;
 import com.ss.isharaback.dto.user.UserUpdateRequest;
@@ -46,6 +47,17 @@ public class UserController {
 
         UserResponse user = userService.updateUser(id, request);
         return ResponseEntity.ok(ApiResponse.success("Profile updated successfully", user));
+    }
+
+    @PutMapping("/me/languages")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<UserResponse>> updateCurrentUserLanguagePreferences(
+            @RequestBody UserLanguagePreferencesRequest request) {
+        String currentUserEmail = SecurityUtils.getCurrentUsername();
+        UserResponse currentUser = userService.getUserByEmail(currentUserEmail);
+
+        UserResponse user = userService.updateLanguagePreferences(currentUser.getId(), request);
+        return ResponseEntity.ok(ApiResponse.success("Language preferences updated successfully", user));
     }
 
     @PatchMapping("/{id}/password")

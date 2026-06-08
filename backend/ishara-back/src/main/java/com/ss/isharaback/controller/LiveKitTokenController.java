@@ -13,6 +13,8 @@ import com.ss.isharaback.repository.UserRepository;
 import com.ss.isharaback.service.LiveKitService;
 import com.ss.isharaback.service.MeetingService;
 import com.ss.isharaback.util.SecurityUtils;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -38,6 +40,7 @@ public class LiveKitTokenController {
     private final LiveKitService liveKitService;
     private final MeetingService meetingService;
     private final UserRepository userRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Get a LiveKit access token for the authenticated user to join a meeting room.
@@ -102,11 +105,18 @@ public class LiveKitTokenController {
 
         // 5. ADMITTED — generate a role-appropriate token
         boolean isHost = meeting.getHost().getId().equals(user.getId());
+        String signLanguageCode = user.getPreferredSignLanguage() == null
+                ? null
+                : user.getPreferredSignLanguage().getCode();
+        String spokenLanguageCode = user.getPreferredCaptionLanguage() == null
+                ? null
+                : user.getPreferredCaptionLanguage().getCode();
 
         String token = liveKitService.generateToken(
                 meetingCode,
                 String.valueOf(user.getId()),
                 displayName,
+                buildParticipantMetadata(signLanguageCode, spokenLanguageCode),
                 isHost,
                 Boolean.TRUE.equals(meeting.getSettings().getScreenShareEnabled())
         );
@@ -120,7 +130,23 @@ public class LiveKitTokenController {
                         .url(liveKitService.getClientUrl())
                         .status("JOINED")
                         .isHost(isHost)
+                        .signLanguageCode(signLanguageCode)
+                        .spokenLanguageCode(spokenLanguageCode)
                         .build()
         ));
+    }
+
+    private String buildParticipantMetadata(String signLanguageCode, String spokenLanguageCode) {
+        try {
+            return objectMapper.writeValueAsString(new ParticipantLanguageMetadata(
+                    signLanguageCode,
+                    spokenLanguageCode
+            ));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Failed to build LiveKit participant metadata", e);
+        }
+    }
+
+    private record ParticipantLanguageMetadata(String signLanguageCode, String spokenLanguageCode) {
     }
 }

@@ -35,5 +35,10 @@ public class LiveKitTokenResponse {
      * Frontend uses this to decide which controls to show (mute others, spotlight, etc.).
      */
     private boolean isHost;
-}
 
+    /** Saved sign language preference for meeting UI bootstrap. */
+    private String signLanguageCode;
+
+    /** Saved spoken language preference for meeting UI bootstrap and caption defaults. */
+    private String spokenLanguageCode;
+}

@@ -15,6 +15,7 @@ import './App.css'
 const Dashboard = lazy(() => import('./pages/dashboard/Dashboard.tsx'));
 const Upload = lazy(() => import('./pages/upload/Upload.tsx'));
 const Settings = lazy(() => import('./pages/settings/Settings.tsx'));
+const LanguageSettings = lazy(() => import('./pages/settings/LanguageSettings.tsx'));
 const Profile = lazy(() => import('./pages/profile/Profile.tsx'));
 const History = lazy(() => import('./pages/history/History.tsx'));
 
@@ -82,6 +83,15 @@ function App() {
             element={
               <Suspense fallback={<LoadingFallback />}>
                 <Settings />
+              </Suspense>
+            }
+          />
+
+          <Route
+            path="settings/language"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <LanguageSettings />
               </Suspense>
             }
           />

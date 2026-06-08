@@ -23,6 +23,11 @@ export interface User {
   updatedAt: string;
 }
 
+export interface UserLanguagePreferencesRequest {
+  signLanguageCode: string | null;
+  spokenLanguageCode: string | null;
+}
+
 export interface AuthResponse {
   accessToken: string;
   refreshToken: string;

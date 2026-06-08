@@ -62,11 +62,13 @@ public class LiveKitService {
             String roomName,
             String identity,
             String displayName,
+            String metadata,
             boolean isHost,
             boolean screenShareEnabled) {
         AccessToken token = new AccessToken(apiKey, apiSecret);
         token.setName(displayName);
         token.setIdentity(identity);
+        token.setMetadata(metadata);
 
         List<String> publishSources = screenShareEnabled
                 ? List.of("microphone", "camera", "screen_share", "screen_share_audio")
