@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
+    "@livekit/components-react": "^2.9.21",
+    "@livekit/components-styles": "^1.2.0",
     "@stomp/stompjs": "^7.3.0",
     "@tailwindcss/vite": "^4.1.18",
     "axios": "^1.13.4",

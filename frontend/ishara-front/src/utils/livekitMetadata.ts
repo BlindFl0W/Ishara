@@ -1,0 +1,31 @@
+export interface ParticipantMetadata {
+  handRaised?: boolean;
+}
+
+export interface RoomMetadata {
+  spotlight?: string;
+  forcedMuted?: string[];
+}
+
+export interface ReactionPayload {
+  emoji: string;
+  senderName: string;
+}
+
+export function parseParticipantMetadata(raw: string | undefined): ParticipantMetadata {
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as ParticipantMetadata;
+  } catch {
+    return {};
+  }
+}
+
+export function parseRoomMetadata(raw: string | undefined): RoomMetadata {
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as RoomMetadata;
+  } catch {
+    return {};
+  }
+}

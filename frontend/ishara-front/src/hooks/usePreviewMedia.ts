@@ -50,8 +50,11 @@ export function usePreviewMedia() {
 
   // Run once on mount
   useEffect(() => {
-    initMedia();
+    const initId = window.setTimeout(() => {
+      void initMedia();
+    }, 0);
     return () => {
+      window.clearTimeout(initId);
       stopTracks();
     };
   }, [initMedia, stopTracks]);
@@ -90,5 +93,6 @@ export function usePreviewMedia() {
     micError,
     camError,
     resetError,
+    stopTracks,
   };
 }
