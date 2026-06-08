@@ -449,6 +449,15 @@ public class MeetingService {
         log.info("Host cleared spotlight in meeting {}", meetingCode);
     }
 
+    public void updateRoomMetadata(String meetingCode, String metadata) {
+        Meeting meeting = getMeetingByCode(meetingCode);
+        requireHost(meeting);
+
+        liveKitService.updateRoomMetadata(meetingCode, metadata);
+
+        log.info("Host updated room metadata in meeting {}", meetingCode);
+    }
+
     // ═══════════════════════════════════════════════════════════════════════════
     // Chat
     // ═══════════════════════════════════════════════════════════════════════════

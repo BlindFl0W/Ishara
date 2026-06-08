@@ -100,7 +100,8 @@ public class LiveKitTokenController {
                 meetingCode,
                 String.valueOf(user.getId()),
                 user.getUsername(),
-                isHost
+                isHost,
+                Boolean.TRUE.equals(meeting.getSettings().getScreenShareEnabled())
         );
 
         log.info("Issued LiveKit {} token for user {} to join meeting {}",
@@ -116,4 +117,3 @@ public class LiveKitTokenController {
         ));
     }
 }
-

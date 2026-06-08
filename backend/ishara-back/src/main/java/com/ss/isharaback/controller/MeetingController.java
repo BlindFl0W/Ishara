@@ -160,4 +160,12 @@ public class MeetingController {
         meetingService.clearSpotlight(code);
         return ResponseEntity.ok(ApiResponse.success("Spotlight cleared", null));
     }
+
+    @PutMapping("/{code}/metadata")
+    public ResponseEntity<ApiResponse<Void>> updateRoomMetadata(
+            @PathVariable String code,
+            @Valid @RequestBody RoomMetadataUpdateRequest request) {
+        meetingService.updateRoomMetadata(code, request.getMetadata());
+        return ResponseEntity.ok(ApiResponse.success("Room metadata updated", null));
+    }
 }

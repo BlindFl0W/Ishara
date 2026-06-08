@@ -1,6 +1,7 @@
 package com.ss.isharaback.service;
 
 import io.livekit.server.AccessToken;
+import io.livekit.server.CanPublishSources;
 import io.livekit.server.CanUpdateOwnMetadata;
 import io.livekit.server.RoomAdmin;
 import io.livekit.server.RoomJoin;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
  * Service layer for LiveKit SFU integration.
@@ -56,24 +58,35 @@ public class LiveKitService {
      * @param isHost      true to include RoomAdmin privileges
      * @return signed JWT string the frontend uses to connect to LiveKit
      */
-    public String generateToken(String roomName, String identity, String displayName, boolean isHost) {
+    public String generateToken(
+            String roomName,
+            String identity,
+            String displayName,
+            boolean isHost,
+            boolean screenShareEnabled) {
         AccessToken token = new AccessToken(apiKey, apiSecret);
         token.setName(displayName);
         token.setIdentity(identity);
+
+        List<String> publishSources = screenShareEnabled
+                ? List.of("microphone", "camera", "screen_share", "screen_share_audio")
+                : List.of("microphone", "camera");
 
         if (isHost) {
             token.addGrants(
                     new RoomJoin(true),
                     new RoomName(roomName),
                     new RoomAdmin(true),
-                    new CanUpdateOwnMetadata(true)
+                    new CanUpdateOwnMetadata(true),
+                    new CanPublishSources(publishSources)
             );
             log.debug("Generated HOST token for '{}' in room '{}'", identity, roomName);
         } else {
             token.addGrants(
                     new RoomJoin(true),
                     new RoomName(roomName),
-                    new CanUpdateOwnMetadata(true)
+                    new CanUpdateOwnMetadata(true),
+                    new CanPublishSources(publishSources)
             );
             log.debug("Generated PARTICIPANT token for '{}' in room '{}'", identity, roomName);
         }
@@ -165,4 +178,3 @@ public class LiveKitService {
         }
     }
 }
-
