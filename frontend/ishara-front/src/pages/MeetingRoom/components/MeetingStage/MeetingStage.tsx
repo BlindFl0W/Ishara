@@ -39,7 +39,7 @@ export default function MeetingStage({
       isTrackReference(track) && !track.publication.isMuted
     ));
     if (screenShare) return screenShare;
-    if (spotlightIdentity) {
+    if (spotlightIdentity && cameraTracks.length > 1) {
       return cameraTracks.find((track) => track.participant.identity === spotlightIdentity);
     }
     return undefined;

@@ -27,7 +27,7 @@
   color: inherit;
 }
 .card-header:focus-visible {
-  outline: 2px solid var(--i-500);
+  outline: 2px solid var(--color-primary-500);
   outline-offset: -2px;
 }
 
@@ -68,7 +68,7 @@
 .title {
   font-size: 15px;
   font-weight: 600;
-  color: var(--text-main);
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -174,7 +174,7 @@ code.detail-value {
   gap: 8px;
   padding: 9px 22px;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--i-600), var(--i-800));
+  background: linear-gradient(135deg, var(--color-primary-600), var(--color-primary-800));
   color: #fff;
   font-size: 14px;
   font-weight: 600;

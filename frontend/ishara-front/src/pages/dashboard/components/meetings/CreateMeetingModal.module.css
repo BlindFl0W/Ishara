@@ -109,7 +109,7 @@
 }
 
 .formGroup input:focus {
-  border-color: var(--i-500, #6366f1);
+  border-color: var(--color-primary-500, #6366f1);
   outline: none;
   background: rgba(0, 0, 0, 0.35);
 }
@@ -135,11 +135,11 @@
   transition: border-color 0.2s, background 0.2s;
 }
 .radioOption:has(input:checked) {
-  border-color: var(--i-500, #6366f1);
+  border-color: var(--color-primary-500, #6366f1);
   background: rgba(99,102,241,0.1);
   color: #fff;
 }
-.radioOption input { accent-color: var(--i-500, #6366f1); }
+.radioOption input { accent-color: var(--color-primary-500, #6366f1); }
 
 /* ── Date / time row ─────────────────────────────────────── */
 .timeGroup {
@@ -177,7 +177,7 @@
   cursor: pointer;
   user-select: none;
 }
-.checkboxLabel input { accent-color: var(--i-500, #6366f1); width: 15px; height: 15px; }
+.checkboxLabel input { accent-color: var(--color-primary-500, #6366f1); width: 15px; height: 15px; }
 .checkboxLabel:hover { color: #fff; }
 
 /* ── Actions ────────────────────────────────────────────── */
@@ -210,11 +210,11 @@
 }
 
 .submitBtn {
-  background: var(--i-600, #4f46e5);
+  background: var(--color-primary-600, #4f46e5);
   border: none;
   color: #fff;
 }
-.submitBtn:hover   { background: var(--i-500, #6366f1); }
+.submitBtn:hover   { background: var(--color-primary-500, #6366f1); }
 .submitBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── Responsive ─────────────────────────────────────────── */

@@ -17,7 +17,7 @@ export default function CreateMeetingModal({ isOpen, onClose, onSubmit }: Create
   
   // Settings
   const [waitingRoomEnabled, setWaitingRoomEnabled] = useState(false);
-  const [muteOnJoin, setMuteOnJoin] = useState(true);
+  const [muteOnJoin, setMuteOnJoin] = useState(false);
   const [chatEnabled, setChatEnabled] = useState(true);
   const [screenShareEnabled, setScreenShareEnabled] = useState(true);
 

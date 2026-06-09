@@ -30,6 +30,54 @@
       - Hints improve latency/accuracy but do not override provider-detected language when the provider reports a confident
         different source language.
 
+  ## Sequence Diagram
+
+    ```mermaid
+    sequenceDiagram
+        actor Speaker
+        actor Listener
+        participant API as Backend API
+        participant WS as Backend Audio WS
+        participant STT as STT Provider
+        participant DB as Database
+
+        Note over Listener, API: 1. Setup and Subscription
+        Listener->>API: PUT /api/users/me/languages (Save preferences)
+        Listener->>API: Join Meeting and Enable Captions
+        Listener->>API: STOMP Subscribe (/app/meeting/[code]/captions/subscribe)
+        API->>API: Track Active Subscribers (0 to 1)
+        API-->>Speaker: STOMP Broadcast (captionsNeeded true)
+
+        Note over Speaker, WS: 2. Audio Capture and Streaming
+        Speaker->>Speaker: Check mic enabled and captionsNeeded true
+        Speaker->>WS: Connect WebSocket (/ws/captions/audio)
+        Speaker->>WS: Send Session Metadata (JSON)
+        loop Audio Capture
+            Speaker->>WS: Send Audio Chunks (Binary)
+            WS->>STT: Stream Audio and STT Hint
+        end
+
+        Note over STT, Listener: 3. Transcription, Translation and Delivery
+        loop Transcription
+            STT-->>API: Interim/Final Transcript (Source Language)
+            API->>API: Compute active target languages
+            alt Source Language differs from Target Language
+                API->>STT: Translate text
+                STT-->>API: Translated text
+            end
+            API-->>Listener: STOMP Delivery (/user/queue/meeting/[code]/captions)
+        end
+
+        Note over API, DB: 4. Persistence
+        API->>DB: Save Final Transcript and Translations
+
+        Note over Listener, WS: 5. Teardown
+        Listener->>API: Disable Captions (STOMP Unsubscribe)
+        API->>API: Active Subscribers to 0 (grace period ends)
+        API-->>Speaker: STOMP Broadcast (captionsNeeded false)
+        Speaker->>WS: Stop streaming and Close WS
+    ```
+    
   ## Implementation Phases
 
   ### Phase 1: Language Preferences Foundation

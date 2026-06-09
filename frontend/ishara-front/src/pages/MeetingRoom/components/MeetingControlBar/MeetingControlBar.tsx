@@ -82,7 +82,6 @@ export default function MeetingControlBar({
   toggleParticipants,
   isChatOpen,
   toggleChat,
-  chatEnabled = true,
   endMeeting,
   leaveMeeting,
   isHost,
@@ -124,12 +123,12 @@ export default function MeetingControlBar({
   return (
     <div className={styles["control-bar"]}>
       <div className={styles["meeting-info"]}>
-        <span id="clock">{time}</span>
-        <span className={styles["divider"]}>|</span> 
+        <span id="clock" className={styles["time"]}>{time}</span>
+        <span className={styles["divider"]}>|</span>
         <div className={styles["meeting-code-container"]}>
           {meetingCode}
-          <button 
-            className={styles["btn-copy"]} 
+          <button
+            className={styles["btn-copy"]}
             onClick={handleCopyCode}
             data-tooltip={copied ? "Copied!" : "Copy Code"}
             aria-label="Copy meeting code"
@@ -261,8 +260,8 @@ export default function MeetingControlBar({
               <span style={{ flex: 1, textAlign: 'left', fontWeight: '500', color: 'var(--g-100)', fontSize: '14px', letterSpacing: '1px' }}>
                 {meetingCode}
               </span>
-              <button 
-                className={styles["btn-copy"]} 
+              <button
+                className={styles["btn-copy"]}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleCopyCode();
@@ -358,7 +357,6 @@ export default function MeetingControlBar({
                 toggleChat();
                 closeMenu();
               }}
-              disabled={!chatEnabled}
             >
               {Chat_SVG}
               <span>Chat</span>
@@ -444,7 +442,6 @@ export default function MeetingControlBar({
           id="chatBtn"
           data-tooltip="Chat"
           onClick={() => toggleChat()}
-          disabled={!chatEnabled}
         >
           {Chat_SVG}
         </button>

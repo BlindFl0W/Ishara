@@ -49,9 +49,9 @@ public class MeetingSettings {
     private Boolean screenShareEnabled = true;
 
     /**
-     * Maximum number of concurrent participants (WebRTC mesh works well up to ~10).
+     * Maximum number of concurrent participants.
      */
     @Column(name = "max_participants")
     @Builder.Default
-    private Integer maxParticipants = 10;
+    private Integer maxParticipants = 100;
 }

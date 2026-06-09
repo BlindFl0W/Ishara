@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Response DTO for the LiveKit token endpoint.
@@ -34,6 +35,7 @@ public class LiveKitTokenResponse {
      * True if the authenticated user is the meeting host.
      * Frontend uses this to decide which controls to show (mute others, spotlight, etc.).
      */
+    @JsonProperty("isHost")
     private boolean isHost;
 
     /** Saved sign language preference for meeting UI bootstrap. */

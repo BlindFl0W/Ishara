@@ -461,10 +461,6 @@ public class MeetingService {
     public MeetingChat saveChatMessage(String meetingCode, Long userId, String message) {
         Meeting meeting = getMeetingByCode(meetingCode);
 
-        if (!meeting.getSettings().getChatEnabled()) {
-            throw new IllegalStateException("Chat is disabled in this meeting");
-        }
-
         validateMeetingActive(meeting);
 
         User sender = getUserById(userId);

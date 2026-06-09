@@ -357,6 +357,9 @@ function MeetingRoomInner({
   const [forcedMutedIdentities, setForcedMutedIdentities] = useState<string[]>(() => (
     parseRoomMetadata(room.metadata).forcedMuted ?? []
   ));
+  const [roomChatEnabled, setRoomChatEnabled] = useState<boolean | undefined>(() => (
+    parseRoomMetadata(room.metadata).chatEnabled
+  ));
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" && window.innerWidth <= 900,
   );
@@ -374,10 +377,21 @@ function MeetingRoomInner({
   const localMetadata = parseParticipantMetadata(localParticipant.metadata);
   const isHandRaised = localMetadata.handRaised ?? false;
   const meetingSettings = meetingDetail?.settings;
-  const chatEnabled = meetingSettings?.chatEnabled === true;
+  const chatEnabled = roomChatEnabled ?? (meetingSettings?.chatEnabled === true);
   const screenShareEnabled = meetingSettings?.screenShareEnabled === true;
   const isForcedMuted = forcedMutedIdentities.includes(localParticipant.identity);
   const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+
+  useEffect(() => {
+    const handleMouseOut = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (target && target.hasAttribute && target.hasAttribute("data-tooltip")) {
+        target.blur();
+      }
+    };
+    document.addEventListener("mouseout", handleMouseOut);
+    return () => document.removeEventListener("mouseout", handleMouseOut);
+  }, []);
 
   useEffect(() => {
     const nextSignLanguageCode = initialSignLanguageCode ?? savedSignLanguageCode ?? "";
@@ -413,6 +427,7 @@ function MeetingRoomInner({
   const updateRoomMetadata = useCallback(async (next: {
     spotlight?: string;
     forcedMuted?: string[];
+    chatEnabled?: boolean;
   }) => {
     const current = parseRoomMetadata(room.metadata);
     const metadata = {
@@ -424,6 +439,9 @@ function MeetingRoomInner({
     }
     if (!metadata.forcedMuted?.length) {
       delete metadata.forcedMuted;
+    }
+    if (metadata.chatEnabled === undefined) {
+      delete metadata.chatEnabled;
     }
     await meetingService.updateRoomMetadata(meetingCode, JSON.stringify(metadata));
   }, [meetingCode, room.metadata]);
@@ -461,11 +479,14 @@ function MeetingRoomInner({
       const metadata = parseRoomMetadata(room.metadata);
       setSpotlightIdentity(metadata.spotlight);
       setForcedMutedIdentities(metadata.forcedMuted ?? []);
+      setRoomChatEnabled(metadata.chatEnabled);
     };
 
     syncRoomMetadata();
+    room.on(RoomEvent.Connected, syncRoomMetadata);
     room.on(RoomEvent.RoomMetadataChanged, syncRoomMetadata);
     return () => {
+      room.off(RoomEvent.Connected, syncRoomMetadata);
       room.off(RoomEvent.RoomMetadataChanged, syncRoomMetadata);
     };
   }, [room]);
@@ -661,16 +682,15 @@ function MeetingRoomInner({
 
   const sendMessage = useCallback(() => {
     const text = chatInput.trim();
-    if (!text || !chatEnabled) return;
+    if (!text || (!chatEnabled && !isHost)) return;
     sendChatMessage(text);
     setChatInput("");
-  }, [chatEnabled, chatInput, sendChatMessage]);
+  }, [chatEnabled, isHost, chatInput, sendChatMessage]);
 
   const toggleChat = useCallback(() => {
-    if (!chatEnabled) return;
     setIsChatOpen((v) => !v);
     setIsParticipantsOpen(false);
-  }, [chatEnabled]);
+  }, []);
 
   const toggleParticipants = useCallback(() => {
     setIsParticipantsOpen((v) => !v);
@@ -690,7 +710,6 @@ function MeetingRoomInner({
   const muteParticipantMic = useCallback(async (userId: number, muted: boolean) => {
     const participant = livekitParticipants.find((p) => Number(p.identity) === userId);
     const publication = participant?.getTrackPublication(Track.Source.Microphone);
-    if (muted && !publication?.trackSid) return;
     if (publication?.trackSid) {
       await meetingService.muteParticipant(meetingCode, userId, publication.trackSid, muted);
     }
@@ -762,6 +781,7 @@ function MeetingRoomInner({
           sendMessage={sendMessage}
           messagesListRef={messagesListRef}
           chatEnabled={chatEnabled}
+          onToggleChatEnabled={(enabled: boolean) => updateRoomMetadata({ chatEnabled: enabled })}
         />
       </div>
 

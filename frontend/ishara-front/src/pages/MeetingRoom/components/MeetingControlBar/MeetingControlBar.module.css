@@ -11,11 +11,15 @@
   font-size: 14px;
   color: var(--g-100);
   font-weight: 500;
-  min-width: 190px;
+  min-width: 180px;
   font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.time {
+  width: 40px;
 }
 
 .meeting-info .divider {
@@ -71,11 +75,11 @@
 }
 
 .btn-icon.clicked {
-  background-color: var(--i-600);
+  background-color: var(--color-primary-600);
 }
 
 .btn-icon.clicked:hover {
-  background-color: var(--i-600-hover);
+  background-color: var(--color-primary-600-hover);
 }
 
 .desktop-only {
@@ -406,12 +410,7 @@
   }
 }
 
-.btn-icon.clicked[data-tooltip]::after {
-  display: none !important;
-  content: none !important;
-  opacity: 0 !important;
-  visibility: hidden !important;
-}
+
 
 .meeting-code-container {
   display: flex;

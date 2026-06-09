@@ -3,19 +3,17 @@ package com.ss.isharaback.controller;
 import com.ss.isharaback.config.WebSocketAuthInterceptor;
 import com.ss.isharaback.dto.meeting.signal.ChatMessageRequest;
 import com.ss.isharaback.dto.meeting.signal.ChatMessageResponse;
-import com.ss.isharaback.dto.meeting.signal.MeetingEventMessage;
 import com.ss.isharaback.exception.ResourceNotFoundException;
 import com.ss.isharaback.mapper.MeetingMapper;
 import com.ss.isharaback.model.MeetingChat;
-import com.ss.isharaback.model.enums.MeetingEventType;
 import com.ss.isharaback.repository.UserRepository;
 import com.ss.isharaback.service.MeetingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
-import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.handler.annotation.MessageMapping;
+import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
@@ -70,23 +68,6 @@ public class MeetingSignalingController {
         } catch (Exception e) {
             sendError(principal, e.getMessage());
         }
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    /**
-     * Broadcast a meeting event to all subscribers of /topic/meeting/{code}/events.
-     * Used by MeetingService when the host ends a meeting to notify all connected clients.
-     */
-    public void broadcast(String code, MeetingEventType type, Long userId, String username, Object data) {
-        MeetingEventMessage event = MeetingEventMessage.builder()
-                .type(type)
-                .userId(userId)
-                .username(username)
-                .data(data)
-                .timestamp(OffsetDateTime.now())
-                .build();
-        messagingTemplate.convertAndSend("/topic/meeting/" + code + "/events", event);
     }
 
     /**

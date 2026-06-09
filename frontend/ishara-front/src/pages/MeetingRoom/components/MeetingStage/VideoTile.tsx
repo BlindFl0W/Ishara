@@ -18,10 +18,12 @@ export default function VideoTile({
   const handRaised = parseParticipantMetadata(tileTrackRef?.participant.metadata).handRaised ?? false;
 
   return (
-    <div className={`${styles["tile-shell"]} ${isScreenSharePlayer ? styles["screen-share-tile"] : ""}`}>
-      <ParticipantTile trackRef={tileTrackRef} />
-      <div className={`${styles["badge-hand-raised"]} ${handRaised ? styles.visible : ""}`}>
-        {Raise_Hand_SVG}
+    <div className={styles["tile-container"]}>
+      <div className={`${styles["tile-shell"]} ${isScreenSharePlayer ? styles["screen-share-tile"] : ""}`}>
+        <ParticipantTile trackRef={tileTrackRef} />
+        <div className={`${styles["badge-hand-raised"]} ${handRaised ? styles.visible : ""}`}>
+          {Raise_Hand_SVG}
+        </div>
       </div>
     </div>
   );

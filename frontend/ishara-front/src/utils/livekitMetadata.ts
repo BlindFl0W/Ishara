@@ -7,6 +7,7 @@ export interface ParticipantMetadata {
 export interface RoomMetadata {
   spotlight?: string;
   forcedMuted?: string[];
+  chatEnabled?: boolean;
 }
 
 export interface ReactionPayload {

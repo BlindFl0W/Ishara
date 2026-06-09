@@ -97,6 +97,7 @@
 .message-group {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
   max-width: 100%;
 }
@@ -126,26 +127,25 @@
 }
 
 .msg-bubble {
-  padding: 8px;
-  border-radius: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
   font-size: 13px;
   line-height: 1.4;
-  display: inline-block;
   max-width: 90%;
   word-wrap: break-word;
 }
 
 .msg-bubble.incoming {
-  background-color: var(--g-900);
-  color: var(--g-200);
-  border-top-left-radius: 2px;
+  background-color: var(--g-700);
+  color: var(--g-100);
+  border-top-left-radius: 4px;
 }
 
 .msg-bubble.outgoing {
-  background-color: var(--i-600);
+  background-color: var(--color-primary-600);
   /* Adjusted to standard purple */
   color: var(--g-100);
-  border-top-right-radius: 2px;
+  border-top-right-radius: 4px;
   text-align: left;
 }
 
@@ -186,14 +186,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--i-500);
+  color: var(--color-primary-500);
   cursor: pointer;
   transition: background 0.2s;
 }
 
 .btn-send:hover:not(:disabled) {
-  background-color: var(--i-900);
-  color: var(--i-300);
+  background-color: var(--color-primary-900);
+  color: var(--color-primary-300);
 }
 
 .btn-send:disabled {
@@ -449,4 +449,141 @@
     max-width: 100%;
     /* Truly full screen */
   }
+}
+
+/* --- Toggle Switch --- */
+.host-chat-controls {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--g-900);
+  background-color: var(--g-800);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.host-chat-controls span {
+  font-size: 13px;
+  color: var(--g-200);
+  font-weight: 500;
+}
+
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 22px;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--g-600);
+  transition: .3s;
+  border-radius: 22px;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: .3s;
+  border-radius: 50%;
+}
+
+input:checked+.slider {
+  background-color: var(--color-primary-500);
+}
+
+input:checked+.slider:before {
+  transform: translateX(18px);
+}
+
+/* --- Kick Confirm Modal --- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+.confirm-modal {
+  background-color: var(--g-800);
+  border: 1px solid var(--g-700);
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 400px;
+  width: 90%;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.confirm-modal h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.confirm-modal p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--g-200);
+  line-height: 1.5;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.modal-cancel,
+.modal-delete {
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+}
+
+.modal-cancel {
+  background-color: transparent;
+  color: var(--g-200);
+}
+
+.modal-cancel:hover {
+  background-color: var(--g-700);
+  color: white;
+}
+
+.modal-delete {
+  background-color: var(--red);
+  color: white;
+}
+
+.modal-delete:hover {
+  background-color: var(--red-hover);
 }

@@ -28,6 +28,7 @@ interface MeetingSidebarProps {
   sendMessage: () => void;
   messagesListRef: React.RefObject<HTMLDivElement | null>;
   chatEnabled: boolean;
+  onToggleChatEnabled: (enabled: boolean) => void;
 }
 
 export default function MeetingSidebar({
@@ -53,9 +54,11 @@ export default function MeetingSidebar({
   sendMessage,
   messagesListRef,
   chatEnabled,
+  onToggleChatEnabled,
 }: MeetingSidebarProps) {
   const [openActionMenuSid, setOpenActionMenuSid] = React.useState<string | null>(null);
   const [pendingAction, setPendingAction] = React.useState<string | null>(null);
+  const [userToKick, setUserToKick] = React.useState<{ id: number; name: string } | null>(null);
 
   React.useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -150,9 +153,7 @@ export default function MeetingSidebar({
             const videoOn = lkp.isCameraEnabled;
             const handRaised = parseParticipantMetadata(lkp.metadata).handRaised ?? false;
             const isSpotlighted = spotlightIdentity === lkp.identity;
-            // const micPublication = lkp.getTrackPublication(Track.Source.Microphone);
             const menuOpen = openActionMenuSid === lkp.sid;
-            // const canMuteMic = Boolean(micPublication?.trackSid && audioOn);
             const isForcedMuted = forcedMutedIdentities.includes(lkp.identity);
 
             return (
@@ -217,13 +218,7 @@ export default function MeetingSidebar({
                           <button
                             className={styles.danger}
                             disabled={pendingAction === `kick-${userId}`}
-                            onClick={() => {
-                              if (!window.confirm(`Remove ${username} from this meeting?`)) return;
-                              void runParticipantAction(
-                                `kick-${userId}`,
-                                () => onKickParticipant(userId),
-                              );
-                            }}
+                            onClick={() => setUserToKick({ id: userId, name: username })}
                           >
                             Kick
                           </button>
@@ -246,11 +241,22 @@ export default function MeetingSidebar({
           </button>
         </div>
 
+        {isHost && (
+          <div className={styles["host-chat-controls"]}>
+            <span>Allow participants to chat</span>
+            <label className={styles["toggle-switch"]}>
+              <input
+                type="checkbox"
+                checked={chatEnabled}
+                onChange={(e) => onToggleChatEnabled(e.target.checked)}
+              />
+              <span className={styles.slider}></span>
+            </label>
+          </div>
+        )}
+
         <div className={styles["messages-list"]} ref={messagesListRef}>
-          {!chatEnabled && (
-            <div className={styles["empty-state"]}>Chat is disabled for this meeting.</div>
-          )}
-          {chatEnabled && messages.map((msg) => {
+          {messages.map((msg) => {
             const isMe = currentUserId === msg.senderId;
             const timeStr = new Date(msg.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
             return (
@@ -271,9 +277,9 @@ export default function MeetingSidebar({
           <div className={styles["input-wrapper"]}>
             <input
               type="text"
-              placeholder="Type message here..."
+              placeholder={!chatEnabled && !isHost ? "Chat is disabled for participants" : "Type message here..."}
               value={chatInput}
-              disabled={!chatEnabled}
+              disabled={!chatEnabled && !isHost}
               onChange={(e) => setChatInput(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && chatInput.trim()) {
@@ -285,13 +291,44 @@ export default function MeetingSidebar({
             <button
               className={styles["btn-send"]}
               onClick={sendMessage}
-              disabled={!chatEnabled || !chatInput.trim()}
+              disabled={(!chatEnabled && !isHost) || !chatInput.trim()}
             >
               {Send_MSG_SVG}
             </button>
           </div>
         </div>
       </aside>
+
+      {userToKick && (
+        <div className={styles["modal-overlay"]} onClick={() => setUserToKick(null)}>
+          <div className={styles["confirm-modal"]} onClick={(e) => e.stopPropagation()}>
+            <h3>Remove Participant</h3>
+            <p>
+              Are you sure you want to remove <strong>{userToKick.name}</strong> from this meeting?
+            </p>
+            <div className={styles["modal-actions"]}>
+              <button
+                className={styles["modal-cancel"]}
+                onClick={() => setUserToKick(null)}
+              >
+                Cancel
+              </button>
+              <button
+                className={styles["modal-delete"]}
+                onClick={() => {
+                  void runParticipantAction(
+                    `kick-${userToKick.id}`,
+                    () => onKickParticipant(userToKick.id)
+                  );
+                  setUserToKick(null);
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
