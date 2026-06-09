@@ -127,7 +127,7 @@ public class AuthService {
             throw new UnauthorizedException("Invalid or expired refresh token");
         }
 
-        // Extract email from refresh token (stored as username in JWT)
+        // Extract email from refresh token (stored as name in JWT)
         String email = jwtTokenProvider.extractUsername(refreshToken);
 
         // Load user details from database

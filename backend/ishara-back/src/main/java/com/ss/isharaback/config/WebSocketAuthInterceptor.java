@@ -43,7 +43,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     /** Session attribute key for the authenticated user's DB id. */
     public static final String SESSION_USER_ID = "userId";
     /** Session attribute key for the authenticated user's email. */
-    public static final String SESSION_USERNAME = "username";
+    public static final String SESSION_USERNAME = "name";
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {

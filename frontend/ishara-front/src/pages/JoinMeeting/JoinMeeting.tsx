@@ -113,9 +113,9 @@ export default function JoinMeeting() {
         ]);
         console.log("Fetched user:", user); // DEBUG LOG
 
-        if (user?.username) {
-          console.log("Setting display name to:", user.username); // DEBUG LOG
-          setDisplayName(user.username);
+        if (user?.name) {
+          console.log("Setting display name to:", user.name); // DEBUG LOG
+          setDisplayName(user.name);
         }
         setMeetingDetail(detail);
       } catch (error) {

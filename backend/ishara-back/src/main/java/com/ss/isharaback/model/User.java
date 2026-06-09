@@ -12,7 +12,7 @@ import java.util.Set;
         name = "users",
         indexes = {
                 @Index(name = "idx_users_email", columnList = "email"),
-                @Index(name = "idx_users_username", columnList = "username")
+                @Index(name = "idx_users_username", columnList = "name")
         }
 )
 @Getter
@@ -26,14 +26,26 @@ public class User extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "username", nullable = false, length = 100)
-    private String username;
+    @Column(name = "name", nullable = false, length = 100)
+    private String name;
 
     @Column(name = "email", nullable = false, unique = true, length = 100)
     private String email;
 
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
+
+    @Column
+    private String imagePath;
+
+    @Column
+    private String bio;
+
+    @Column
+    private String role;
+
+    @Column
+    private String organization;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "preferred_sign_language", referencedColumnName = "code")
@@ -56,11 +68,6 @@ public class User extends BaseEntity {
     @Builder.Default
     private Set<SignLanguageRequest> signLanguageRequests = new HashSet<>();
 
-    // Helper methods
-    public void addHostedMeeting(Meeting meeting) {
-        hostedMeetings.add(meeting);
-        meeting.setHost(this);
-    }
 
     @Override
     public boolean equals(Object o) {

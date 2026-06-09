@@ -3,7 +3,7 @@ import styles from "./Profile.module.css";
 import { authService } from "../../services/auth.service"; // 1. Import Auth Service
 
 interface ProfileData {
-  fullName: string;
+  name: string;
   email: string;
   bio: string;
   role: string;
@@ -13,7 +13,7 @@ interface ProfileData {
 export default function Profile() {
   // 1. Initialize with empty strings (will be filled by API)
   const [savedData, setSavedData] = useState<ProfileData>({
-    fullName: "",
+    name: "",
     email: "",
     bio: "Passionate about accessible technology and bridging communication gaps.",
     role: "Product Designer",
@@ -35,7 +35,7 @@ export default function Profile() {
         const user = await authService.getCurrentUser();
         
         const initialData: ProfileData = {
-          fullName: user.username || "User", // Map username from Auth
+          name: user.name || "User", // Map username from Auth
           email: user.email || "",          // Map email from Auth
           bio: "Passionate about accessible technology and bridging communication gaps.",
           role: "Product Designer",
@@ -128,7 +128,7 @@ export default function Profile() {
               />
             ) : (
               <div className={styles["avatar-placeholder"]}>
-                {getInitials(formData.fullName)}
+                {getInitials(formData.name)}
               </div>
             )}
 
@@ -150,7 +150,7 @@ export default function Profile() {
           </div>
 
           <div className={styles["profile-intro"]}>
-            <h2>{formData.fullName || "User"}</h2>
+            <h2>{formData.name || "User"}</h2>
             <p className={styles["role-text"]}>
               {formData.role && formData.org
                 ? `${formData.role} at ${formData.org}`
@@ -163,14 +163,14 @@ export default function Profile() {
         <form className={styles["profile-form"]} onSubmit={handleSave}>
           <div className={styles["form-row"]}>
             <div className={styles["form-group"]}>
-              <label htmlFor="fullName">Full Name</label>
+              <label htmlFor="name">Full Name</label>
               <input
                 type="text"
-                id="fullName"
-                className={getInputClass(formData.fullName)}
-                value={formData.fullName}
+                id="name"
+                className={getInputClass(formData.name)}
+                value={formData.name}
                 onChange={handleChange}
-                placeholder="Your Full Name"
+                placeholder="Your Name"
                 required
               />
             </div>
@@ -183,7 +183,7 @@ export default function Profile() {
                 className={getInputClass(formData.email)}
                 value={formData.email}
                 onChange={handleChange}
-                placeholder="name@company.com"
+                placeholder="name@example.com"
                 required
                 readOnly
                 style={{ opacity: 0.7, cursor: "not-allowed" }}

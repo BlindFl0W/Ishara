@@ -14,8 +14,8 @@ export default function Dashboard() {
     const fetchUser = async () => {
       try {
         const user = await authService.getCurrentUser();
-        if (user?.username) {
-          setCurrentUser(user.username);
+        if (user?.name) {
+          setCurrentUser(user.name);
         }
       } catch (error) {
         console.error("Failed to fetch user for dashboard:", error);

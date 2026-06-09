@@ -7,7 +7,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 public class SecurityUtils {
 
     /**
-     * Get current authenticated user's username/email
+     * Get current authenticated user's name/email
      */
     public static String getCurrentUsername() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();

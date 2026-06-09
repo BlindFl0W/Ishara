@@ -77,7 +77,7 @@ public class MeetingService {
                 .meetingId(meeting.getId())
                 .meetingCode(meetingCode)
                 .title(meeting.getTitle())
-                .hostName(host.getUsername())
+                .hostName(host.getName())
                 .type("INSTANT")
                 .joinUrl(buildJoinUrl(meetingCode))
                 .settings(settings)
@@ -115,7 +115,7 @@ public class MeetingService {
                 .meetingId(meeting.getId())
                 .meetingCode(meetingCode)
                 .title(meeting.getTitle())
-                .hostName(host.getUsername())
+                .hostName(host.getName())
                 .type("SCHEDULED")
                 .scheduledStartTime(meeting.getStartTime())
                 .joinUrl(buildJoinUrl(meetingCode))
@@ -227,7 +227,7 @@ public class MeetingService {
         var existing = participantRepository.findActiveParticipant(meeting, user);
         if (existing.isPresent()) {
             log.info("User {} re-joined meeting {} (existing participantId: {})",
-                    user.getUsername(), meetingCode, existing.get().getId());
+                    user.getName(), meetingCode, existing.get().getId());
             return existing.get();
         }
 
@@ -253,11 +253,11 @@ public class MeetingService {
         if (admissionStatus == WaitingRoomStatus.PENDING) {
             // Notify the host that a participant is waiting
             broadcastToMeeting(meetingCode, MeetingEventType.PARTICIPANT_WAITING,
-                    userId, user.getUsername(), meetingMapper.toParticipantResponse(participant));
-            log.info("User {} placed in waiting room for meeting {}", user.getUsername(), meetingCode);
+                    userId, user.getName(), meetingMapper.toParticipantResponse(participant));
+            log.info("User {} placed in waiting room for meeting {}", user.getName(), meetingCode);
         } else {
             log.info("User {} joined meeting {} (participantId: {})",
-                    user.getUsername(), meetingCode, participant.getId());
+                    user.getName(), meetingCode, participant.getId());
         }
 
         return participant;
@@ -282,7 +282,7 @@ public class MeetingService {
         long duration = participant.getJoinedAt() != null
                 ? java.time.Duration.between(participant.getJoinedAt(), participant.getLeftAt()).getSeconds()
                 : 0;
-        log.info("User {} left meeting {} (duration: {}s)", user.getUsername(), meetingCode, duration);
+        log.info("User {} left meeting {} (duration: {}s)", user.getName(), meetingCode, duration);
     }
 
     /**
@@ -297,7 +297,7 @@ public class MeetingService {
                     participant.setDisconnectReason(disconnectReason);
                     participantRepository.save(participant);
                     log.info("Participant {} disconnected (SID: {}, reason: {})",
-                            participant.getUser().getUsername(), livekitParticipantSid, disconnectReason);
+                            participant.getUser().getName(), livekitParticipantSid, disconnectReason);
                     return participant;
                 })
                 .orElse(null);
@@ -353,9 +353,9 @@ public class MeetingService {
 
         // Notify the waiting user so their frontend retries the token endpoint
         broadcastToUser(targetUser.getEmail(), MeetingEventType.PARTICIPANT_ADMITTED,
-                targetUserId, targetUser.getUsername(), null);
+                targetUserId, targetUser.getName(), null);
 
-        log.info("Host admitted user {} into meeting {}", targetUser.getUsername(), meetingCode);
+        log.info("Host admitted user {} into meeting {}", targetUser.getName(), meetingCode);
     }
 
     /**
@@ -377,9 +377,9 @@ public class MeetingService {
         participantRepository.save(participant);
 
         broadcastToUser(targetUser.getEmail(), MeetingEventType.PARTICIPANT_DENIED,
-                targetUserId, targetUser.getUsername(), null);
+                targetUserId, targetUser.getName(), null);
 
-        log.info("Host denied user {} entry to meeting {}", targetUser.getUsername(), meetingCode);
+        log.info("Host denied user {} entry to meeting {}", targetUser.getName(), meetingCode);
     }
 
     /**
@@ -468,7 +468,7 @@ public class MeetingService {
         MeetingChat chat = MeetingChat.builder()
                 .meeting(meeting)
                 .sender(sender)
-                .senderName(sender.getUsername())
+                .senderName(sender.getName())
                 .message(message)
                 .build();
 
