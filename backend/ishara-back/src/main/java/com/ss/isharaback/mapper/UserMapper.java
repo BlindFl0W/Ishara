@@ -27,7 +27,7 @@ public class UserMapper {
 
         return UserResponse.builder()
                 .id(user.getId())
-                .username(user.getUsername())
+                .name(user.getName())
                 .email(user.getEmail())
                 .preferredSignLanguage(languageMapper.toDto(user.getPreferredSignLanguage()))
                 .preferredCaptionLanguage(languageMapper.toDto(user.getPreferredCaptionLanguage()))
@@ -46,7 +46,7 @@ public class UserMapper {
 
         return UserSummaryResponse.builder()
                 .id(user.getId())
-                .username(user.getUsername())
+                .name(user.getName())
                 .email(user.getEmail())
                 .build();
     }
@@ -87,7 +87,7 @@ public class UserMapper {
         }
 
         return User.builder()
-                .username(request.getUsername())
+                .name(request.getName())
                 .email(request.getEmail())
                 .passwordHash(hashedPassword)
                 .build();
@@ -102,14 +102,20 @@ public class UserMapper {
             return;
         }
 
-        if (dto.getUsername() != null) {
-            entity.setUsername(dto.getUsername());
+        if (dto.getName() != null) {
+            entity.setName(dto.getName());
         }
 
-        if (dto.getEmail() != null) {
-            entity.setEmail(dto.getEmail());
+        if (dto.getBio() != null) {
+            entity.setBio(dto.getBio());
         }
 
-        // Language preferences are handled separately with Language entities
+        if (dto.getRole() != null) {
+            entity.setRole(dto.getRole());
+        }
+
+        if (dto.getOrganization() != null) {
+            entity.setOrganization(dto.getOrganization());
+        }
     }
 }

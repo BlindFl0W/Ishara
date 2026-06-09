@@ -11,6 +11,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class UserSummaryResponse {
     private Long id;
-    private String username;
+    private String name;
     private String email;
 }

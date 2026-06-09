@@ -19,7 +19,7 @@ const FONT_SIZES = [
 ];
 
 const registerSchema = z.object({
-  username: z.string().min(3, "Username must be at least 3 characters"),
+  name: z.string().min(3, "Username must be at least 3 characters"),
   email: z.email("Please enter a valid email address"),
   password: z
     .string()
@@ -62,7 +62,7 @@ export default function Register() {
 
     try {
       const registerData = {
-        username: data.username,
+        name: data.name,
         email: data.email,
         password: data.password,
         preferredSignLanguageCode: data.preferredSignLanguageCode || undefined,
@@ -109,12 +109,12 @@ export default function Register() {
 
       <form className={styles['auth-form']} onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormInput
-          id="username"
-          label="Username"
+          id="name"
+          label="Name"
           type="text"
-          placeholder="Choose a username"
-          error={errors.username?.message}
-          registration={register("username")}
+          placeholder="Choose a name"
+          error={errors.name?.message}
+          registration={register("name")}
         />
 
         <FormInput

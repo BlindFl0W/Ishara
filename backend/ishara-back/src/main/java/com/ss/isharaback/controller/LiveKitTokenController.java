@@ -80,7 +80,7 @@ public class LiveKitTokenController {
         //    - Otherwise → sets ADMITTED, returns participant
         String displayName = (participantName != null && !participantName.trim().isEmpty())
                 ? participantName.trim()
-                : user.getUsername();
+                : user.getName();
 
         MeetingParticipant participant =
                 meetingService.joinMeeting(meetingCode, user.getId(), displayName);
@@ -90,7 +90,7 @@ public class LiveKitTokenController {
 
         if (admissionStatus == WaitingRoomStatus.PENDING) {
             // No token issued — user must wait for the host to admit them
-            log.info("User {} is in waiting room for meeting {}", user.getUsername(), meetingCode);
+            log.info("User {} is in waiting room for meeting {}", user.getName(), meetingCode);
             return ResponseEntity.ok(ApiResponse.success(
                     LiveKitTokenResponse.builder()
                             .status("WAITING")
@@ -122,7 +122,7 @@ public class LiveKitTokenController {
         );
 
         log.info("Issued LiveKit {} token for user {} to join meeting {}",
-                isHost ? "HOST" : "PARTICIPANT", user.getUsername(), meetingCode);
+                isHost ? "HOST" : "PARTICIPANT", user.getName(), meetingCode);
 
         return ResponseEntity.ok(ApiResponse.success(
                 LiveKitTokenResponse.builder()

@@ -8,13 +8,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 @Entity
-@Table(
-        name = "users",
-        indexes = {
-                @Index(name = "idx_users_email", columnList = "email"),
-                @Index(name = "idx_users_username", columnList = "username")
-        }
-)
+@Table(name = "users", indexes = {
+        @Index(name = "idx_users_email", columnList = "email"),
+        @Index(name = "idx_users_username", columnList = "name")
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -26,14 +23,26 @@ public class User extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "username", nullable = false, length = 100)
-    private String username;
+    @Column(name = "name", nullable = false, length = 100)
+    private String name;
 
     @Column(name = "email", nullable = false, unique = true, length = 100)
     private String email;
 
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
+
+    @Column(name = "image_path", length = 500)
+    private String imagePath;
+
+    @Column(name = "bio", length = 150)
+    private String bio;
+
+    @Column(name = "role", length = 50)
+    private String role;
+
+    @Column(name = "organization", length = 100)
+    private String organization;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "preferred_sign_language", referencedColumnName = "code")
@@ -56,16 +65,12 @@ public class User extends BaseEntity {
     @Builder.Default
     private Set<SignLanguageRequest> signLanguageRequests = new HashSet<>();
 
-    // Helper methods
-    public void addHostedMeeting(Meeting meeting) {
-        hostedMeetings.add(meeting);
-        meeting.setHost(this);
-    }
-
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof User user)) return false;
+        if (this == o)
+            return true;
+        if (!(o instanceof User user))
+            return false;
         return id != null && id.equals(user.id);
     }
 

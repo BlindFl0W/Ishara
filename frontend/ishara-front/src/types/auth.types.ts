@@ -1,7 +1,7 @@
 import type {Language} from "./language.types.ts";
 
 export interface RegisterRequest {
-  username: string;
+  name: string;
   email: string;
   password: string;
   preferredSignLanguageCode?: string;
@@ -15,7 +15,7 @@ export interface LoginRequest {
 
 export interface User {
   id: number;
-  username: string;
+  name: string;
   email: string;
   preferredSignLanguage?: Language;
   preferredCaptionLanguage?: Language;

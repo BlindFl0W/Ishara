@@ -42,9 +42,9 @@ public class UserService {
             throw new DuplicateResourceException("Email already registered: " + request.getEmail());
         }
 
-        // Check if the username already exists
-        if (userRepository.existsByUsername(request.getUsername())) {
-            throw new DuplicateResourceException("Username already taken: " + request.getUsername());
+        // Check if the name already exists
+        if (userRepository.existsByName(request.getName())) {
+            throw new DuplicateResourceException("Username already taken: " + request.getName());
         }
 
         // Hash password
@@ -116,13 +116,13 @@ public class UserService {
     }
 
     /**
-     * Search users by username or email
+     * Search users by name or email
      */
     @Transactional(readOnly = true)
     public List<UserSummaryResponse> searchUsers(String keyword) {
         log.debug("Searching users with keyword: {}", keyword);
 
-        List<User> users = userRepository.searchByUsernameOrEmail(keyword);
+        List<User> users = userRepository.searchByNameOrEmail(keyword);
         return userMapper.toSummaryResponseList(users);
     }
 
@@ -135,25 +135,8 @@ public class UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
 
-        // Check if new email is already taken by another user
-        if (request.getEmail() != null && !request.getEmail().equals(user.getEmail())) {
-            if (userRepository.existsByEmail(request.getEmail())) {
-                throw new DuplicateResourceException("Email already in use: " + request.getEmail());
-            }
-        }
-
-        // Check if new username is already taken by another user
-        if (request.getUsername() != null && !request.getUsername().equals(user.getUsername())) {
-            if (userRepository.existsByUsername(request.getUsername())) {
-                throw new DuplicateResourceException("Username already taken: " + request.getUsername());
-            }
-        }
-
         // Update basic fields
         userMapper.updateEntityFromDto(request, user);
-
-        // Update language preferences if provided
-        user = setPreferredLanguages(user, request.getPreferredSignLanguageCode(), request.getPreferredCaptionLanguageCode());
 
         log.info("User updated successfully with ID: {}", user.getId());
         return userMapper.toResponse(user);
