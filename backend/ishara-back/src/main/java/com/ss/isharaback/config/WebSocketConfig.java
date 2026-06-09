@@ -34,7 +34,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         // Messages sent to /app/... are routed to @MessageMapping methods
         registry.setApplicationDestinationPrefixes("/app");
 
-        // Enables /user/{username}/queue/... addressing for private messages
+        // Enables /user/{name}/queue/... addressing for private messages
         registry.setUserDestinationPrefix("/user");
     }
 

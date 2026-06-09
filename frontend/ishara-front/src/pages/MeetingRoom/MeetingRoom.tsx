@@ -100,7 +100,7 @@ function useMeetingBackendState(meetingCode: string) {
 
         if (!active) return;
         setCurrentUserId(user.id);
-        setDisplayName(user.username || "User");
+        setDisplayName(user.name || "User");
         setSavedSignLanguageCode(user.preferredSignLanguage?.code ?? null);
         setSavedSpokenLanguageCode(user.preferredCaptionLanguage?.code ?? null);
         setMeetingDetail(detail);

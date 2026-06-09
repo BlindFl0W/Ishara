@@ -39,10 +39,10 @@ public class VideoTranslation extends BaseEntity {
     @JoinColumn(name = "target_spoken_language", referencedColumnName = "code", nullable = false)
     private Language targetSpokenLanguage;
 
-    @Column(name = "video_title", length = 255)
+    @Column(name = "video_title")
     private String videoTitle;
 
-    @Column(name = "video_path", length = 255)
+    @Column(name = "video_path")
     private String videoPath;
 
     @Column(name = "translated_text", columnDefinition = "TEXT")
