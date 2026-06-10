@@ -26,11 +26,22 @@ public class MinioStorageService {
     @Value("${minio.bucket-name}")
     private String bucketName;
 
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("mp4", "webm", "mov", "avi");
-    private static final Set<String> ALLOWED_MIME_TYPES = Set.of(
+    @Value("${minio.external-endpoint:}")
+    private String externalEndpoint;
+
+    @Value("${minio.endpoint}")
+    private String internalEndpoint;
+
+    private static final Set<String> ALLOWED_VIDEO_EXTENSIONS = Set.of("mp4", "webm", "mov", "avi");
+    private static final Set<String> ALLOWED_VIDEO_MIME_TYPES = Set.of(
             "video/mp4", "video/webm", "video/quicktime", "video/x-msvideo"
     );
-    private static final long MAX_FILE_SIZE = 500L * 1024 * 1024; // 500 MB
+    private static final Set<String> ALLOWED_IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
+    private static final Set<String> ALLOWED_IMAGE_MIME_TYPES = Set.of(
+            "image/jpeg", "image/png", "image/webp"
+    );
+    private static final long MAX_VIDEO_SIZE = 500L * 1024 * 1024; // 500 MB
+    private static final long MAX_IMAGE_SIZE = 10L * 1024 * 1024; // 10 MB
 
     private final Tika tika = new Tika();
 
@@ -39,7 +50,7 @@ public class MinioStorageService {
      * Object key format: users/{userId}/videos/{uuid}.{extension}
      */
     public String uploadVideo(MultipartFile file, Long userId) {
-        validateVideoFile(file);
+        validateFile(file, ALLOWED_VIDEO_EXTENSIONS, ALLOWED_VIDEO_MIME_TYPES, MAX_VIDEO_SIZE);
 
         String extension = getExtension(file.getOriginalFilename());
         String objectKey = "users/" + userId + "/videos/" + UUID.randomUUID() + "." + extension;
@@ -61,27 +72,72 @@ public class MinioStorageService {
     }
 
     /**
-     * Generates a pre-signed URL for accessing the video (valid for 1 hour).
+     * Uploads an image file (avatar) to MinIO and returns the object key.
+     * Object key format: users/{userId}/avatar/{uuid}.{extension}
      */
-    public String getVideoUrl(String objectKey) {
+    public String uploadImage(MultipartFile file, Long userId) {
+        validateFile(file, ALLOWED_IMAGE_EXTENSIONS, ALLOWED_IMAGE_MIME_TYPES, MAX_IMAGE_SIZE);
+
+        String extension = getExtension(file.getOriginalFilename());
+        String objectKey = "users/" + userId + "/avatar/" + UUID.randomUUID() + "." + extension;
+
+        try (InputStream inputStream = file.getInputStream()) {
+            minioClient.putObject(PutObjectArgs.builder()
+                    .bucket(bucketName)
+                    .object(objectKey)
+                    .stream(inputStream, file.getSize(), -1)
+                    .contentType(file.getContentType())
+                    .build());
+
+            log.info("Uploaded image to MinIO: {}", objectKey);
+            return objectKey;
+        } catch (Exception e) {
+            log.error("Failed to upload image to MinIO: {}", e.getMessage());
+            throw new RuntimeException("Failed to upload image to storage", e);
+        }
+    }
+
+    /**
+     * Generates a pre-signed URL for accessing an object (valid for 1 hour).
+     */
+    public String getPresignedUrl(String objectKey) {
+        if (objectKey == null || objectKey.trim().isEmpty()) {
+            return null;
+        }
         try {
-            return minioClient.getPresignedObjectUrl(
+            String url = minioClient.getPresignedObjectUrl(
                     GetPresignedObjectUrlArgs.builder()
                             .method(Method.GET)
                             .bucket(bucketName)
                             .object(objectKey)
                             .expiry(1, TimeUnit.HOURS)
                             .build());
+            
+            // Rewrite internal docker network host to external host if configured
+            if (externalEndpoint != null && !externalEndpoint.trim().isEmpty() && internalEndpoint != null) {
+                return url.replace(internalEndpoint, externalEndpoint);
+            }
+            return url;
         } catch (Exception e) {
             log.error("Failed to generate pre-signed URL for: {}", objectKey);
-            throw new RuntimeException("Failed to generate video URL", e);
+            throw new RuntimeException("Failed to generate presigned URL", e);
         }
+    }
+
+    /**
+     * Legacy method for backwards compatibility
+     */
+    public String getVideoUrl(String objectKey) {
+        return getPresignedUrl(objectKey);
     }
 
     /**
      * Deletes a video from MinIO.
      */
-    public void deleteVideo(String objectKey) {
+    public void deleteObject(String objectKey) {
+        if (objectKey == null || objectKey.trim().isEmpty()) {
+            return;
+        }
         try {
             minioClient.removeObject(RemoveObjectArgs.builder()
                     .bucket(bucketName)
@@ -89,9 +145,16 @@ public class MinioStorageService {
                     .build());
             log.info("Deleted video from MinIO: {}", objectKey);
         } catch (Exception e) {
-            log.error("Failed to delete video from MinIO: {}", objectKey);
-            throw new RuntimeException("Failed to delete video from storage", e);
+            log.error("Failed to delete object from MinIO: {}", objectKey);
+            throw new RuntimeException("Failed to delete object from storage", e);
         }
+    }
+
+    /**
+     * Legacy method for backwards compatibility
+     */
+    public void deleteVideo(String objectKey) {
+        deleteObject(objectKey);
     }
 
     /**
@@ -102,33 +165,33 @@ public class MinioStorageService {
      * 4. Allowed MIME content type (client-supplied)
      * 5. Magic-byte signature detection (cannot be spoofed)
      */
-    private void validateVideoFile(MultipartFile file) {
+    private void validateFile(MultipartFile file, Set<String> allowedExtensions, Set<String> allowedMimeTypes, long maxSize) {
         if (file.isEmpty()) {
-            throw new InvalidFileException("Video file is empty");
+            throw new InvalidFileException("File is empty");
         }
-        if (file.getSize() > MAX_FILE_SIZE) {
-            throw new InvalidFileException("Video file exceeds maximum size of 500MB");
+        if (file.getSize() > maxSize) {
+            throw new InvalidFileException("File exceeds maximum size of " + (maxSize / (1024 * 1024)) + "MB");
         }
 
         // Extension check
         String extension = getExtension(file.getOriginalFilename());
-        if (!ALLOWED_EXTENSIONS.contains(extension)) {
-            throw new InvalidFileException("Unsupported video format: ." + extension
-                    + ". Allowed: " + ALLOWED_EXTENSIONS);
+        if (!allowedExtensions.contains(extension)) {
+            throw new InvalidFileException("Unsupported file format: ." + extension
+                    + ". Allowed: " + allowedExtensions);
         }
 
         // Client-supplied Content-Type check
         String contentType = file.getContentType();
-        if (contentType == null || !ALLOWED_MIME_TYPES.contains(contentType)) {
+        if (contentType == null || !allowedMimeTypes.contains(contentType)) {
             throw new InvalidFileException("Invalid content type: " + contentType);
         }
 
-        // Magic-byte detection (cannot be spoofed by renaming file)
+        // Renaming a file (cannot spoof magic-byte detection)
         try (InputStream is = file.getInputStream()) {
             String detectedType = tika.detect(is, file.getOriginalFilename());
-            if (!ALLOWED_MIME_TYPES.contains(detectedType)) {
+            if (!allowedMimeTypes.contains(detectedType)) {
                 throw new InvalidFileException(
-                        "File content does not match a valid video type. Detected: " + detectedType);
+                        "File content does not match a valid type. Detected: " + detectedType);
             }
         } catch (IOException e) {
             throw new InvalidFileException("Unable to read file for validation");

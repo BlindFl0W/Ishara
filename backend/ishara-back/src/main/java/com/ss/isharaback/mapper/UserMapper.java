@@ -2,6 +2,7 @@ package com.ss.isharaback.mapper;
 
 import com.ss.isharaback.dto.user.UserRegistrationRequest;
 import com.ss.isharaback.dto.user.UserResponse;
+import com.ss.isharaback.dto.user.UserProfileResponse;
 import com.ss.isharaback.dto.user.UserSummaryResponse;
 import com.ss.isharaback.dto.user.UserUpdateRequest;
 import com.ss.isharaback.model.User;
@@ -33,6 +34,28 @@ public class UserMapper {
                 .preferredCaptionLanguage(languageMapper.toDto(user.getPreferredCaptionLanguage()))
                 .createdAt(user.getCreatedAt())
                 .updatedAt(user.getUpdatedAt())
+                .build();
+    }
+
+    /**
+     * Convert User entity to UserProfileResponse DTO
+     * 
+     * @param user      the user entity
+     * @param avatarUrl the generated presigned url for the avatar
+     */
+    public UserProfileResponse toProfileResponse(User user, String avatarUrl) {
+        if (user == null) {
+            return null;
+        }
+
+        return UserProfileResponse.builder()
+                .id(user.getId())
+                .name(user.getName())
+                .email(user.getEmail())
+                .bio(user.getBio())
+                .role(user.getRole())
+                .organization(user.getOrganization())
+                .avatarUrl(avatarUrl)
                 .build();
     }
 

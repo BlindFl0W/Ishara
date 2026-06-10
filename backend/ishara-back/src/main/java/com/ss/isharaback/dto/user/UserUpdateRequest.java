@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class UserUpdateRequest {
 
-    @Size(min = 3, max = 50, message = "Name must be between 3 and 50 characters")
+    @Size(max = 50, message = "Name must be between 3 and 50 characters")
     private String name;
 
     @Size(max = 150, message = "Bio must not exceed 150 characters")
