@@ -34,9 +34,9 @@ public class LanguageService {
         return languageMapper.toDtoList(languages);
     }
 
-    public List<LanguageDto> getSpokenLanguages() {
-        log.debug("Fetching spoken languages");
-        List<Language> languages = languageRepository.findByType(LanguageType.SPOKEN);
+    public List<LanguageDto> getCaptionLanguages() {
+        log.debug("Fetching caption languages");
+        List<Language> languages = languageRepository.findByType(LanguageType.CAPTION);
         return languageMapper.toDtoList(languages);
     }
 

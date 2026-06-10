@@ -74,7 +74,7 @@ export interface LiveKitTokenResponse {
   status: LiveKitTokenStatus;
   isHost: boolean;
   signLanguageCode?: string | null;
-  spokenLanguageCode?: string | null;
+  captionLanguageCode?: string | null;
 }
 
 export interface MeetingDetailResponse {

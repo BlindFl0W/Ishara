@@ -25,7 +25,7 @@ export interface User {
 
 export interface UserLanguagePreferencesRequest {
   signLanguageCode: string | null;
-  spokenLanguageCode: string | null;
+  captionLanguageCode: string | null;
 }
 
 export interface AuthResponse {

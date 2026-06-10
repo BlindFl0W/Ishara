@@ -108,7 +108,7 @@ public class LiveKitTokenController {
         String signLanguageCode = user.getPreferredSignLanguage() == null
                 ? null
                 : user.getPreferredSignLanguage().getCode();
-        String spokenLanguageCode = user.getPreferredCaptionLanguage() == null
+        String captionLanguageCode = user.getPreferredCaptionLanguage() == null
                 ? null
                 : user.getPreferredCaptionLanguage().getCode();
 
@@ -116,7 +116,7 @@ public class LiveKitTokenController {
                 meetingCode,
                 String.valueOf(user.getId()),
                 displayName,
-                buildParticipantMetadata(signLanguageCode, spokenLanguageCode),
+                buildParticipantMetadata(signLanguageCode, captionLanguageCode),
                 isHost,
                 Boolean.TRUE.equals(meeting.getSettings().getScreenShareEnabled())
         );
@@ -131,22 +131,22 @@ public class LiveKitTokenController {
                         .status("JOINED")
                         .isHost(isHost)
                         .signLanguageCode(signLanguageCode)
-                        .spokenLanguageCode(spokenLanguageCode)
+                        .captionLanguageCode(captionLanguageCode)
                         .build()
         ));
     }
 
-    private String buildParticipantMetadata(String signLanguageCode, String spokenLanguageCode) {
+    private String buildParticipantMetadata(String signLanguageCode, String captionLanguageCode) {
         try {
             return objectMapper.writeValueAsString(new ParticipantLanguageMetadata(
                     signLanguageCode,
-                    spokenLanguageCode
+                    captionLanguageCode
             ));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Failed to build LiveKit participant metadata", e);
         }
     }
 
-    private record ParticipantLanguageMetadata(String signLanguageCode, String spokenLanguageCode) {
+    private record ParticipantLanguageMetadata(String signLanguageCode, String captionLanguageCode) {
     }
 }

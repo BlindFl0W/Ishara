@@ -208,9 +208,9 @@ public class UserService {
                 LanguageType.SIGN,
                 "Sign language not found: "));
         user.setPreferredCaptionLanguage(resolveLanguageOrNull(
-                request.getSpokenLanguageCode(),
-                LanguageType.SPOKEN,
-                "Spoken language not found: "));
+                request.getCaptionLanguageCode(),
+                LanguageType.CAPTION,
+                "Caption language not found: "));
 
         return userMapper.toResponse(userRepository.save(user));
     }
@@ -266,7 +266,7 @@ public class UserService {
         if (preferredCaptionLanguageCode != null) {
             Language captionLanguage = resolveLanguageOrNull(
                     preferredCaptionLanguageCode,
-                    LanguageType.SPOKEN,
+                    LanguageType.CAPTION,
                     "Caption language not found: ");
             user.setPreferredCaptionLanguage(captionLanguage);
         }

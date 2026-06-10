@@ -41,6 +41,6 @@ public class LiveKitTokenResponse {
     /** Saved sign language preference for meeting UI bootstrap. */
     private String signLanguageCode;
 
-    /** Saved spoken language preference for meeting UI bootstrap and caption defaults. */
-    private String spokenLanguageCode;
+    /** Saved caption language preference for meeting UI bootstrap and caption defaults. */
+    private String captionLanguageCode;
 }

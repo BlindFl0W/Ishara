@@ -8,10 +8,10 @@ import type { User } from "../../types/auth.types";
 import styles from "./LanguageSettings.module.css";
 
 export default function LanguageSettings() {
-  const { signLanguages, spokenLanguages, isLoading: languagesLoading } = useLanguages();
+  const { signLanguages, captionLanguages, isLoading: languagesLoading } = useLanguages();
   const [user, setUser] = useState<User | null>(null);
   const [signLanguageCode, setSignLanguageCode] = useState("");
-  const [spokenLanguageCode, setSpokenLanguageCode] = useState("");
+  const [captionLanguageCode, setCaptionLanguageCode] = useState("");
   const [isLoadingUser, setIsLoadingUser] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [status, setStatus] = useState("");
@@ -26,7 +26,7 @@ export default function LanguageSettings() {
         if (!active) return;
         setUser(currentUser);
         setSignLanguageCode(currentUser.preferredSignLanguage?.code ?? "");
-        setSpokenLanguageCode(currentUser.preferredCaptionLanguage?.code ?? "");
+        setCaptionLanguageCode(currentUser.preferredCaptionLanguage?.code ?? "");
       } catch (loadError) {
         if (!active) return;
         console.error("Failed to load language preferences:", loadError);
@@ -44,12 +44,12 @@ export default function LanguageSettings() {
 
   const initialValues = useMemo(() => ({
     signLanguageCode: user?.preferredSignLanguage?.code ?? "",
-    spokenLanguageCode: user?.preferredCaptionLanguage?.code ?? "",
+    captionLanguageCode: user?.preferredCaptionLanguage?.code ?? "",
   }), [user]);
 
   const isDirty = (
     signLanguageCode !== initialValues.signLanguageCode ||
-    spokenLanguageCode !== initialValues.spokenLanguageCode
+    captionLanguageCode !== initialValues.captionLanguageCode
   );
   const isBusy = languagesLoading || isLoadingUser || isSaving;
 
@@ -62,11 +62,11 @@ export default function LanguageSettings() {
     try {
       const updatedUser = await userService.updateLanguagePreferences({
         signLanguageCode: signLanguageCode || null,
-        spokenLanguageCode: spokenLanguageCode || null,
+        captionLanguageCode: captionLanguageCode || null,
       });
       setUser(updatedUser);
       setSignLanguageCode(updatedUser.preferredSignLanguage?.code ?? "");
-      setSpokenLanguageCode(updatedUser.preferredCaptionLanguage?.code ?? "");
+      setCaptionLanguageCode(updatedUser.preferredCaptionLanguage?.code ?? "");
       setStatus("Language preferences saved.");
     } catch (saveError) {
       console.error("Failed to save language preferences:", saveError);
@@ -78,7 +78,7 @@ export default function LanguageSettings() {
 
   const handleCancel = () => {
     setSignLanguageCode(initialValues.signLanguageCode);
-    setSpokenLanguageCode(initialValues.spokenLanguageCode);
+    setCaptionLanguageCode(initialValues.captionLanguageCode);
     setStatus("");
     setError("");
   };
@@ -97,15 +97,15 @@ export default function LanguageSettings() {
         {status && <div className={styles["success-banner"]}>{status}</div>}
 
         <div className={styles["form-group"]}>
-          <label htmlFor="spokenLanguageCode">Spoken language</label>
+          <label htmlFor="captionLanguageCode">Caption language</label>
           <select
-            id="spokenLanguageCode"
-            value={spokenLanguageCode}
+            id="captionLanguageCode"
+            value={captionLanguageCode}
             disabled={isBusy}
-            onChange={(event) => setSpokenLanguageCode(event.target.value)}
+            onChange={(event) => setCaptionLanguageCode(event.target.value)}
           >
             <option value="">Not selected</option>
-            {spokenLanguages.map((language) => (
+            {captionLanguages.map((language) => (
               <option key={language.code} value={language.code}>
                 {language.name}
               </option>

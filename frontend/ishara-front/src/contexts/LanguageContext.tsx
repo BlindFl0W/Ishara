@@ -4,35 +4,35 @@ import type { Language } from '../types/language.types';
 
 interface LanguageContextValue {
   signLanguages: Language[];
-  spokenLanguages: Language[];
+  captionLanguages: Language[];
   isLoading: boolean;
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
   signLanguages: [],
-  spokenLanguages: [],
+  captionLanguages: [],
   isLoading: true,
 });
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [signLanguages, setSignLanguages] = useState<Language[]>([]);
-  const [spokenLanguages, setSpokenLanguages] = useState<Language[]>([]);
+  const [captionLanguages, setCaptionLanguages] = useState<Language[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
       languageService.getSignLanguages(),
-      languageService.getSpokenLanguages(),
+      languageService.getCaptionLanguages(),
     ])
-      .then(([sign, spoken]) => {
+      .then(([sign, caption]) => {
         setSignLanguages(sign);
-        setSpokenLanguages(spoken);
+        setCaptionLanguages(caption);
       })
       .finally(() => setIsLoading(false));
   }, []); // runs once on mount
 
   return (
-    <LanguageContext.Provider value={{ signLanguages, spokenLanguages, isLoading }}>
+    <LanguageContext.Provider value={{ signLanguages, captionLanguages, isLoading }}>
       {children}
     </LanguageContext.Provider>
   );

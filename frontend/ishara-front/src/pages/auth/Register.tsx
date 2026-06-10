@@ -37,7 +37,7 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 
 export default function Register() {
   const navigate = useNavigate();
-  const { signLanguages, spokenLanguages, isLoading: loadingLanguages } = useLanguages();
+  const { signLanguages, captionLanguages, isLoading: loadingLanguages } = useLanguages();
 
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string>('');
@@ -96,7 +96,7 @@ export default function Register() {
     }
   };
 
-  const spokenLanguageOptions = spokenLanguages.map(l => ({ value: l.code, label: l.name }));
+  const captionLanguageOptions = captionLanguages.map(l => ({ value: l.code, label: l.name }));
   const signLanguageOptions = signLanguages.map(l => ({ value: l.code, label: l.name }));
 
   return (
@@ -139,7 +139,7 @@ export default function Register() {
           id="preferredCaptionLanguageCode"
           label="Preferred Language (Optional)"
           type="select"
-          options={[{ value: '', label: 'Select a language' }, ...spokenLanguageOptions]}
+          options={[{ value: '', label: 'Select a language' }, ...captionLanguageOptions]}
           error={errors.preferredCaptionLanguageCode?.message}
           registration={register("preferredCaptionLanguageCode")}
           disabled={loadingLanguages}

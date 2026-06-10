@@ -1,6 +1,6 @@
-export type LanguageType = 'SPOKEN' | 'SIGN';
+export type LanguageType = 'CAPTION' | 'SIGN';
 export const LanguageType = {
-  SPOKEN: 'SPOKEN' as LanguageType,
+  CAPTION: 'CAPTION' as LanguageType,
   SIGN: 'SIGN' as LanguageType
 };
 
