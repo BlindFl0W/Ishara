@@ -1,6 +1,6 @@
 import axios, { AxiosError, type AxiosInstance, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
-import type {ApiResponse, ErrorResponse} from '../types/api.types';
-import type {AuthResponse} from "../types/auth.types.ts";
+import type { ApiResponse, ErrorResponse } from '../types/api.types';
+import type { AuthResponse } from "../types/auth.types.ts";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
@@ -143,7 +143,7 @@ class ApiClient {
     return response.data;
   }
 
-  async post<T>(url: string, data?: unknown): Promise<ApiResponse<T>> {
+  async post<T>(url: string, data?: unknown, _p0?: { headers: { 'Content-Type': string; }; }): Promise<ApiResponse<T>> {
     const response: AxiosResponse<ApiResponse<T>> = await this.client.post(url, data);
     return response.data;
   }

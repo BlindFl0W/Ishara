@@ -17,6 +17,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -30,6 +31,7 @@ public class UserService {
     private final LanguageRepository languageRepository;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final MinioStorageService minioStorageService;
 
     /**
      * Register a new user
@@ -54,7 +56,8 @@ public class UserService {
         User user = userMapper.toEntity(request, hashedPassword);
 
         // Set language preferences if provided
-        user = setPreferredLanguages(user, request.getPreferredSignLanguageCode(), request.getPreferredCaptionLanguageCode());
+        user = setPreferredLanguages(user, request.getPreferredSignLanguageCode(),
+                request.getPreferredCaptionLanguageCode());
 
         log.info("User registered successfully with ID: {}", user.getId());
         return userMapper.toResponse(user);
@@ -71,6 +74,24 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
 
         return userMapper.toResponse(user);
+    }
+
+    /**
+     * Get user profile by ID (includes avatar URL)
+     */
+    @Transactional(readOnly = true)
+    public UserProfileResponse getUserProfile(Long id) {
+        log.debug("Fetching user profile with ID: {}", id);
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
+
+        String avatarUrl = null;
+        if (user.getImagePath() != null) {
+            avatarUrl = minioStorageService.getPresignedUrl(user.getImagePath());
+        }
+
+        return userMapper.toProfileResponse(user, avatarUrl);
     }
 
     /**
@@ -143,6 +164,36 @@ public class UserService {
     }
 
     /**
+     * Upload user avatar
+     */
+    public UserProfileResponse uploadAvatar(Long id, MultipartFile file) {
+        log.info("Uploading avatar for user ID: {}", id);
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
+
+        String oldImagePath = user.getImagePath();
+
+        // Upload new avatar
+        String objectKey = minioStorageService.uploadImage(file, id);
+        user.setImagePath(objectKey);
+
+        // Delete old avatar if exists
+        if (oldImagePath != null) {
+            try {
+                minioStorageService.deleteObject(oldImagePath);
+            } catch (Exception e) {
+                log.warn("Failed to delete old avatar for user ID: {}", id, e);
+            }
+        }
+
+        user = userRepository.save(user);
+
+        String avatarUrl = minioStorageService.getPresignedUrl(objectKey);
+        return userMapper.toProfileResponse(user, avatarUrl);
+    }
+
+    /**
      * Replace the current user's in-meeting language preferences.
      * Null/blank values intentionally clear the corresponding preference.
      */
@@ -202,7 +253,8 @@ public class UserService {
         log.info("User deleted successfully with ID: {}", id);
     }
 
-    private User setPreferredLanguages(User user, String preferredSignLanguageCode, String preferredCaptionLanguageCode) {
+    private User setPreferredLanguages(User user, String preferredSignLanguageCode,
+            String preferredCaptionLanguageCode) {
         if (preferredSignLanguageCode != null) {
             Language signLanguage = resolveLanguageOrNull(
                     preferredSignLanguageCode,
