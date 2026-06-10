@@ -35,16 +35,16 @@ public class User extends BaseEntity {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
-    @Column
+    @Column(name = "image_path", length = 500)
     private String imagePath;
 
-    @Column
+    @Column(name = "bio", length = 150)
     private String bio;
 
-    @Column
+    @Column(name = "role", length = 50)
     private String role;
 
-    @Column
+    @Column(name = "organization", length = 100)
     private String organization;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -68,11 +68,12 @@ public class User extends BaseEntity {
     @Builder.Default
     private Set<SignLanguageRequest> signLanguageRequests = new HashSet<>();
 
-
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof User user)) return false;
+        if (this == o)
+            return true;
+        if (!(o instanceof User user))
+            return false;
         return id != null && id.equals(user.id);
     }
 
