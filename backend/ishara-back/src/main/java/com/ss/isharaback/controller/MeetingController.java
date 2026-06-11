@@ -30,14 +30,32 @@ public class MeetingController {
 
     // ── Creation ──────────────────────────────────────────────────────────────
 
+    /**
+     * Create an INSTANT meeting. Returns a LiveKit token so the host can bypass
+     * the greenroom and connect directly.
+     */
     @PostMapping("/instant")
-    public ResponseEntity<ApiResponse<MeetingCreatedResponse>> createInstantMeeting(
+    public ResponseEntity<ApiResponse<InstantMeetingCreatedResponse>> createInstantMeeting(
             @Valid @RequestBody CreateInstantMeetingRequest request) {
-        MeetingCreatedResponse response = meetingService.createInstantMeeting(request);
+        InstantMeetingCreatedResponse response = meetingService.createInstantMeeting(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Meeting created", response));
     }
 
+    /**
+     * Create a LATER meeting. Saved to DB but not started. No token returned.
+     */
+    @PostMapping("/later")
+    public ResponseEntity<ApiResponse<MeetingCreatedResponse>> createLaterMeeting(
+            @Valid @RequestBody CreateLaterMeetingRequest request) {
+        MeetingCreatedResponse response = meetingService.createLaterMeeting(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Meeting created", response));
+    }
+
+    /**
+     * Create a SCHEDULED meeting with a planned start time. No token returned.
+     */
     @PostMapping("/scheduled")
     public ResponseEntity<ApiResponse<MeetingCreatedResponse>> createScheduledMeeting(
             @Valid @RequestBody CreateScheduledMeetingRequest request) {
@@ -48,19 +66,33 @@ public class MeetingController {
 
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
+    /**
+     * Start a READY or SCHEDULED meeting (host "Start Now" from dashboard).
+     */
     @PostMapping("/{code}/start")
     public ResponseEntity<ApiResponse<Void>> startMeeting(@PathVariable String code) {
         meetingService.startScheduledMeeting(code);
         return ResponseEntity.ok(ApiResponse.success("Meeting started", null));
     }
 
+    /**
+     * End a ACTIVE meeting. Marks DB as ENDED and destroys the LiveKit room.
+     */
     @PostMapping("/{code}/end")
     public ResponseEntity<ApiResponse<Void>> endMeeting(@PathVariable String code) {
-        // 1. DB: mark meeting as ENDED, close all participant sessions
         meetingService.endMeeting(code);
-        // 2. LiveKit: force-disconnect all participants from the SFU room
         liveKitService.endRoom(code);
         return ResponseEntity.ok(ApiResponse.success("Meeting ended", null));
+    }
+
+    /**
+     * Cancel a READY or SCHEDULED meeting before it starts. Host only.
+     * Shows a confirmation dialog on the frontend before this is called.
+     */
+    @PostMapping("/{code}/cancel")
+    public ResponseEntity<ApiResponse<Void>> cancelMeeting(@PathVariable String code) {
+        meetingService.cancelMeeting(code);
+        return ResponseEntity.ok(ApiResponse.success("Meeting canceled", null));
     }
 
     // ── Queries ───────────────────────────────────────────────────────────────
@@ -94,10 +126,6 @@ public class MeetingController {
 
     // ── Host: Waiting Room ────────────────────────────────────────────────────
 
-    /**
-     * Admit or deny a participant from the waiting room.
-     * Body: { "userId": 123, "admit": true }
-     */
     @PostMapping("/{code}/participants/{userId}/admit")
     public ResponseEntity<ApiResponse<Void>> admitOrDenyParticipant(
             @PathVariable String code,
@@ -114,10 +142,6 @@ public class MeetingController {
 
     // ── Host: Remove & Mute ───────────────────────────────────────────────────
 
-    /**
-     * Kick (remove) a participant from the LiveKit room.
-     * The participant_left webhook will fire and update the DB automatically.
-     */
     @DeleteMapping("/{code}/participants/{userId}/kick")
     public ResponseEntity<ApiResponse<Void>> kickParticipant(
             @PathVariable String code,
@@ -126,10 +150,6 @@ public class MeetingController {
         return ResponseEntity.ok(ApiResponse.success("Participant removed", null));
     }
 
-    /**
-     * Server-side mute a participant's audio or video track.
-     * Body: { "trackSid": "TR_xxxx", "muted": true }
-     */
     @PostMapping("/{code}/participants/{userId}/mute")
     public ResponseEntity<ApiResponse<Void>> muteParticipant(
             @PathVariable String code,
@@ -142,10 +162,6 @@ public class MeetingController {
 
     // ── Host: Spotlight ───────────────────────────────────────────────────────
 
-    /**
-     * Set spotlight on a specific participant (by LiveKit identity = userId string).
-     * Updates LiveKit room metadata; all clients react to RoomMetadataChanged in real-time.
-     */
     @PutMapping("/{code}/spotlight/{identity}")
     public ResponseEntity<ApiResponse<Void>> setSpotlight(
             @PathVariable String code,
@@ -154,7 +170,6 @@ public class MeetingController {
         return ResponseEntity.ok(ApiResponse.success("Spotlight set", null));
     }
 
-    /** Clear the spotlight, returning all participants to the grid layout. */
     @DeleteMapping("/{code}/spotlight")
     public ResponseEntity<ApiResponse<Void>> clearSpotlight(@PathVariable String code) {
         meetingService.clearSpotlight(code);

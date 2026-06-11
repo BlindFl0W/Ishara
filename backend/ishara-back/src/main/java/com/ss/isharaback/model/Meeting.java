@@ -63,7 +63,7 @@ public class Meeting {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20)
     @Builder.Default
-    private MeetingStatus status = MeetingStatus.SCHEDULED;
+    private MeetingStatus status = MeetingStatus.READY;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -102,12 +102,6 @@ public class Meeting {
     @Builder.Default
     private List<MeetingChat> chatMessages = new ArrayList<>();
 
-    /**
-     * Per-meeting configuration (waiting room, mute-on-join, chat, screen share, max participants).
-     */
-    @Embedded
-    @Builder.Default
-    private MeetingSettings settings = new MeetingSettings();
 
     // Helper methods
     public void addParticipant(MeetingParticipant participant) {

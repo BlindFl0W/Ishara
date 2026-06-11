@@ -31,8 +31,6 @@ public class MeetingParticipant {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Column(name = "participant_name", length = 100)
-    private String participantName;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", length = 20)

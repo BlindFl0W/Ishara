@@ -6,6 +6,7 @@ import com.ss.isharaback.dto.user.UserProfileResponse;
 import com.ss.isharaback.dto.user.UserSummaryResponse;
 import com.ss.isharaback.dto.user.UserUpdateRequest;
 import com.ss.isharaback.model.User;
+import com.ss.isharaback.service.MinioStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +18,7 @@ import java.util.stream.Collectors;
 public class UserMapper {
 
     private final LanguageMapper languageMapper;
+    private final MinioStorageService minioStorageService;
 
     /**
      * Convert User entity to UserResponse DTO
@@ -60,17 +62,28 @@ public class UserMapper {
     }
 
     /**
-     * Convert User entity to UserSummaryResponse DTO (lightweight)
+     * Convert User entity to UserSummaryResponse DTO (lightweight).
+     * Includes a presigned avatar URL if the user has an uploaded image.
      */
     public UserSummaryResponse toSummaryResponse(User user) {
         if (user == null) {
             return null;
         }
 
+        String avatarUrl = null;
+        if (user.getImagePath() != null) {
+            try {
+                avatarUrl = minioStorageService.getPresignedUrl(user.getImagePath());
+            } catch (Exception e) {
+                // Non-critical: avatar URL generation failure should not break participant lists
+            }
+        }
+
         return UserSummaryResponse.builder()
                 .id(user.getId())
                 .name(user.getName())
                 .email(user.getEmail())
+                .avatarUrl(avatarUrl)
                 .build();
     }
 

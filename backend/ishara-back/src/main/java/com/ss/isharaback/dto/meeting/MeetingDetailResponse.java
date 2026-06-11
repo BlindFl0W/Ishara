@@ -5,7 +5,6 @@ import com.ss.isharaback.dto.meeting.signal.ChatMessageResponse;
 import com.ss.isharaback.dto.participant.MeetingParticipantResponse;
 import com.ss.isharaback.dto.summary.SummaryResponse;
 import com.ss.isharaback.dto.user.UserSummaryResponse;
-import com.ss.isharaback.model.MeetingSettings;
 import com.ss.isharaback.model.enums.MeetingStatus;
 import com.ss.isharaback.model.enums.MeetingType;
 import lombok.AllArgsConstructor;
@@ -33,7 +32,6 @@ public class MeetingDetailResponse {
     private OffsetDateTime actualEndTime;
     private MeetingStatus status;
     private OffsetDateTime createdAt;
-    private MeetingSettings settings;
     private List<MeetingParticipantResponse> participants;
     private List<RecordingResponse> recordings;
     private List<SummaryResponse> summaries;

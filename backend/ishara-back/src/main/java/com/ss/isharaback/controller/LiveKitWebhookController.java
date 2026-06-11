@@ -103,12 +103,11 @@ public class LiveKitWebhookController {
 
         String userIdStr = event.getParticipant().getIdentity();
         String livekitSid = event.getParticipant().getSid();
-        String participantName = event.getParticipant().getName();
 
         try {
             Long userId = Long.parseLong(userIdStr);
 
-            MeetingParticipant participant = meetingService.joinMeeting(meetingCode, userId, participantName);
+            MeetingParticipant participant = meetingService.joinMeeting(meetingCode, userId);
             meetingService.setLivekitParticipantInfo(participant.getId(), livekitSid, userIdStr);
 
             log.info("LiveKit: User {} joined room {} (SID: {})", userId, meetingCode, livekitSid);

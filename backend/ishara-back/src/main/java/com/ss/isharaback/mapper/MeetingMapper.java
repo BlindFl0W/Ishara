@@ -73,7 +73,6 @@ public class MeetingMapper {
                 .actualEndTime(meeting.getActualEndTime())
                 .status(meeting.getStatus())
                 .createdAt(meeting.getCreatedAt())
-                .settings(meeting.getSettings())
                 .participants(participants)
                 .chatMessages(chatMessages)
                 .build();
@@ -91,7 +90,6 @@ public class MeetingMapper {
 
         return MeetingParticipantResponse.builder()
                 .participantId(participant.getId())
-                .participantName(participant.getParticipantName())
                 .user(userMapper.toSummaryResponse(participant.getUser()))
                 .role(participant.getRole())
                 .joinedAt(participant.getJoinedAt())
