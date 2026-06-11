@@ -4,7 +4,10 @@ import type { MeetingResponse } from '../../../../types/meeting.types';
 
 interface MeetingCardProps {
   meeting: MeetingResponse;
+  currentUserName: string;
   onJoin: () => void;
+  onStart?: () => void;
+  onCancel?: () => void;
 }
 
 // Helper: pick the best date to display
@@ -32,19 +35,24 @@ function formatDuration(start: Date, end: Date): string {
 }
 
 const STATUS_CONFIG = {
-  CREATED:   { label: 'Ready',     cls: 'status-scheduled' },
+  READY:     { label: 'Ready',     cls: 'status-scheduled' },
   ACTIVE:    { label: 'Live',      cls: 'status-active' },
   SCHEDULED: { label: 'Scheduled', cls: 'status-scheduled' },
   ENDED:     { label: 'Ended',     cls: 'status-ended' },
+  CANCELED:  { label: 'Canceled',  cls: 'status-ended' },
 } as const;
 
-export default function MeetingCard({ meeting, onJoin }: MeetingCardProps) {
+export default function MeetingCard({ meeting, currentUserName, onJoin, onStart, onCancel }: MeetingCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   const displayDate = getDisplayDate(meeting);
   const endDate     = meeting.endTime ? new Date(meeting.endTime) : null;
   const status      = STATUS_CONFIG[meeting.status] ?? { label: meeting.status, cls: 'status-ended' };
-  const isJoinable  = meeting.status !== 'ENDED';
+  
+  const isHost = meeting.host.username === currentUserName;
+  const isLive = meeting.status === 'ACTIVE';
+  const isReadyOrScheduled = meeting.status === 'READY' || meeting.status === 'SCHEDULED';
 
   return (
     <article className={`${styles.card} ${expanded ? styles['card--open'] : ''}`}>
@@ -144,12 +152,61 @@ export default function MeetingCard({ meeting, onJoin }: MeetingCardProps) {
           )}
         </div>
 
-        {/* Action */}
-        {isJoinable && (
-          <button className={styles['join-btn']} onClick={onJoin}>
-            <i className="fa-solid fa-video" />
-            Join Meeting
-          </button>
+        {/* Actions */}
+        <div className={styles['card-actions']}>
+          {isLive && (
+            <button className={styles['join-btn']} onClick={onJoin}>
+              <i className="fa-solid fa-video" />
+              Join Now
+            </button>
+          )}
+
+          {isReadyOrScheduled && isHost && (
+            <>
+              <button className={`${styles['join-btn']} ${styles['start-btn']}`} onClick={onStart}>
+                <i className="fa-solid fa-play" />
+                Start Now
+              </button>
+              <button className={styles['cancel-meeting-btn']} onClick={() => setShowCancelConfirm(true)}>
+                <i className="fa-solid fa-ban" />
+                Cancel
+              </button>
+            </>
+          )}
+
+          {isReadyOrScheduled && !isHost && (
+            <button className={styles['join-btn']} onClick={onJoin}>
+              <i className="fa-solid fa-door-open" />
+              Join Waiting Room
+            </button>
+          )}
+        </div>
+
+        {/* Cancel Confirmation Dialog */}
+        {showCancelConfirm && (
+          <div className={styles.confirmOverlay} onClick={() => setShowCancelConfirm(false)}>
+            <div className={styles.confirmDialog} onClick={e => e.stopPropagation()}>
+              <div className={styles.confirmHeader}>
+                <i className="fa-solid fa-triangle-exclamation" style={{ color: '#ef4444' }}></i>
+                <h3>Cancel Meeting</h3>
+              </div>
+              <p>Are you sure you want to cancel this meeting? This action cannot be undone.</p>
+              <div className={styles.confirmActions}>
+                <button className={styles.cancelConfirmBtn} onClick={() => setShowCancelConfirm(false)}>
+                  Keep Meeting
+                </button>
+                <button 
+                  className={styles.dangerBtn} 
+                  onClick={() => {
+                    setShowCancelConfirm(false);
+                    onCancel?.();
+                  }}
+                >
+                  Yes, Cancel
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </article>

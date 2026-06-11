@@ -376,9 +376,8 @@ function MeetingRoomInner({
   const isHost = tokenIsHost || meetingDetail?.host.id === currentUserId;
   const localMetadata = parseParticipantMetadata(localParticipant.metadata);
   const isHandRaised = localMetadata.handRaised ?? false;
-  const meetingSettings = meetingDetail?.settings;
-  const chatEnabled = roomChatEnabled ?? (meetingSettings?.chatEnabled === true);
-  const screenShareEnabled = meetingSettings?.screenShareEnabled === true;
+  const chatEnabled = roomChatEnabled ?? true;
+  const screenShareEnabled = true; // Governed by LiveKit token directly now
   const isForcedMuted = forcedMutedIdentities.includes(localParticipant.identity);
   const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 

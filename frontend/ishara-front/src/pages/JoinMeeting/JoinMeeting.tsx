@@ -142,7 +142,7 @@ export default function JoinMeeting() {
   const navigateToMeeting = useCallback((token: string, url: string, isHost: boolean) => {
     cleanupWaitingRoomSocket();
     stopTracks();
-    const shouldMuteOnJoin = !isHost && meetingDetail?.settings?.muteOnJoin === true;
+    const shouldMuteOnJoin = false; // Mute on join is handled dynamically in MeetingRoom
     navigate(`/meeting/${meetingCode}`, {
       state: {
         userName: displayName.trim(),

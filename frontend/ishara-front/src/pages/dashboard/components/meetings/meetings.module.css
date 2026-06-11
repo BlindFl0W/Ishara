@@ -5,6 +5,32 @@
   font-weight: 500;
 }
 
+.categoriesContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.categorySection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.categoryTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 8px;
+}
+
+.categoryTitle i {
+  color: var(--color-primary-500);
+}
+
 .meetings-list {
   display: flex;
   flex-direction: column;

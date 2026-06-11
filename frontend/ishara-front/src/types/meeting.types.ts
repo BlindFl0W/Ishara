@@ -11,9 +11,9 @@ export const MeetingEventType = {
   PARTICIPANT_DENIED: "PARTICIPANT_DENIED" as MeetingEventType,
 };
 
-export type MeetingStatus = "CREATED" | "SCHEDULED" | "ACTIVE" | "ENDED";
+export type MeetingStatus = "READY" | "SCHEDULED" | "ACTIVE" | "ENDED" | "CANCELED";
 
-export type MeetingType = "INSTANT" | "SCHEDULED";
+export type MeetingType = "INSTANT" | "LATER" | "SCHEDULED";
 
 export type ParticipantRole = "HOST" | "PARTICIPANT" | "INTERPRETER";
 
@@ -36,6 +36,17 @@ export interface MeetingSettings {
   maxParticipants?: number;
 }
 
+export interface InstantMeetingCreatedResponse {
+  meetingId: number;
+  meetingCode: string;
+  title: string;
+  hostName: string;
+  type: MeetingType;
+  joinUrl: string;
+  livekitToken: string;
+  livekitUrl: string;
+}
+
 export interface MeetingCreatedResponse {
   meetingId: number;
   meetingCode: string;
@@ -44,7 +55,6 @@ export interface MeetingCreatedResponse {
   type: MeetingType;
   scheduledStartTime: string | null;
   joinUrl: string;
-  settings: MeetingSettings;
 }
 
 export interface MeetingParticipantResponse {
@@ -90,7 +100,6 @@ export interface MeetingDetailResponse {
   actualEndTime: string;
   status: MeetingStatus;
   createdAt: string;
-  settings: MeetingSettings;
   participants: MeetingParticipantResponse[];
   recordings: unknown[];
   summaries: unknown[];
@@ -119,15 +128,18 @@ export interface MeetingResponse {
 export interface CreateInstantMeetingRequest {
   title?: string;
   description?: string;
-  settings?: MeetingSettings;
+}
+
+export interface CreateLaterMeetingRequest {
+  title?: string;
+  description?: string;
 }
 
 export interface CreateScheduledMeetingRequest {
-  title: string;
+  title?: string;
   description?: string;
   scheduledStartTime: string;
-  scheduledEndTime: string;
-  settings?: MeetingSettings;
+  scheduledEndTime?: string;
 }
 
 // STOMP message types (only chat remains — signaling removed with LiveKit migration)

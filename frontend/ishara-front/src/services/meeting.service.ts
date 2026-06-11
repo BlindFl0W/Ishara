@@ -1,7 +1,9 @@
 import { apiClient } from './api';
 import type {
   CreateInstantMeetingRequest,
+  CreateLaterMeetingRequest,
   CreateScheduledMeetingRequest,
+  InstantMeetingCreatedResponse,
   MeetingCreatedResponse,
   MeetingDetailResponse,
   MeetingParticipantResponse,
@@ -13,8 +15,13 @@ import type {
 } from '../types/meeting.types';
 
 export const meetingService = {
-  createInstantMeeting: async (request: CreateInstantMeetingRequest): Promise<MeetingCreatedResponse> => {
-    const response = await apiClient.post<MeetingCreatedResponse>('/meetings/instant', request);
+  createInstantMeeting: async (request: CreateInstantMeetingRequest): Promise<InstantMeetingCreatedResponse> => {
+    const response = await apiClient.post<InstantMeetingCreatedResponse>('/meetings/instant', request);
+    return response.data;
+  },
+
+  createLaterMeeting: async (request: CreateLaterMeetingRequest): Promise<MeetingCreatedResponse> => {
+    const response = await apiClient.post<MeetingCreatedResponse>('/meetings/later', request);
     return response.data;
   },
 
@@ -29,6 +36,10 @@ export const meetingService = {
 
   endMeeting: async (code: string): Promise<void> => {
     await apiClient.post<void>(`/meetings/${code}/end`);
+  },
+
+  cancelMeeting: async (code: string): Promise<void> => {
+    await apiClient.post<void>(`/meetings/${code}/cancel`);
   },
 
   getMeetingDetail: async (code: string): Promise<MeetingDetailResponse> => {
