@@ -7,10 +7,11 @@ import type { MeetingResponse } from "../../../../types/meeting.types";
 
 interface MeetingsProps {
   userName: string;
+  currentUserId: number | null;
   refreshKey?: number;
 }
 
-const Meetings = ({ userName, refreshKey }: MeetingsProps) => {
+const Meetings = ({ userName, currentUserId, refreshKey }: MeetingsProps) => {
   const navigate = useNavigate();
   const [meetings, setMeetings] = useState<MeetingResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -55,32 +56,45 @@ const Meetings = ({ userName, refreshKey }: MeetingsProps) => {
     }
   };
 
-  const liveMeetings = meetings.filter(m => m.status === 'ACTIVE');
+  const liveMeetings = meetings.filter(m => m.status === 'ACTIVE' && m.host.id !== currentUserId);
   const readyMeetings = meetings.filter(m => m.status === 'READY');
   const scheduledMeetings = meetings.filter(m => m.status === 'SCHEDULED');
-  const latestMeetings = meetings.filter(m => m.status === 'ENDED').slice(0, 10); // Show max 10 latest
+  const hostedMeetings = meetings.filter(m => m.host.id === currentUserId && (m.status === 'ACTIVE' || m.status === 'ENDED'));
+  const latestMeetings = meetings.filter(m => m.status === 'ENDED' && m.host.id !== currentUserId).slice(0, 10);
 
-  const renderSection = (title: string, data: MeetingResponse[], iconClass: string) => {
+  const Section = ({ title, data, iconClass }: { title: string, data: MeetingResponse[], iconClass: string }) => {
+    const [isOpen, setIsOpen] = useState(true);
+
     if (data.length === 0) return null;
 
     return (
       <div className={styles.categorySection}>
-        <h3 className={styles.categoryTitle}>
-          <i className={iconClass} style={{ marginRight: '8px' }}></i>
-          {title}
-        </h3>
-        <div className={styles['meetings-list']}>
-          {data.map((meeting) => (
-            <MeetingCard
-              key={meeting.id}
-              meeting={meeting}
-              currentUserName={userName}
-              onJoin={() => handleJoinMeeting(meeting.meetingCode)}
-              onStart={() => handleStartMeeting(meeting.meetingCode)}
-              onCancel={() => handleCancelMeeting(meeting.meetingCode)}
-            />
-          ))}
-        </div>
+        <button 
+          className={styles.categoryHeaderBtn} 
+          onClick={() => setIsOpen(!isOpen)}
+          aria-expanded={isOpen}
+        >
+          <div className={styles.categoryTitleGroup}>
+            <i className={iconClass}></i>
+            <h3 className={styles.categoryTitle}>{title}</h3>
+            <span className={styles.countBadge}>{data.length}</span>
+          </div>
+          <i className={`fa-solid fa-chevron-down ${styles.sectionChevron} ${isOpen ? styles.sectionChevronOpen : ''}`}></i>
+        </button>
+        {isOpen && (
+          <div className={styles['meetings-list']}>
+            {data.map((meeting) => (
+              <MeetingCard
+                key={meeting.id}
+                meeting={meeting}
+                currentUserId={currentUserId}
+                onJoin={() => handleJoinMeeting(meeting.meetingCode)}
+                onStart={() => handleStartMeeting(meeting.meetingCode)}
+                onCancel={() => handleCancelMeeting(meeting.meetingCode)}
+              />
+            ))}
+          </div>
+        )}
       </div>
     );
   };
@@ -98,10 +112,11 @@ const Meetings = ({ userName, refreshKey }: MeetingsProps) => {
         </div>
       ) : meetings.length > 0 ? (
         <div className={styles.categoriesContainer}>
-          {renderSection('Live Now', liveMeetings, 'fa-solid fa-tower-broadcast')}
-          {renderSection('Ready to Start', readyMeetings, 'fa-solid fa-play')}
-          {renderSection('Scheduled', scheduledMeetings, 'fa-solid fa-calendar-days')}
-          {renderSection('Latest Meetings', latestMeetings, 'fa-solid fa-clock-rotate-left')}
+          <Section title="Live Now" data={liveMeetings} iconClass="fa-solid fa-tower-broadcast" />
+          <Section title="Ready to Start" data={readyMeetings} iconClass="fa-solid fa-play" />
+          <Section title="Scheduled" data={scheduledMeetings} iconClass="fa-solid fa-calendar-days" />
+          <Section title="Hosted by Me" data={hostedMeetings} iconClass="fa-solid fa-crown" />
+          <Section title="Latest Meetings" data={latestMeetings} iconClass="fa-solid fa-clock-rotate-left" />
         </div>
       ) : (
         <div className={styles['empty-state']}>

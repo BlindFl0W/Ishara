@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import styles from "./header.module.css";
 import { useNavigate } from "react-router-dom";
-import NewMeetingDropdown from "../meetings/NewMeetingDropdown";
+import NewMeetingDropdown from "./NewMeetingDropdown.tsx";
 
 interface HeaderProps {
   userName: string;
@@ -36,7 +36,7 @@ const Header = ({ userName, onMeetingCreated }: HeaderProps) => {
       <div className={styles['header-actions']}>
         <NewMeetingDropdown 
           onMeetingCreated={onMeetingCreated}
-          onJoinInstant={(code) => navigate(`/join/${code}`, { state: { userName } })}
+          onJoinInstant={(code, token, url) => navigate(`/meeting/${code}`, { state: { livekitToken: token, livekitUrl: url, isHost: true } })}
           triggerButtonClassName={`${styles.btn} ${styles['btn--primary']}`}
         />
 

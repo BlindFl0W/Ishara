@@ -37,7 +37,7 @@
 }
 
 .dropdownItem:hover:not(:disabled) {
-  background-color: var(--hover-color, rgba(0, 0, 0, 0.05));
+  background-color: var(--hover-bg);
 }
 
 .dropdownItem:disabled {
@@ -98,7 +98,7 @@
 }
 
 .closeBtn:hover {
-  background-color: var(--hover-color, rgba(0, 0, 0, 0.05));
+  background-color: var(--hover-bg);
   color: var(--text-primary);
 }
 
@@ -148,7 +148,7 @@
 }
 
 .cancelBtn:hover {
-  background-color: var(--hover-color, rgba(0, 0, 0, 0.05));
+  background-color: var(--hover-bg);
 }
 
 .submitBtn {

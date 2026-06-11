@@ -5,6 +5,7 @@ import { authService } from "../../services/auth.service";
 
 export default function Dashboard() {
   const [currentUser, setCurrentUser] = useState("");
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const triggerRefresh = useCallback(() => setRefreshKey(k => k + 1), []);
@@ -16,6 +17,7 @@ export default function Dashboard() {
         const user = await authService.getCurrentUser();
         if (user?.name) {
           setCurrentUser(user.name);
+          setCurrentUserId(user.id);
         }
       } catch (error) {
         console.error("Failed to fetch user for dashboard:", error);
@@ -28,7 +30,7 @@ export default function Dashboard() {
   return (
     <>
       <Header userName={currentUser} onMeetingCreated={triggerRefresh} />
-      <Meetings userName={currentUser} refreshKey={refreshKey} />
+      <Meetings userName={currentUser} currentUserId={currentUserId} refreshKey={refreshKey} />
     </>
   )
 }

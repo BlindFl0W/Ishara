@@ -1,10 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import styles from './NewMeetingDropdown.module.css';
-import { meetingService } from '../../../../services/meeting.service';
+import { meetingService } from '../../../../services/meeting.service.ts';
 
 interface NewMeetingDropdownProps {
   onMeetingCreated?: () => void;
-  onJoinInstant: (meetingCode: string) => void;
+  onJoinInstant: (meetingCode: string, token: string, url: string) => void;
   triggerButtonClassName: string;
 }
 
@@ -14,6 +14,8 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createdMeetingCode, setCreatedMeetingCode] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -32,7 +34,7 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
     try {
       // Create instantly without asking for title (backend defaults to "Quick Meeting")
       const res = await meetingService.createInstantMeeting({});
-      onJoinInstant(res.meetingCode);
+      onJoinInstant(res.meetingCode, res.livekitToken, res.livekitUrl);
     } catch (err) {
       console.error('Failed to create instant meeting', err);
     }
@@ -42,13 +44,11 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      await meetingService.createLaterMeeting({
+      const res = await meetingService.createLaterMeeting({
         title: title.trim() || undefined,
         description: description.trim() || undefined,
       });
-      setIsLaterModalOpen(false);
-      setTitle('');
-      setDescription('');
+      setCreatedMeetingCode(res.meetingCode);
       onMeetingCreated?.();
     } catch (err) {
       console.error('Failed to create later meeting', err);
@@ -60,6 +60,19 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
   const openLaterModal = () => {
     setIsOpen(false);
     setIsLaterModalOpen(true);
+    setCreatedMeetingCode(null);
+    setTitle('');
+    setDescription('');
+    setCopied(false);
+  };
+
+  const copyToClipboard = () => {
+    if (createdMeetingCode) {
+      const link = `${window.location.origin}/join/${createdMeetingCode}`;
+      navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   return (
@@ -105,41 +118,62 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
       {isLaterModalOpen && (
         <div className={styles.modalOverlay} onClick={() => setIsLaterModalOpen(false)}>
           <div className={styles.modalContent} onClick={e => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <h2>Create Meeting for Later</h2>
-              <button className={styles.closeBtn} onClick={() => setIsLaterModalOpen(false)}>
-                <i className="fa-solid fa-xmark"></i>
-              </button>
-            </div>
-            <form onSubmit={handleLaterMeetingSubmit}>
-              <div className={styles.formGroup}>
-                <label>Meeting Title <span style={{ color: 'var(--text-muted)', fontWeight: 400, fontSize: '12px' }}>(Optional)</span></label>
-                <input 
-                  type="text" 
-                  value={title} 
-                  onChange={e => setTitle(e.target.value)} 
-                  placeholder="e.g. Team Standup"
-                  autoFocus
-                />
-              </div>
-              <div className={styles.formGroup}>
-                <label>Description <span style={{ color: 'var(--text-muted)', fontWeight: 400, fontSize: '12px' }}>(Optional)</span></label>
-                <input 
-                  type="text" 
-                  value={description} 
-                  onChange={e => setDescription(e.target.value)} 
-                  placeholder="What is this meeting about?"
-                />
-              </div>
-              <div className={styles.modalActions}>
-                <button type="button" onClick={() => setIsLaterModalOpen(false)} className={styles.cancelBtn}>
-                  Cancel
-                </button>
-                <button type="submit" disabled={isSubmitting} className={styles.submitBtn}>
-                  {isSubmitting ? 'Creating...' : 'Create'}
+              <div className={styles.modalHeader}>
+                <h2>{createdMeetingCode ? 'Meeting Created!' : 'Create Meeting for Later'}</h2>
+                <button className={styles.closeBtn} onClick={() => setIsLaterModalOpen(false)}>
+                  <i className="fa-solid fa-xmark"></i>
                 </button>
               </div>
-            </form>
+
+              {createdMeetingCode ? (
+                <div className={styles.successView}>
+                  <p style={{ marginBottom: '1rem', color: 'var(--text-secondary)' }}>Share this link with others so they can join when you start the meeting.</p>
+                  <div className={styles.linkCard}>
+                    <code style={{ background: 'var(--g-900)', padding: '0.5rem', borderRadius: '4px', display: 'block', marginBottom: '0.5rem', wordBreak: 'break-all' }}>
+                      {window.location.origin}/join/{createdMeetingCode}
+                    </code>
+                    <button type="button" onClick={copyToClipboard} className={styles.submitBtn} style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem' }}>
+                      <i className={`fa-solid ${copied ? 'fa-check' : 'fa-copy'}`}></i>
+                      {copied ? 'Copied!' : 'Copy Link'}
+                    </button>
+                  </div>
+                  <div className={styles.modalActions}>
+                    <button type="button" onClick={() => setIsLaterModalOpen(false)} className={styles.cancelBtn}>
+                      Done
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleLaterMeetingSubmit}>
+                  <div className={styles.formGroup}>
+                    <label>Meeting Title <span style={{ color: 'var(--text-muted)', fontWeight: 400, fontSize: '12px' }}>(Optional)</span></label>
+                    <input 
+                      type="text" 
+                      value={title} 
+                      onChange={e => setTitle(e.target.value)} 
+                      placeholder="e.g. Team Standup"
+                      autoFocus
+                    />
+                  </div>
+                  <div className={styles.formGroup}>
+                    <label>Description <span style={{ color: 'var(--text-muted)', fontWeight: 400, fontSize: '12px' }}>(Optional)</span></label>
+                    <input 
+                      type="text" 
+                      value={description} 
+                      onChange={e => setDescription(e.target.value)} 
+                      placeholder="What is this meeting about?"
+                    />
+                  </div>
+                  <div className={styles.modalActions}>
+                    <button type="button" onClick={() => setIsLaterModalOpen(false)} className={styles.cancelBtn}>
+                      Cancel
+                    </button>
+                    <button type="submit" disabled={isSubmitting} className={styles.submitBtn}>
+                      {isSubmitting ? 'Creating...' : 'Create'}
+                    </button>
+                  </div>
+                </form>
+              )}
           </div>
         </div>
       )}

@@ -110,7 +110,7 @@ export default function MeetingSidebar({
             <div className={styles["waiting-section"]}>
               <div className={styles["section-title"]}>Waiting Room</div>
               {waitingParticipants.map((p) => {
-                const wName = p.participantName || p.user.username;
+                const wName = p.user.name;
                 return (
                 <div key={p.participantId} className={styles["participant-container"]}>
                   <div className={styles["participant-item"]}>
@@ -147,7 +147,7 @@ export default function MeetingSidebar({
 
           {participantRows.map(({ lkp, dbParticipant }) => {
             const userId = dbParticipant?.user.id ?? Number(lkp.identity);
-            const username = dbParticipant?.participantName || lkp.name || dbParticipant?.user.username || "Participant";
+            const username = lkp.name || dbParticipant?.user.name || "Participant";
             const isMe = currentUserId === userId || lkp.isLocal;
             const audioOn = lkp.isMicrophoneEnabled;
             const videoOn = lkp.isCameraEnabled;

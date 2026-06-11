@@ -14,3 +14,10 @@ export interface UserUpdateRequest {
   role?: string;
   organization?: string;
 }
+
+export interface UserSummaryResponse {
+  id: number;
+  name: string;
+  email: string;
+  avatarUrl: string;
+}

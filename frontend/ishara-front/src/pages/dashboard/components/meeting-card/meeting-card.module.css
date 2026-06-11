@@ -275,7 +275,7 @@ code.detail-value {
 }
 
 .cancelConfirmBtn:hover {
-  background: var(--hover-color, rgba(255, 255, 255, 0.05));
+  background: var(--hover-bg);
 }
 
 .dangerBtn {

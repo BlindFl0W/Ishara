@@ -4,7 +4,7 @@ import type { MeetingResponse } from '../../../../types/meeting.types';
 
 interface MeetingCardProps {
   meeting: MeetingResponse;
-  currentUserName: string;
+  currentUserId: number | null;
   onJoin: () => void;
   onStart?: () => void;
   onCancel?: () => void;
@@ -42,17 +42,27 @@ const STATUS_CONFIG = {
   CANCELED:  { label: 'Canceled',  cls: 'status-ended' },
 } as const;
 
-export default function MeetingCard({ meeting, currentUserName, onJoin, onStart, onCancel }: MeetingCardProps) {
+export default function MeetingCard({ meeting, currentUserId, onJoin, onStart, onCancel }: MeetingCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [showStartConfirm, setShowStartConfirm] = useState(false);
 
   const displayDate = getDisplayDate(meeting);
   const endDate     = meeting.endTime ? new Date(meeting.endTime) : null;
   const status      = STATUS_CONFIG[meeting.status] ?? { label: meeting.status, cls: 'status-ended' };
   
-  const isHost = meeting.host.username === currentUserName;
+  const isHost = meeting.host.id === currentUserId;
   const isLive = meeting.status === 'ACTIVE';
   const isReadyOrScheduled = meeting.status === 'READY' || meeting.status === 'SCHEDULED';
+  const isScheduled = meeting.status === 'SCHEDULED';
+
+  const handleStartClick = () => {
+    if (isScheduled && displayDate && new Date() < displayDate) {
+      setShowStartConfirm(true);
+    } else {
+      onStart?.();
+    }
+  };
 
   return (
     <article className={`${styles.card} ${expanded ? styles['card--open'] : ''}`}>
@@ -102,7 +112,7 @@ export default function MeetingCard({ meeting, currentUserName, onJoin, onStart,
           {/* Host */}
           <div className={styles['detail-item']}>
             <span className={styles['detail-label']}>Host</span>
-            <span className={styles['detail-value']}>{meeting.host?.username ?? '—'}</span>
+            <span className={styles['detail-value']}>{meeting.host?.name ?? '—'}</span>
           </div>
 
           {/* Start time */}
@@ -163,7 +173,7 @@ export default function MeetingCard({ meeting, currentUserName, onJoin, onStart,
 
           {isReadyOrScheduled && isHost && (
             <>
-              <button className={`${styles['join-btn']} ${styles['start-btn']}`} onClick={onStart}>
+              <button className={`${styles['join-btn']} ${styles['start-btn']}`} onClick={handleStartClick}>
                 <i className="fa-solid fa-play" />
                 Start Now
               </button>
@@ -203,6 +213,33 @@ export default function MeetingCard({ meeting, currentUserName, onJoin, onStart,
                   }}
                 >
                   Yes, Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Start Early Confirmation Dialog */}
+        {showStartConfirm && (
+          <div className={styles.confirmOverlay} onClick={() => setShowStartConfirm(false)}>
+            <div className={styles.confirmDialog} onClick={e => e.stopPropagation()}>
+              <div className={styles.confirmHeader}>
+                <i className="fa-solid fa-clock" style={{ color: '#eab308' }}></i>
+                <h3>Start Early?</h3>
+              </div>
+              <p>This meeting is scheduled for {displayDate ? formatTime(displayDate) : 'later'}. Are you sure you want to start it now?</p>
+              <div className={styles.confirmActions}>
+                <button className={styles.cancelConfirmBtn} onClick={() => setShowStartConfirm(false)}>
+                  Wait
+                </button>
+                <button 
+                  className={`${styles['join-btn']} ${styles['start-btn']}`} 
+                  onClick={() => {
+                    setShowStartConfirm(false);
+                    onStart?.();
+                  }}
+                >
+                  Yes, Start Now
                 </button>
               </div>
             </div>

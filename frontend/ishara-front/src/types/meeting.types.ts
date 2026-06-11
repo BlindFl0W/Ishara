@@ -1,4 +1,6 @@
-export type MeetingEventType = 
+import type {UserSummaryResponse} from "./user.types.ts";
+
+export type MeetingEventType =
   | "CHAT_MESSAGE"
   | "PARTICIPANT_WAITING"
   | "PARTICIPANT_ADMITTED"
@@ -22,20 +24,6 @@ export type WaitingRoomStatus = "PENDING" | "ADMITTED" | "DENIED";
 export type LiveKitTokenStatus = "WAITING" | "JOINED" | "DENIED";
 
 // REST Response types
-export interface UserSummaryResponse {
-  id: number;
-  username: string;
-  email: string;
-}
-
-export interface MeetingSettings {
-  waitingRoomEnabled?: boolean;
-  muteOnJoin?: boolean;
-  chatEnabled?: boolean;
-  screenShareEnabled?: boolean;
-  maxParticipants?: number;
-}
-
 export interface InstantMeetingCreatedResponse {
   meetingId: number;
   meetingCode: string;
@@ -59,7 +47,6 @@ export interface MeetingCreatedResponse {
 
 export interface MeetingParticipantResponse {
   participantId: number;
-  participantName: string | null;
   user: UserSummaryResponse;
   role: ParticipantRole;
   joinedAt: string;
