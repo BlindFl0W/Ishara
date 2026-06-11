@@ -15,7 +15,18 @@ const Header = ({ userName, onMeetingCreated }: HeaderProps) => {
 
 
   const handleJoin = () => {
-    const code = searchValue.trim();
+    let code = searchValue.trim();
+    if (!code) return;
+
+    // Extract code from full URLs (e.g. http://localhost/join/abc-def)
+    if (code.includes('/')) {
+      const parts = code.split('/').filter(Boolean);
+      code = parts[parts.length - 1];
+    }
+    
+    // Strip query strings or hash parameters
+    code = code.split('?')[0].split('#')[0];
+
     if (!code) return;
 
     navigate(`/join/${code}`, {

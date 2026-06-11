@@ -68,7 +68,7 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
 
   const copyToClipboard = () => {
     if (createdMeetingCode) {
-      const link = `${window.location.origin}/join/${createdMeetingCode}`;
+      const link = `${window.location.origin}/meeting/${createdMeetingCode}`;
       navigator.clipboard.writeText(link);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -130,7 +130,7 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
                   <p style={{ marginBottom: '1rem', color: 'var(--text-secondary)' }}>Share this link with others so they can join when you start the meeting.</p>
                   <div className={styles.linkCard}>
                     <code style={{ background: 'var(--g-900)', padding: '0.5rem', borderRadius: '4px', display: 'block', marginBottom: '0.5rem', wordBreak: 'break-all' }}>
-                      {window.location.origin}/join/{createdMeetingCode}
+                      {window.location.origin}/meeting/{createdMeetingCode}
                     </code>
                     <button type="button" onClick={copyToClipboard} className={styles.submitBtn} style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem' }}>
                       <i className={`fa-solid ${copied ? 'fa-check' : 'fa-copy'}`}></i>

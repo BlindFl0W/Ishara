@@ -14,7 +14,6 @@
 .categorySection {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
 .categoryHeaderBtn {
@@ -66,10 +65,23 @@
   transform: rotate(-180deg);
 }
 
+.sectionBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease-out;
+}
+
+.sectionBodyOpen {
+  grid-template-rows: 1fr;
+}
+
 .meetings-list {
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding-top: 12px;
 }
 
 .empty-state {

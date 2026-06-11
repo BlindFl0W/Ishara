@@ -81,7 +81,7 @@ const Meetings = ({ userName, currentUserId, refreshKey }: MeetingsProps) => {
           </div>
           <i className={`fa-solid fa-chevron-down ${styles.sectionChevron} ${isOpen ? styles.sectionChevronOpen : ''}`}></i>
         </button>
-        {isOpen && (
+        <div className={`${styles.sectionBody} ${isOpen ? styles.sectionBodyOpen : ''}`}>
           <div className={styles['meetings-list']}>
             {data.map((meeting) => (
               <MeetingCard
@@ -94,7 +94,7 @@ const Meetings = ({ userName, currentUserId, refreshKey }: MeetingsProps) => {
               />
             ))}
           </div>
-        )}
+        </div>
       </div>
     );
   };
