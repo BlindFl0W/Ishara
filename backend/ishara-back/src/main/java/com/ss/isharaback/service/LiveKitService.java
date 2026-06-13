@@ -179,4 +179,28 @@ public class LiveKitService {
             throw new RuntimeException("Failed to update room metadata", e);
         }
     }
+
+    /**
+     * Read the current LiveKit room metadata JSON for a room.
+     * <p>
+     * Used server-side to consult host-controlled settings (e.g. the
+     * {@code accessType} that drives the waiting-room gate) at join time.
+     *
+     * @param roomName the LiveKit room name (= meeting code)
+     * @return the room's metadata JSON string, or {@code null} if the room does
+     *         not exist yet or the lookup fails
+     */
+    public String getRoomMetadata(String roomName) {
+        try {
+            var response = roomServiceClient.listRooms(List.of(roomName)).execute();
+            var rooms = response.body();
+            if (rooms == null || rooms.isEmpty()) {
+                return null;
+            }
+            return rooms.get(0).getMetadata();
+        } catch (Exception e) {
+            log.warn("Failed to read room metadata for '{}': {}", roomName, e.getMessage());
+            return null;
+        }
+    }
 }

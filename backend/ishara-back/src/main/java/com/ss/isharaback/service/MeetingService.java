@@ -6,6 +6,7 @@ import com.ss.isharaback.dto.meeting.signal.MeetingEventMessage;
 import com.ss.isharaback.dto.participant.MeetingParticipantResponse;
 import com.ss.isharaback.exception.ResourceNotFoundException;
 import com.ss.isharaback.exception.UnauthorizedException;
+import com.ss.isharaback.exception.BadRequestException;
 import com.ss.isharaback.mapper.MeetingMapper;
 import com.ss.isharaback.model.*;
 import com.ss.isharaback.model.enums.*;
@@ -14,6 +15,8 @@ import com.ss.isharaback.repository.MeetingParticipantRepository;
 import com.ss.isharaback.repository.MeetingRepository;
 import com.ss.isharaback.repository.UserRepository;
 import com.ss.isharaback.util.SecurityUtils;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -23,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
+import java.security.SecureRandom;
 import java.util.stream.Collectors;
 
 @Service
@@ -39,6 +42,10 @@ public class MeetingService {
     private final MeetingMapper meetingMapper;
     private final LiveKitService liveKitService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final String CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
     /**
      * Create an INSTANT meeting that starts immediately.
@@ -81,7 +88,7 @@ public class MeetingService {
                 .meetingCode(meetingCode)
                 .title(meeting.getTitle())
                 .hostName(host.getName())
-                .type("INSTANT")
+                .type(MeetingType.INSTANT.name())
                 .joinUrl(buildJoinUrl(meetingCode))
                 .livekitToken(token)
                 .livekitUrl(liveKitService.getClientUrl())
@@ -119,7 +126,7 @@ public class MeetingService {
                 .meetingCode(meetingCode)
                 .title(title)
                 .hostName(host.getName())
-                .type("LATER")
+                .type(MeetingType.LATER.name())
                 .joinUrl(buildJoinUrl(meetingCode))
                 .build();
     }
@@ -157,7 +164,7 @@ public class MeetingService {
                 .meetingCode(meetingCode)
                 .title(title)
                 .hostName(host.getName())
-                .type("SCHEDULED")
+                .type(MeetingType.SCHEDULED.name())
                 .scheduledStartTime(meeting.getStartTime())
                 .joinUrl(buildJoinUrl(meetingCode))
                 .build();
@@ -176,7 +183,7 @@ public class MeetingService {
         requireHost(meeting);
 
         if (meeting.getStatus() != MeetingStatus.SCHEDULED && meeting.getStatus() != MeetingStatus.READY) {
-            throw new IllegalStateException("Meeting cannot be started (status: " + meeting.getStatus() + ")");
+            throw new BadRequestException("Meeting cannot be started in its current state");
         }
 
         meeting.setStatus(MeetingStatus.ACTIVE);
@@ -195,8 +202,7 @@ public class MeetingService {
         requireHost(meeting);
 
         if (meeting.getStatus() != MeetingStatus.READY && meeting.getStatus() != MeetingStatus.SCHEDULED) {
-            throw new IllegalStateException(
-                    "Only READY or SCHEDULED meetings can be canceled (status: " + meeting.getStatus() + ")");
+            throw new BadRequestException("Meeting cannot be canceled in its current state");
         }
 
         meeting.setStatus(MeetingStatus.CANCELED);
@@ -228,7 +234,13 @@ public class MeetingService {
 
         List<MeetingParticipant> activeParticipants = participantRepository.findActiveParticipantsByMeeting(meeting);
         OffsetDateTime now = OffsetDateTime.now();
-        activeParticipants.forEach(p -> p.setLeftAt(now));
+        activeParticipants.forEach(p -> {
+            p.setLeftAt(now);
+            if (p.getWaitingRoomStatus() == WaitingRoomStatus.PENDING) {
+                broadcastToUser(p.getUser().getEmail(), MeetingEventType.MEETING_ENDED,
+                        p.getUser().getId(), p.getUser().getName());
+            }
+        });
         participantRepository.saveAll(activeParticipants);
 
         log.info("Meeting {} ended. Closed {} active sessions.", meetingCode, activeParticipants.size());
@@ -254,7 +266,13 @@ public class MeetingService {
 
         List<MeetingParticipant> activeParticipants = participantRepository.findActiveParticipantsByMeeting(meeting);
         OffsetDateTime now = OffsetDateTime.now();
-        activeParticipants.forEach(p -> p.setLeftAt(now));
+        activeParticipants.forEach(p -> {
+            p.setLeftAt(now);
+            if (p.getWaitingRoomStatus() == WaitingRoomStatus.PENDING) {
+                broadcastToUser(p.getUser().getEmail(), MeetingEventType.MEETING_ENDED,
+                        p.getUser().getId(), p.getUser().getName());
+            }
+        });
         participantRepository.saveAll(activeParticipants);
 
         log.info("Meeting {} ended via webhook. Closed {} active sessions.", meetingCode, activeParticipants.size());
@@ -295,17 +313,25 @@ public class MeetingService {
         boolean isHost = meeting.getHost().getId().equals(userId);
         ParticipantRole role = isHost ? ParticipantRole.HOST : ParticipantRole.PARTICIPANT;
 
-        // Waiting room gate: non-host participants wait if waiting room logic applies
-        // The actual access type (open vs admit_first) is stored in LiveKit room
-        // metadata;
-        // for the initial join before room metadata exists, we default to ADMITTED.
-        // The LiveKitTokenController enforces host-join-first separately.
+        // Waiting room gate: non-host participants must be admitted by the host
+        // unless the meeting's access type is "open". The access type lives in the
+        // LiveKit room metadata (set via the host controls). When it is unset we
+        // default to "admit first", matching the host-controls default.
         WaitingRoomStatus admissionStatus = WaitingRoomStatus.ADMITTED;
+        if (!isHost && requiresAdmission(meeting)) {
+            admissionStatus = WaitingRoomStatus.PENDING;
+        }
 
         MeetingParticipant participant = addParticipantToDatabase(meeting, user, role, admissionStatus);
 
-        log.info("User {} joined meeting {} (participantId: {})",
-                user.getName(), meetingCode, participant.getId());
+        if (admissionStatus == WaitingRoomStatus.PENDING) {
+            notifyHostOfWaitingParticipant(meeting, participant);
+            log.info("User {} placed in waiting room for meeting {} (participantId: {})",
+                    user.getName(), meetingCode, participant.getId());
+        } else {
+            log.info("User {} joined meeting {} (participantId: {})",
+                    user.getName(), meetingCode, participant.getId());
+        }
 
         return participant;
     }
@@ -587,8 +613,7 @@ public class MeetingService {
         // yet
         // ACTIVE = at least one participant has connected (room_started webhook fired)
         if (meeting.getStatus() != MeetingStatus.ACTIVE && meeting.getStatus() != MeetingStatus.READY) {
-            throw new IllegalStateException(
-                    "Meeting is not joinable (status: " + meeting.getStatus() + ")");
+            throw new UnauthorizedException("Meeting is not currently joinable");
         }
     }
 
@@ -615,6 +640,46 @@ public class MeetingService {
         // Minimal metadata for host; language metadata is populated in the token
         // controller
         return "{}";
+    }
+
+    /**
+     * Determine whether a non-host participant must be admitted by the host before
+     * joining. Reads the {@code accessType} from the LiveKit room metadata and
+     * defaults to requiring admission ("admit_first") when it is unset, matching
+     * the host-controls default.
+     */
+    private boolean requiresAdmission(Meeting meeting) {
+        String accessType = extractAccessType(liveKitService.getRoomMetadata(meeting.getMeetingCode()));
+        return !"open".equalsIgnoreCase(accessType);
+    }
+
+    private String extractAccessType(String metadataJson) {
+        if (metadataJson == null || metadataJson.isBlank()) {
+            return null;
+        }
+        try {
+            JsonNode accessType = objectMapper.readTree(metadataJson).get("accessType");
+            return (accessType != null && !accessType.isNull()) ? accessType.asText() : null;
+        } catch (Exception e) {
+            log.warn("Failed to parse room metadata '{}': {}", metadataJson, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Broadcast a PARTICIPANT_WAITING event to the meeting topic so the host's
+     * client shows the participant in the waiting room.
+     */
+    private void notifyHostOfWaitingParticipant(Meeting meeting, MeetingParticipant participant) {
+        MeetingEventMessage event = MeetingEventMessage.builder()
+                .type(MeetingEventType.PARTICIPANT_WAITING)
+                .userId(participant.getUser().getId())
+                .username(participant.getUser().getName())
+                .data(meetingMapper.toParticipantResponse(participant))
+                .timestamp(OffsetDateTime.now())
+                .build();
+        messagingTemplate.convertAndSend(
+                "/topic/meeting/" + meeting.getMeetingCode() + "/events", event);
     }
 
     private void broadcastToUser(String userEmail, MeetingEventType type,
@@ -645,15 +710,11 @@ public class MeetingService {
     }
 
     private String generateMeetingCode() {
-        String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-        Random random = new Random();
-        StringBuilder code = new StringBuilder();
+        StringBuilder code = new StringBuilder(11);
         for (int i = 0; i < 9; i++) {
-            if (i > 0 && i % 3 == 0)
-                code.append("-");
-            code.append(chars.charAt(random.nextInt(chars.length())));
+            if (i > 0 && i % 3 == 0) code.append('-');
+            code.append(CODE_CHARS.charAt(SECURE_RANDOM.nextInt(CODE_CHARS.length())));
         }
-        String result = code.toString();
-        return meetingRepository.existsByMeetingCode(result) ? generateMeetingCode() : result;
+        return code.toString();
     }
 }

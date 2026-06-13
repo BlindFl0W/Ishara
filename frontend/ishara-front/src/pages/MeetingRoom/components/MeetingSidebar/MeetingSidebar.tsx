@@ -108,13 +108,40 @@ export default function MeetingSidebar({
         <div className={styles["participants-list"]}>
           {isHost && waitingParticipants.length > 0 && (
             <div className={styles["waiting-section"]}>
-              <div className={styles["section-title"]}>Waiting Room</div>
+              <div className={styles["section-header"]}>
+                <div className={styles["section-title"]}>Waiting Room</div>
+                {waitingParticipants.length > 1 && (
+                  <div className={styles["bulk-actions"]}>
+                    <button
+                      type="button"
+                      className={styles["btn-deny-all"]}
+                      onClick={() => void Promise.allSettled(waitingParticipants.map(p => onAdmitParticipant(p.user.id, false)))}
+                    >
+                      Deny All
+                    </button>
+                    <button
+                      type="button"
+                      className={styles["btn-admit-all"]}
+                      onClick={() => void Promise.allSettled(waitingParticipants.map(p => onAdmitParticipant(p.user.id, true)))}
+                    >
+                      Admit All
+                    </button>
+                  </div>
+                )}
+              </div>
               {waitingParticipants.map((p) => {
                 const wName = p.user.name;
+                const wAvatar = p.user.avatarUrl;
                 return (
                 <div key={p.participantId} className={styles["participant-container"]}>
                   <div className={styles["participant-item"]}>
-                    <div className={styles.avatar}>{wName.charAt(0).toUpperCase()}</div>
+                    <div className={styles.avatar}>
+                      {wAvatar ? (
+                        <img src={wAvatar} alt={wName} className={styles["avatar-img"]} />
+                      ) : (
+                        wName.charAt(0).toUpperCase()
+                      )}
+                    </div>
                     <div className={styles["p-info"]}>
                       <span className={styles["p-name"]}>{wName}</span>
                       <span className={styles["p-status"]}>Waiting for admission</span>
@@ -148,6 +175,7 @@ export default function MeetingSidebar({
           {participantRows.map(({ lkp, dbParticipant }) => {
             const userId = dbParticipant?.user.id ?? Number(lkp.identity);
             const username = lkp.name || dbParticipant?.user.name || "Participant";
+            const avatarUrl = dbParticipant?.user.avatarUrl;
             const isMe = currentUserId === userId || lkp.isLocal;
             const audioOn = lkp.isMicrophoneEnabled;
             const videoOn = lkp.isCameraEnabled;
@@ -160,7 +188,11 @@ export default function MeetingSidebar({
               <div key={lkp.sid} className={styles["participant-container"]}>
                 <div className={styles["participant-item"]}>
                   <div className={`${styles.avatar} ${isMe ? styles["local-avatar"] : ""}`}>
-                    {username.charAt(0).toUpperCase()}
+                    {avatarUrl ? (
+                      <img src={avatarUrl} alt={username} className={styles["avatar-img"]} />
+                    ) : (
+                      username.charAt(0).toUpperCase()
+                    )}
                   </div>
                   <div className={styles["p-info"]}>
                     <span className={styles["p-name"]}>

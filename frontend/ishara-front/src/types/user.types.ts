@@ -19,5 +19,5 @@ export interface UserSummaryResponse {
   id: number;
   name: string;
   email: string;
-  avatarUrl: string;
+  avatarUrl: string | null;
 }

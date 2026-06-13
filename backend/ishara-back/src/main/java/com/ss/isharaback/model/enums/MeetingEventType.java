@@ -24,5 +24,8 @@ public enum MeetingEventType {
     PARTICIPANT_ADMITTED,
 
     /** Waiting participant receives this when host denies them. */
-    PARTICIPANT_DENIED
+    PARTICIPANT_DENIED,
+
+    /** Waiting participant receives this when the meeting ends. */
+    MEETING_ENDED
 }

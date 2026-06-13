@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StompSubscription } from "@stomp/stompjs";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import LobbyHeader from "./components/LobbyHeader/LobbyHeader";
 import VideoPreview from "./components/VideoPreview/VideoPreview";
 import JoinSettings from "./components/JoinSettings/JoinSettings";
@@ -9,43 +9,39 @@ import styles from "./JoinMeeting.module.css";
 import { authService } from "../../services/auth.service";
 import { usePreviewMedia } from "../../hooks/usePreviewMedia";
 import { livekitService } from "../../services/livekit.service";
-import { meetingService } from "../../services/meeting.service";
 import { stompService } from "../../services/stomp.service";
 import { MeetingEventType } from "../../types/meeting.types";
-import type { MeetingDetailResponse } from "../../types/meeting.types";
 
-  /* =========================
-      UI Icons (SVGs)
-     ========================= */
-  const IconBackArrow = () => (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path
-        d="M15 19.92L8.48 13.4C7.71 12.63 7.71 11.37 8.48 10.6L15 4.08"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+/* =========================
+    UI Icons (SVGs)
+   ========================= */
+const IconBackArrow = () => (
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <path
+      d="M15 19.92L8.48 13.4C7.71 12.63 7.71 11.37 8.48 10.6L15 4.08"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
 
 
 export default function JoinMeeting() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const location = useLocation();
   const navigate = useNavigate();
   const waitingRoomSubRef = useRef<StompSubscription | null>(null);
-  const requestJoinTokenRef = useRef<() => void>(() => {});
+  const requestJoinTokenRef = useRef<() => void>(() => { });
 
   // --- Initial State Logic ---
-  const { code } = useParams<{code: string}>();
-  const initialName = location.state?.userName || "";
+  const { code } = useParams<{ code: string }>();
   const meetingCode = code || "";
 
   // --- State ---
@@ -62,8 +58,7 @@ export default function JoinMeeting() {
   } = usePreviewMedia();
 
   // const [permissionDenied, setPermissionDenied] = useState(false);
-  const [displayName, setDisplayName] = useState(initialName);
-  const [meetingDetail, setMeetingDetail] = useState<MeetingDetailResponse | null>(null);
+  const [displayName, setDisplayName] = useState("");
   const [joinStatus, setJoinStatus] = useState<JoinStatus>("idle");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -87,51 +82,32 @@ export default function JoinMeeting() {
       // 3. Otherwise, assign the new stream and play
       videoEl.srcObject = localStream;
       videoEl.play().catch(e => console.error("Video play failed:", e));
-      
+
     } else {
       // If stream is null, clear the video
       videoEl.srcObject = null;
     }
   }, [localStream]);
 
-  // --- NEW: Fetch User Name on Mount ---
+  // --- Load the signed-in user's name for the lobby preview ---
   useEffect(() => {
-    console.log("Effect running. Location state:", location.state); // DEBUG LOG
+    let active = true;
 
-    // If a name was passed via router state, keep it.
-    if (location.state?.userName) {
-        console.log("Skipping fetch, using location state name:", location.state.userName); // DEBUG LOG
-        return;
-    }
-
-    const fetchUserName = async () => {
-      console.log("Fetching user name..."); // DEBUG LOG
+    const loadUser = async () => {
       try {
-        const [user, detail] = await Promise.all([
-          authService.getCurrentUser(),
-          meetingService.getMeetingDetail(meetingCode),
-        ]);
-        console.log("Fetched user:", user); // DEBUG LOG
-
-        if (user?.name) {
-          console.log("Setting display name to:", user.name); // DEBUG LOG
-          setDisplayName(user.name);
-        }
-        setMeetingDetail(detail);
+        const user = await authService.getCurrentUser();
+        if (!active) return;
+        if (user?.name) setDisplayName(user.name);
       } catch (error) {
-        console.error("Failed to fetch user name:", error);
+        console.error("Failed to load current user:", error);
       }
     };
 
-    fetchUserName();
-  }, [location.state, meetingCode]);
-
-  useEffect(() => {
-    if (!location.state?.userName) return;
-    void meetingService.getMeetingDetail(meetingCode)
-      .then(setMeetingDetail)
-      .catch((error) => console.error("Failed to fetch meeting detail:", error));
-  }, [location.state, meetingCode]);
+    void loadUser();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const cleanupWaitingRoomSocket = useCallback(() => {
     waitingRoomSubRef.current?.unsubscribe();
@@ -142,11 +118,9 @@ export default function JoinMeeting() {
   const navigateToMeeting = useCallback((token: string, url: string, isHost: boolean) => {
     cleanupWaitingRoomSocket();
     stopTracks();
-    const shouldMuteOnJoin = false; // Mute on join is handled dynamically in MeetingRoom
     navigate(`/meeting/${meetingCode}`, {
       state: {
-        userName: displayName.trim(),
-        micOn: shouldMuteOnJoin ? false : isMicOn,
+        micOn: isMicOn,
         camOn: isCamOn,
         livekitToken: token,
         livekitUrl: url,
@@ -155,10 +129,8 @@ export default function JoinMeeting() {
     });
   }, [
     cleanupWaitingRoomSocket,
-    displayName,
     isCamOn,
     isMicOn,
-    meetingDetail,
     meetingCode,
     navigate,
     stopTracks,
@@ -182,6 +154,12 @@ export default function JoinMeeting() {
             setStatusMessage("The host denied your request to join this meeting.");
             cleanupWaitingRoomSocket();
           }
+
+          if (event.type === MeetingEventType.MEETING_ENDED) {
+            setJoinStatus("denied");
+            setStatusMessage("This meeting has ended.");
+            cleanupWaitingRoomSocket();
+          }
         });
       },
       (message) => {
@@ -191,7 +169,7 @@ export default function JoinMeeting() {
   }, [cleanupWaitingRoomSocket]);
 
   const requestJoinToken = useCallback(async () => {
-    if (!meetingCode || !displayName.trim()) return;
+    if (!meetingCode) return;
 
     setJoinStatus("joining");
     setStatusMessage(null);
@@ -215,9 +193,15 @@ export default function JoinMeeting() {
     } catch (error) {
       console.error("Failed to request LiveKit token:", error);
       setJoinStatus("error");
-      setStatusMessage((error as Error).message || "Failed to join meeting.");
+
+      const anyErr = error as any;
+      if (anyErr.response?.status === 403) {
+        setStatusMessage("This meeting is not currently accepting participants.");
+      } else {
+        setStatusMessage(anyErr.response?.data?.message || anyErr.message || "Failed to join meeting.");
+      }
     }
-  }, [displayName, meetingCode, navigateToMeeting]);
+  }, [meetingCode, navigateToMeeting]);
 
   useEffect(() => {
     requestJoinTokenRef.current = () => {
@@ -239,14 +223,9 @@ export default function JoinMeeting() {
 
   useEffect(() => cleanupWaitingRoomSocket, [cleanupWaitingRoomSocket]);
 
-    /* =========================
-      Validation Logic
-     ========================= */
-
-  // Check if name is not empty/spaces
-  const isNameValid = displayName.trim().length > 0;
-  // Button is disabled if: Permission denied OR Name is invalid
-  const isJoinDisabled = !isNameValid;
+  // The display name comes from the signed-in account, so the join button only
+  // needs to guard against an in-flight join request.
+  const isJoinDisabled = false;
 
 
   return (
@@ -284,8 +263,6 @@ export default function JoinMeeting() {
 
           {/* 3. Right: Join Settings Component */}
           <JoinSettings
-            displayName={displayName}
-            setDisplayName={setDisplayName}
             isJoinDisabled={isJoinDisabled}
             joinStatus={joinStatus}
             statusMessage={statusMessage}

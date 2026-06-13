@@ -15,6 +15,7 @@ import {
   Track,
   VideoPresets,
   type DisconnectReason,
+  type Participant,
 } from "livekit-client";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import styles from "./MeetingRoom.module.css";
@@ -22,8 +23,9 @@ import styles from "./MeetingRoom.module.css";
 import MeetingStage from "./components/MeetingStage/MeetingStage";
 import MeetingSidebar from "./components/MeetingSidebar/MeetingSidebar";
 import MeetingControlBar from "./components/MeetingControlBar/MeetingControlBar";
+import MeetingTopBar from "./components/MeetingTopBar/MeetingTopBar";
+import HostControlsSidebar from "./components/HostControlsSidebar/HostControlsSidebar";
 import { authService } from "../../services/auth.service";
-import { livekitService } from "../../services/livekit.service";
 import { meetingService } from "../../services/meeting.service";
 import { stompService } from "../../services/stomp.service";
 import { userService } from "../../services/user.service";
@@ -32,11 +34,13 @@ import {
   parseParticipantMetadata,
   parseRoomMetadata,
   type ReactionPayload,
+  type RoomMetadata,
 } from "../../utils/livekitMetadata";
 import type {
   ChatMessageResponse,
   MeetingDetailResponse,
   MeetingParticipantResponse,
+  RaisedHand,
 } from "../../types/meeting.types";
 
 type MeetingBootstrapState = "initializing" | "ready" | "error" | "ended";
@@ -49,7 +53,6 @@ type FloatingReaction = {
 };
 
 type MeetingRouteState = {
-  userName?: string;
   micOn?: boolean;
   camOn?: boolean;
   livekitToken?: string;
@@ -294,14 +297,12 @@ function MeetingLanguageSettingsModal({
 
 function MeetingRoomInner({
   meetingCode,
-  routeDisplayName,
   tokenIsHost,
   initialSignLanguageCode,
   initialCaptionLanguageCode,
   onEnded,
 }: {
   meetingCode: string;
-  routeDisplayName: string;
   tokenIsHost: boolean;
   initialSignLanguageCode?: string | null;
   initialCaptionLanguageCode?: string | null;
@@ -328,10 +329,14 @@ function MeetingRoomInner({
     sendChatMessage,
   } = useMeetingBackendState(meetingCode);
 
-  const displayName = backendDisplayName || routeDisplayName;
+  const displayName = backendDisplayName;
   const remoteParticipants = useMemo(
     () => livekitParticipants.filter((p): p is RemoteParticipant => p instanceof RemoteParticipant),
     [livekitParticipants],
+  );
+  const waitingParticipants = useMemo(
+    () => participants.filter((p) => p.waitingRoomStatus === "PENDING"),
+    [participants],
   );
 
   const [chatInput, setChatInput] = useState("");
@@ -339,6 +344,7 @@ function MeetingRoomInner({
   const [isCaptionsOpen, setIsCaptionsOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false);
+  const [isHostControlsOpen, setIsHostControlsOpen] = useState(false);
   const [isReactionsOpen, setIsReactionsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [signLanguageCode, setSignLanguageCode] = useState(initialSignLanguageCode ?? "");
@@ -350,6 +356,7 @@ function MeetingRoomInner({
   const [languageSettingsError, setLanguageSettingsError] = useState("");
   const [captionsNeedLanguage, setCaptionsNeedLanguage] = useState(false);
   const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
+  const [raisedHands, setRaisedHands] = useState<RaisedHand[]>([]);
   const [seconds, setSeconds] = useState(0);
   const [spotlightIdentity, setSpotlightIdentity] = useState<string | undefined>(() => (
     parseRoomMetadata(room.metadata).spotlight
@@ -359,6 +366,24 @@ function MeetingRoomInner({
   ));
   const [roomChatEnabled, setRoomChatEnabled] = useState<boolean | undefined>(() => (
     parseRoomMetadata(room.metadata).chatEnabled
+  ));
+  const [roomScreenShareEnabled, setRoomScreenShareEnabled] = useState<boolean>(() => (
+    parseRoomMetadata(room.metadata).screenShareEnabled ?? true
+  ));
+  const [roomReactionsEnabled, setRoomReactionsEnabled] = useState<boolean>(() => (
+    parseRoomMetadata(room.metadata).reactionsEnabled ?? true
+  ));
+  const [roomMicEnabled, setRoomMicEnabled] = useState<boolean>(() => (
+    parseRoomMetadata(room.metadata).micEnabled ?? true
+  ));
+  const [roomCameraEnabled, setRoomCameraEnabled] = useState<boolean>(() => (
+    parseRoomMetadata(room.metadata).cameraEnabled ?? true
+  ));
+  const [hostJoinFirst, setHostJoinFirst] = useState<boolean>(() => (
+    parseRoomMetadata(room.metadata).hostJoinFirst ?? false
+  ));
+  const [accessType, setAccessType] = useState<"open" | "admit_first">(() => (
+    parseRoomMetadata(room.metadata).accessType ?? "admit_first"
   ));
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" && window.innerWidth <= 900,
@@ -371,13 +396,22 @@ function MeetingRoomInner({
   const captionsPanelRef = useRef<HTMLDivElement | null>(null);
   const messagesListRef = useRef<HTMLDivElement | null>(null);
   const wasSmallScreenRef = useRef(isMobile);
+  const participantsRef = useRef<MeetingParticipantResponse[]>(participants);
 
-  const isDimmed = isMobile && (isChatOpen || isParticipantsOpen);
+  useEffect(() => {
+    participantsRef.current = participants;
+  }, [participants]);
+
+  const isDimmed = isMobile && (isChatOpen || isParticipantsOpen || isHostControlsOpen);
   const isHost = tokenIsHost || meetingDetail?.host.id === currentUserId;
   const localMetadata = parseParticipantMetadata(localParticipant.metadata);
   const isHandRaised = localMetadata.handRaised ?? false;
   const chatEnabled = roomChatEnabled ?? true;
-  const screenShareEnabled = true; // Governed by LiveKit token directly now
+  // Host moderation toggles only constrain non-hosts; the host is always allowed.
+  const screenShareAllowed = isHost || roomScreenShareEnabled;
+  const reactionsAllowed = isHost || roomReactionsEnabled;
+  const micAllowed = isHost || roomMicEnabled;
+  const cameraAllowed = isHost || roomCameraEnabled;
   const isForcedMuted = forcedMutedIdentities.includes(localParticipant.identity);
   const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
@@ -423,13 +457,9 @@ function MeetingRoomInner({
     }));
   }, [localParticipant]);
 
-  const updateRoomMetadata = useCallback(async (next: {
-    spotlight?: string;
-    forcedMuted?: string[];
-    chatEnabled?: boolean;
-  }) => {
+  const updateRoomMetadata = useCallback(async (next: Partial<RoomMetadata>) => {
     const current = parseRoomMetadata(room.metadata);
-    const metadata = {
+    const metadata: RoomMetadata = {
       ...current,
       ...next,
     };
@@ -439,9 +469,11 @@ function MeetingRoomInner({
     if (!metadata.forcedMuted?.length) {
       delete metadata.forcedMuted;
     }
-    if (metadata.chatEnabled === undefined) {
-      delete metadata.chatEnabled;
-    }
+    (Object.keys(metadata) as (keyof RoomMetadata)[]).forEach((key) => {
+      if (metadata[key] === undefined) {
+        delete metadata[key];
+      }
+    });
     await meetingService.updateRoomMetadata(meetingCode, JSON.stringify(metadata));
   }, [meetingCode, room.metadata]);
 
@@ -479,6 +511,12 @@ function MeetingRoomInner({
       setSpotlightIdentity(metadata.spotlight);
       setForcedMutedIdentities(metadata.forcedMuted ?? []);
       setRoomChatEnabled(metadata.chatEnabled);
+      setRoomScreenShareEnabled(metadata.screenShareEnabled ?? true);
+      setRoomReactionsEnabled(metadata.reactionsEnabled ?? true);
+      setRoomMicEnabled(metadata.micEnabled ?? true);
+      setRoomCameraEnabled(metadata.cameraEnabled ?? true);
+      setHostJoinFirst(metadata.hostJoinFirst ?? false);
+      setAccessType(metadata.accessType ?? "admit_first");
     };
 
     syncRoomMetadata();
@@ -490,10 +528,74 @@ function MeetingRoomInner({
     };
   }, [room]);
 
+  // Track who currently has a hand raised (in raise order) so everyone sees a
+  // live "✋ Name +N" banner. Driven by participant metadata changes.
   useEffect(() => {
-    if (!isForcedMuted || !localParticipant.isMicrophoneEnabled) return;
+    const isRaised = (p: Participant) =>
+      parseParticipantMetadata(p.metadata).handRaised ?? false;
+
+    const toRaisedHand = (p: Participant): RaisedHand => {
+      const dbParticipant = participantsRef.current.find((dp) =>
+        dp.livekitIdentity === p.identity || dp.user.id === Number(p.identity)
+      );
+      return {
+        identity: p.identity,
+        name: p.name || dbParticipant?.user.name || "Participant",
+        avatarUrl: dbParticipant?.user.avatarUrl ?? null,
+      };
+    };
+
+    const syncRaisedHands = () => {
+      const all: Participant[] = [room.localParticipant, ...room.remoteParticipants.values()];
+      setRaisedHands((prev) => {
+        const order = new Map(prev.map((h, i) => [h.identity, i]));
+        return all
+          .filter(isRaised)
+          .map(toRaisedHand)
+          .sort((a, b) => (order.get(a.identity) ?? Infinity) - (order.get(b.identity) ?? Infinity));
+      });
+    };
+
+    const handleMetadataChanged = (_prev: string | undefined, participant: Participant) => {
+      setRaisedHands((prev) => {
+        const raised = isRaised(participant);
+        const exists = prev.some((h) => h.identity === participant.identity);
+        if (raised && !exists) return [...prev, toRaisedHand(participant)];
+        if (!raised && exists) return prev.filter((h) => h.identity !== participant.identity);
+        return prev;
+      });
+    };
+
+    const handleDisconnected = (participant: Participant) => {
+      setRaisedHands((prev) => prev.filter((h) => h.identity !== participant.identity));
+    };
+
+    syncRaisedHands();
+    room.on(RoomEvent.ParticipantMetadataChanged, handleMetadataChanged);
+    room.on(RoomEvent.ParticipantDisconnected, handleDisconnected);
+    room.on(RoomEvent.Connected, syncRaisedHands);
+    return () => {
+      room.off(RoomEvent.ParticipantMetadataChanged, handleMetadataChanged);
+      room.off(RoomEvent.ParticipantDisconnected, handleDisconnected);
+      room.off(RoomEvent.Connected, syncRaisedHands);
+    };
+  }, [room]);
+
+  useEffect(() => {
+    if (micAllowed && !isForcedMuted) return;
+    if (!localParticipant.isMicrophoneEnabled) return;
     void localParticipant.setMicrophoneEnabled(false);
-  }, [isForcedMuted, localParticipant]);
+  }, [isForcedMuted, micAllowed, isMicrophoneEnabled, localParticipant]);
+
+  useEffect(() => {
+    if (cameraAllowed || !localParticipant.isCameraEnabled) return;
+    void localParticipant.setCameraEnabled(false);
+  }, [cameraAllowed, isCameraEnabled, localParticipant]);
+
+  useEffect(() => {
+    if (screenShareAllowed || !localParticipant.isScreenShareEnabled) return;
+    void localParticipant.setScreenShareEnabled(false);
+  }, [screenShareAllowed, isScreenShareEnabled, localParticipant]);
 
   useEffect(() => {
     const el = messagesListRef.current;
@@ -561,18 +663,19 @@ function MeetingRoomInner({
   }, [isChatOpen, isParticipantsOpen]);
 
   const toggleMic = useCallback(() => {
-    if (isForcedMuted) return;
+    if (isForcedMuted || !micAllowed) return;
     void localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled);
-  }, [isForcedMuted, localParticipant]);
+  }, [isForcedMuted, micAllowed, localParticipant]);
 
   const toggleCam = useCallback(() => {
+    if (!cameraAllowed) return;
     void localParticipant.setCameraEnabled(!localParticipant.isCameraEnabled);
-  }, [localParticipant]);
+  }, [cameraAllowed, localParticipant]);
 
   const toggleScreenShare = useCallback(() => {
-    if (!screenShareEnabled) return;
+    if (!screenShareAllowed) return;
     void localParticipant.setScreenShareEnabled(!localParticipant.isScreenShareEnabled);
-  }, [localParticipant, screenShareEnabled]);
+  }, [localParticipant, screenShareAllowed]);
 
   const toggleHandRaise = useCallback(() => {
     const currentMeta = parseParticipantMetadata(localParticipant.metadata);
@@ -647,6 +750,8 @@ function MeetingRoomInner({
   }, [openLanguageSettings, captionLanguageCode]);
 
   const handleSendReaction = useCallback((emoji: string) => {
+    if (!reactionsAllowed) return;
+
     const newReaction: FloatingReaction = {
       id: Date.now(),
       emoji,
@@ -662,7 +767,7 @@ function MeetingRoomInner({
 
     const payload = JSON.stringify({ emoji, senderName: displayName });
     void sendReactionData(new TextEncoder().encode(payload), { reliable: true });
-  }, [displayName, sendReactionData]);
+  }, [reactionsAllowed, displayName, sendReactionData]);
 
   const leaveMeeting = useCallback(() => {
     room.disconnect();
@@ -689,12 +794,31 @@ function MeetingRoomInner({
   const toggleChat = useCallback(() => {
     setIsChatOpen((v) => !v);
     setIsParticipantsOpen(false);
+    setIsHostControlsOpen(false);
   }, []);
 
   const toggleParticipants = useCallback(() => {
     setIsParticipantsOpen((v) => !v);
     setIsChatOpen(false);
+    setIsHostControlsOpen(false);
   }, []);
+
+  const toggleHostControls = useCallback(() => {
+    setIsHostControlsOpen((v) => !v);
+    setIsChatOpen(false);
+    setIsParticipantsOpen(false);
+  }, []);
+
+  const handleHostControlsUpdate = useCallback((next: Partial<RoomMetadata>) => {
+    if (next.screenShareEnabled !== undefined) setRoomScreenShareEnabled(next.screenShareEnabled);
+    if (next.reactionsEnabled !== undefined) setRoomReactionsEnabled(next.reactionsEnabled);
+    if (next.micEnabled !== undefined) setRoomMicEnabled(next.micEnabled);
+    if (next.cameraEnabled !== undefined) setRoomCameraEnabled(next.cameraEnabled);
+    if (next.chatEnabled !== undefined) setRoomChatEnabled(next.chatEnabled);
+    if (next.hostJoinFirst !== undefined) setHostJoinFirst(next.hostJoinFirst);
+    if (next.accessType !== undefined) setAccessType(next.accessType);
+    void updateRoomMetadata(next);
+  }, [updateRoomMetadata]);
 
   const admitWaitingParticipant = useCallback(async (userId: number, admit: boolean) => {
     await meetingService.admitParticipant(meetingCode, userId, admit);
@@ -748,6 +872,18 @@ function MeetingRoomInner({
         ))}
       </div>
 
+      <MeetingTopBar
+        time={time}
+        meetingCode={meetingCode}
+        title={meetingDetail?.title || "Meeting"}
+        participantCount={livekitParticipants.length}
+        onParticipantsClick={toggleParticipants}
+        isHost={Boolean(isHost)}
+        waitingParticipants={waitingParticipants}
+        onAdmitParticipant={admitWaitingParticipant}
+        raisedHands={raisedHands}
+      />
+
       <div className={styles["main-content"]}>
         <MeetingStage
           isDimmed={Boolean(isDimmed)}
@@ -755,6 +891,7 @@ function MeetingRoomInner({
           isCaptionsOpen={isCaptionsOpen}
           captionsPanelRef={captionsPanelRef}
           spotlightIdentity={spotlightIdentity}
+          participants={participants}
         />
 
         <MeetingSidebar
@@ -782,19 +919,35 @@ function MeetingRoomInner({
           chatEnabled={chatEnabled}
           onToggleChatEnabled={(enabled: boolean) => updateRoomMetadata({ chatEnabled: enabled })}
         />
+
+        {isHost && (
+          <HostControlsSidebar
+            isOpen={isHostControlsOpen}
+            onClose={() => setIsHostControlsOpen(false)}
+            screenShareEnabled={roomScreenShareEnabled}
+            reactionsEnabled={roomReactionsEnabled}
+            micEnabled={roomMicEnabled}
+            cameraEnabled={roomCameraEnabled}
+            chatEnabled={chatEnabled}
+            hostJoinFirst={hostJoinFirst}
+            accessType={accessType}
+            onUpdate={handleHostControlsUpdate}
+          />
+        )}
       </div>
 
       <MeetingControlBar
-        time={time}
         meetingCode={meetingCode}
         isMicOn={isMicrophoneEnabled}
         toggleMic={toggleMic}
-        isMicLocked={isForcedMuted}
+        isMicLocked={isForcedMuted || !micAllowed}
         isCamOn={isCameraEnabled}
         toggleCam={toggleCam}
+        isCamLocked={!cameraAllowed}
         isScreenSharing={isScreenShareEnabled}
         toggleScreenShare={toggleScreenShare}
-        canShareScreen={screenShareEnabled}
+        canShareScreen={screenShareAllowed}
+        canReact={reactionsAllowed}
         isHandRaised={isHandRaised}
         setIsHandRaised={toggleHandRaise}
         isReactionsOpen={isReactionsOpen}
@@ -819,6 +972,8 @@ function MeetingRoomInner({
         toggleParticipants={toggleParticipants}
         isChatOpen={isChatOpen}
         toggleChat={toggleChat}
+        isHostControlsOpen={isHostControlsOpen}
+        toggleHostControls={toggleHostControls}
         chatEnabled={chatEnabled}
         endMeeting={endMeetingForAll}
         leaveMeeting={leaveMeeting}
@@ -860,66 +1015,35 @@ export default function MeetingRoom() {
   const meetingCode = code || "";
   const initialMicOn = routeState.micOn ?? false;
   const initialCamOn = routeState.camOn ?? false;
-  const displayName = routeState.userName || "You";
+
+  const livekitUrl = routeState.livekitUrl ?? "";
+  const livekitToken = routeState.livekitToken ?? "";
+  const isHost = routeState.isHost ?? false;
+  const signLanguageCode = routeState.signLanguageCode ?? null;
+  const captionLanguageCode = routeState.captionLanguageCode ?? null;
 
   const [bootstrapState, setBootstrapState] = useState<MeetingBootstrapState>("initializing");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [livekitUrl, setLivekitUrl] = useState(routeState.livekitUrl ?? "");
-  const [livekitToken, setLivekitToken] = useState(routeState.livekitToken ?? "");
-  const [isHost, setIsHost] = useState(routeState.isHost ?? false);
-  const [signLanguageCode, setSignLanguageCode] = useState(routeState.signLanguageCode ?? null);
-  const [captionLanguageCode, setCaptionLanguageCode] = useState(routeState.captionLanguageCode ?? null);
   const [redirectCountdown, setRedirectCountdown] = useState(3);
   const hasConnectedRef = useRef(false);
 
   useEffect(() => {
-    let active = true;
+    if (!meetingCode) {
+      setErrorMsg("Meeting code is missing.");
+      setBootstrapState("error");
+      return;
+    }
 
-    const bootstrap = async () => {
-      if (!meetingCode) {
-        setErrorMsg("Meeting code is missing.");
-        setBootstrapState("error");
-        return;
-      }
+    // A page refresh or direct navigation to /meeting/:code loses the LiveKit
+    // token held in route state. Send the user back through the greenroom to
+    // re-acquire a token and reconfigure their mic/camera before joining.
+    if (!routeState.livekitToken || !routeState.livekitUrl) {
+      navigate(`/join/${meetingCode}`, { replace: true });
+      return;
+    }
 
-      if (routeState.livekitToken && routeState.livekitUrl) {
-        setBootstrapState("ready");
-        return;
-      }
-
-      try {
-        const tokenData = await livekitService.getToken(meetingCode);
-        if (!active) return;
-
-        if (tokenData.status !== "JOINED" || !tokenData.token || !tokenData.url) {
-          setErrorMsg(
-            tokenData.status === "WAITING"
-              ? "You are still waiting for the host to admit you."
-              : "You cannot join this meeting.",
-          );
-          setBootstrapState("error");
-          return;
-        }
-
-        setLivekitToken(tokenData.token);
-        setLivekitUrl(tokenData.url);
-        setIsHost(tokenData.isHost);
-        setSignLanguageCode(tokenData.signLanguageCode ?? null);
-        setCaptionLanguageCode(tokenData.captionLanguageCode ?? null);
-        setBootstrapState("ready");
-      } catch (error) {
-        if (!active) return;
-        console.error("Failed to initialize meeting room:", error);
-        setErrorMsg((error as Error).message || "Failed to join meeting.");
-        setBootstrapState("error");
-      }
-    };
-
-    void bootstrap();
-    return () => {
-      active = false;
-    };
-  }, [meetingCode, routeState.livekitToken, routeState.livekitUrl]);
+    setBootstrapState("ready");
+  }, [meetingCode, navigate, routeState.livekitToken, routeState.livekitUrl]);
 
   useEffect(() => {
     if (bootstrapState !== "ended") return;
@@ -1017,7 +1141,6 @@ export default function MeetingRoom() {
     >
       <MeetingRoomInner
         meetingCode={meetingCode}
-        routeDisplayName={displayName}
         tokenIsHost={isHost}
         initialSignLanguageCode={signLanguageCode}
         initialCaptionLanguageCode={captionLanguageCode}

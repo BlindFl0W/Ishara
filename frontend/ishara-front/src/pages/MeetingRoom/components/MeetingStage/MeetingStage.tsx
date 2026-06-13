@@ -2,7 +2,6 @@ import React, { useMemo } from "react";
 import { isTrackReference } from "@livekit/components-core";
 import {
   CarouselLayout,
-  FocusLayout,
   FocusLayoutContainer,
   GridLayout,
   useTracks,
@@ -10,8 +9,8 @@ import {
 import { Track } from "livekit-client";
 import styles from "./MeetingStage.module.css";
 import VideoTile from "./VideoTile";
-import { Raise_Hand_SVG } from "../MeetingIcons";
-import { parseParticipantMetadata } from "../../../../utils/livekitMetadata";
+import { TileInfoContext, type GetTileInfo } from "./TileInfoContext";
+import type { MeetingParticipantResponse } from "../../../../types/meeting.types";
 
 interface MeetingStageProps {
   isDimmed: boolean;
@@ -19,6 +18,7 @@ interface MeetingStageProps {
   isCaptionsOpen: boolean;
   captionsPanelRef: React.RefObject<HTMLDivElement | null>;
   spotlightIdentity?: string;
+  participants: MeetingParticipantResponse[];
 }
 
 export default function MeetingStage({
@@ -27,12 +27,23 @@ export default function MeetingStage({
   isCaptionsOpen,
   captionsPanelRef,
   spotlightIdentity,
+  participants,
 }: MeetingStageProps) {
   const cameraTracks = useTracks(
     [{ source: Track.Source.Camera, withPlaceholder: true }],
     { onlySubscribed: false },
   );
   const screenShareTracks = useTracks([Track.Source.ScreenShare], { onlySubscribed: false });
+
+  const getTileInfo = useMemo<GetTileInfo>(() => (identity: string) => {
+    const dbParticipant = participants.find((p) =>
+      p.livekitIdentity === identity || p.user.id === Number(identity)
+    );
+    return {
+      name: dbParticipant?.user.name ?? "",
+      avatarUrl: dbParticipant?.user.avatarUrl ?? null,
+    };
+  }, [participants]);
 
   const focusedTrack = useMemo(() => {
     const screenShare = screenShareTracks.find((track) => (
@@ -49,52 +60,48 @@ export default function MeetingStage({
     ? cameraTracks.filter((track) => track.participant.identity !== focusedTrack.participant.identity)
     : cameraTracks;
 
-  const focusedHandRaised = parseParticipantMetadata(focusedTrack?.participant.metadata).handRaised ?? false;
+  const focusedIsScreenShare = focusedTrack?.source === Track.Source.ScreenShare;
 
   return (
-    <div className={`${styles["video-stage"]} ${isDimmed ? styles.dimmed : ""}`}>
-      {focusedTrack ? (
-        <FocusLayoutContainer className={styles["focus-layout"]}>
-          <CarouselLayout
-            tracks={gridTracks}
-            orientation="vertical"
-            className={styles["carousel-layout"]}
-          >
-            <VideoTile />
-          </CarouselLayout>
-          <div className={styles["focus-shell"]}>
-            <FocusLayout
-              trackRef={focusedTrack}
-              className={styles["focus-tile"]}
-            />
-            <div className={`${styles["badge-hand-raised"]} ${focusedHandRaised ? styles.visible : ""}`}>
-              {Raise_Hand_SVG}
+    <TileInfoContext.Provider value={getTileInfo}>
+      <div className={`${styles["video-stage"]} ${isDimmed ? styles.dimmed : ""}`}>
+        {focusedTrack ? (
+          <FocusLayoutContainer className={styles["focus-layout"]}>
+            <CarouselLayout
+              tracks={gridTracks}
+              orientation="vertical"
+              className={styles["carousel-layout"]}
+            >
+              <VideoTile />
+            </CarouselLayout>
+            <div className={styles["focus-shell"]}>
+              <VideoTile trackRef={focusedTrack} isScreenSharePlayer={focusedIsScreenShare} />
             </div>
-          </div>
-        </FocusLayoutContainer>
-      ) : (
-        <GridLayout tracks={cameraTracks} className={styles["grid-layout"]}>
-          <VideoTile />
-        </GridLayout>
-      )}
+          </FocusLayoutContainer>
+        ) : (
+          <GridLayout tracks={cameraTracks} className={styles["grid-layout"]}>
+            <VideoTile />
+          </GridLayout>
+        )}
 
-      <div
-        className={`${styles["captions-section"]} ${isCaptionsOpen && styles.active}`}
-        id="captionsPanel"
-        ref={captionsPanelRef}
-      >
-        <div className={`${styles["message-row"]} ${styles.local}`}>
-          <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
-            {displayName.charAt(0).toUpperCase()}
-          </div>
-          <div className={styles["message-content"]}>
-            <span className={styles["sender-name"]}>System</span>
-            <div className={styles["message-text"]}>
-              Live captions will appear here when participants speak.
+        <div
+          className={`${styles["captions-section"]} ${isCaptionsOpen && styles.active}`}
+          id="captionsPanel"
+          ref={captionsPanelRef}
+        >
+          <div className={`${styles["message-row"]} ${styles.local}`}>
+            <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
+              {displayName.charAt(0).toUpperCase()}
+            </div>
+            <div className={styles["message-content"]}>
+              <span className={styles["sender-name"]}>System</span>
+              <div className={styles["message-text"]}>
+                Live captions will appear here when participants speak.
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </TileInfoContext.Provider>
   );
 }

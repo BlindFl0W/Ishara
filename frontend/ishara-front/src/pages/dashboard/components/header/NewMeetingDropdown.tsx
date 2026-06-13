@@ -16,6 +16,7 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdMeetingCode, setCreatedMeetingCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -43,6 +44,7 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
   const handleLaterMeetingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setErrorMessage(null);
     try {
       const res = await meetingService.createLaterMeeting({
         title: title.trim() || undefined,
@@ -50,8 +52,9 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
       });
       setCreatedMeetingCode(res.meetingCode);
       onMeetingCreated?.();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to create later meeting', err);
+      setErrorMessage(err.response?.data?.message || err.message || 'Failed to create meeting. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -64,6 +67,7 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
     setTitle('');
     setDescription('');
     setCopied(false);
+    setErrorMessage(null);
   };
 
   const copyToClipboard = () => {
@@ -145,6 +149,11 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
                 </div>
               ) : (
                 <form onSubmit={handleLaterMeetingSubmit}>
+                  {errorMessage && (
+                    <div style={{ color: '#ef4444', fontSize: '0.875rem', marginBottom: '1rem', padding: '0.5rem', background: 'rgba(239, 68, 68, 0.1)', borderRadius: '0.25rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+                      {errorMessage}
+                    </div>
+                  )}
                   <div className={styles.formGroup}>
                     <label>Meeting Title <span style={{ color: 'var(--text-muted)', fontWeight: 400, fontSize: '12px' }}>(Optional)</span></label>
                     <input 

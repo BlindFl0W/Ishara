@@ -56,10 +56,10 @@ const Meetings = ({ userName, currentUserId, refreshKey }: MeetingsProps) => {
     }
   };
 
-  const liveMeetings = meetings.filter(m => m.status === 'ACTIVE' && m.host.id !== currentUserId);
+  const liveMeetings = meetings.filter(m => m.status === 'ACTIVE');
   const readyMeetings = meetings.filter(m => m.status === 'READY');
   const scheduledMeetings = meetings.filter(m => m.status === 'SCHEDULED');
-  const hostedMeetings = meetings.filter(m => m.host.id === currentUserId && (m.status === 'ACTIVE' || m.status === 'ENDED'));
+  const hostedMeetings = meetings.filter(m => m.host.id === currentUserId && m.status === 'ENDED');
   const latestMeetings = meetings.filter(m => m.status === 'ENDED' && m.host.id !== currentUserId).slice(0, 10);
 
   const Section = ({ title, data, iconClass }: { title: string, data: MeetingResponse[], iconClass: string }) => {

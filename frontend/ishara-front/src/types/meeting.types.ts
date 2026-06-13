@@ -4,13 +4,15 @@ export type MeetingEventType =
   | "CHAT_MESSAGE"
   | "PARTICIPANT_WAITING"
   | "PARTICIPANT_ADMITTED"
-  | "PARTICIPANT_DENIED";
+  | "PARTICIPANT_DENIED"
+  | "MEETING_ENDED";
 
 export const MeetingEventType = {
   CHAT_MESSAGE: "CHAT_MESSAGE" as MeetingEventType,
   PARTICIPANT_WAITING: "PARTICIPANT_WAITING" as MeetingEventType,
   PARTICIPANT_ADMITTED: "PARTICIPANT_ADMITTED" as MeetingEventType,
   PARTICIPANT_DENIED: "PARTICIPANT_DENIED" as MeetingEventType,
+  MEETING_ENDED: "MEETING_ENDED" as MeetingEventType,
 };
 
 export type MeetingStatus = "READY" | "SCHEDULED" | "ACTIVE" | "ENDED" | "CANCELED";
@@ -63,6 +65,13 @@ export interface ChatMessageResponse {
   senderName: string;
   message: string;
   sentAt: string;
+}
+
+/** A participant who currently has their hand raised (UI view model). */
+export interface RaisedHand {
+  identity: string;
+  name: string;
+  avatarUrl: string | null;
 }
 
 export interface LiveKitTokenResponse {

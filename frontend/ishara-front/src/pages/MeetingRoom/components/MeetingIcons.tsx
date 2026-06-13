@@ -469,6 +469,31 @@ export const Send_MSG_SVG = (
   </svg>
 );
 
+export const HostControls_SVG = (
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 20 20"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <path
+      d="M10 1.667 16.667 4.167V8.333C16.667 12.125 13.958 15.625 10 16.667 6.042 15.625 3.333 12.125 3.333 8.333V4.167L10 1.667Z"
+      stroke="#FAFBFC"
+      strokeWidth="1.33333"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M7.5 9.583 9.167 11.25 12.5 7.917"
+      stroke="#FAFBFC"
+      strokeWidth="1.33333"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 export const Close_ICON = (
   <svg
     width="20"

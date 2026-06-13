@@ -13,20 +13,22 @@ import {
   MoreOptionsIcon,
   Participants_SVG,
   Chat_SVG,
+  HostControls_SVG,
   EndCallIcon,
 } from "../MeetingIcons";
 
 interface MeetingControlBarProps {
-  time: string;
   meetingCode: string;
   isMicOn: boolean;
   toggleMic: () => void;
   isMicLocked?: boolean;
   isCamOn: boolean;
   toggleCam: () => void;
+  isCamLocked?: boolean;
   isScreenSharing: boolean;
   toggleScreenShare: () => void;
   canShareScreen?: boolean;
+  canReact?: boolean;
   isHandRaised: boolean;
   setIsHandRaised: (v: boolean) => void;
   isReactionsOpen: boolean;
@@ -42,6 +44,8 @@ interface MeetingControlBarProps {
   toggleParticipants: () => void;
   isChatOpen: boolean;
   toggleChat: () => void;
+  isHostControlsOpen: boolean;
+  toggleHostControls: () => void;
   chatEnabled?: boolean;
   endMeeting: () => void;
   leaveMeeting: () => void;
@@ -57,16 +61,17 @@ interface MeetingControlBarProps {
 }
 
 export default function MeetingControlBar({
-  time,
   meetingCode,
   isMicOn,
   toggleMic,
   isMicLocked = false,
   isCamOn,
   toggleCam,
+  isCamLocked = false,
   isScreenSharing,
   toggleScreenShare,
   canShareScreen = true,
+  canReact = true,
   isHandRaised,
   setIsHandRaised,
   isReactionsOpen,
@@ -82,6 +87,8 @@ export default function MeetingControlBar({
   toggleParticipants,
   isChatOpen,
   toggleChat,
+  isHostControlsOpen,
+  toggleHostControls,
   endMeeting,
   leaveMeeting,
   isHost,
@@ -122,28 +129,12 @@ export default function MeetingControlBar({
 
   return (
     <div className={styles["control-bar"]}>
-      <div className={styles["meeting-info"]}>
-        <span id="clock" className={styles["time"]}>{time}</span>
-        <span className={styles["divider"]}>|</span>
-        <div className={styles["meeting-code-container"]}>
-          {meetingCode}
-          <button
-            className={styles["btn-copy"]}
-            onClick={handleCopyCode}
-            data-tooltip={copied ? "Copied!" : "Copy Code"}
-            aria-label="Copy meeting code"
-          >
-            <i className={`fa-regular ${copied ? "fa-circle-check" : "fa-copy"}`}></i>
-          </button>
-        </div>
-      </div>
-
       <div className={styles["controls-center"]}>
         {/* MIC */}
         <button
           className={`${styles["btn-icon"]} ${isMicOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
             }`}
-          data-tooltip={isMicOn ? "Mute" : "Unmute"}
+          data-tooltip={isMicLocked ? "Mic disabled by the host" : isMicOn ? "Mute" : "Unmute"}
           onClick={toggleMic}
           disabled={isMicLocked}
         >
@@ -154,8 +145,9 @@ export default function MeetingControlBar({
         <button
           className={`${styles["btn-icon"]} ${isCamOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
             }`}
-          data-tooltip={isCamOn ? "Close Camera" : "Open Camera"}
+          data-tooltip={isCamLocked ? "Camera disabled by host" : isCamOn ? "Close Camera" : "Open Camera"}
           onClick={toggleCam}
+          disabled={isCamLocked}
         >
           {isCamOn ? CAM_ON_SVG : CAM_OFF_SVG}
         </button>
@@ -164,7 +156,7 @@ export default function MeetingControlBar({
         <button
           className={`${styles["btn-icon"]} ${styles["share-screen"]} ${styles["desktop-only"]} ${isScreenSharing && styles.clicked
             }`}
-          data-tooltip={isScreenSharing ? "Stop Sharing" : "Share Screen"}
+          data-tooltip={!canShareScreen ? "Share screen is disabled by the host" : isScreenSharing ? "Stop Sharing" : "Share Screen"}
           onClick={toggleScreenShare}
           disabled={!canShareScreen}
         >
@@ -185,14 +177,15 @@ export default function MeetingControlBar({
           <button
             className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${isReactionsOpen && styles.clicked
               }`}
-            data-tooltip="Reactions"
+            data-tooltip={canReact ? "Reactions" : "Reactions disabled by host"}
             onClick={() => setIsReactionsOpen(!isReactionsOpen)}
+            disabled={!canReact}
           >
             {Reactions_SVG}
           </button>
 
           {/* Reactions Popup Menu */}
-          {isReactionsOpen && (
+          {isReactionsOpen && canReact && (
             <div className={styles["reactions-menu"]}>
               {emojis.map((emoji) => (
                 <button
@@ -323,6 +316,7 @@ export default function MeetingControlBar({
                   e.stopPropagation(); // Prevent menu close
                   setIsReactionsOpen(true);
                 }}
+                disabled={!canReact}
               >
                 {Reactions_SVG}
                 <span>Reactions</span>
@@ -361,6 +355,20 @@ export default function MeetingControlBar({
               {Chat_SVG}
               <span>Chat</span>
             </button>
+
+            {isHost && (
+              <button
+                className={`${styles["menu-item"]} ${isHostControlsOpen && styles.clicked
+                  }`}
+                onClick={() => {
+                  toggleHostControls();
+                  closeMenu();
+                }}
+              >
+                {HostControls_SVG}
+                <span>Host Controls</span>
+              </button>
+            )}
 
             <div
               className={`${styles["hr-separator"]} ${styles["width-600"]}`}
@@ -428,15 +436,6 @@ export default function MeetingControlBar({
 
       <div className={styles["controls-right"]}>
         <button
-          className={`${styles["btn-icon"]} ${isParticipantsOpen ? styles.clicked : ""
-            }`}
-          data-tooltip="Participants"
-          onClick={() => toggleParticipants()}
-        >
-          {Participants_SVG}
-        </button>
-
-        <button
           className={`${styles["btn-icon"]} ${isChatOpen ? styles.clicked : ""
             }`}
           id="chatBtn"
@@ -445,6 +444,17 @@ export default function MeetingControlBar({
         >
           {Chat_SVG}
         </button>
+
+        {isHost && (
+          <button
+            className={`${styles["btn-icon"]} ${isHostControlsOpen ? styles.clicked : ""
+              }`}
+            data-tooltip="Host Controls"
+            onClick={() => toggleHostControls()}
+          >
+            {HostControls_SVG}
+          </button>
+        )}
       </div>
     </div>
   );
