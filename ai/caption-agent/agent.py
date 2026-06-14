@@ -63,9 +63,7 @@ async def _caption_track(
     except Exception:  # noqa: BLE001 - log and stop captioning this track
         logger.exception("captioning stopped for track %s", track.sid)
     finally:
-        aclose = getattr(audio_stream, "aclose", None)
-        if aclose is not None:
-            await aclose()
+        await audio_stream.aclose()
 
 
 async def _forward_caption(
@@ -98,16 +96,40 @@ async def entrypoint(ctx: JobContext) -> None:
         "caption agent joined room %s (backend=%s)", ctx.room.name, CONFIG.asr_backend
     )
 
+    # track_sid -> running captioning task: dedupes starts and enables teardown.
+    captioning: dict[str, asyncio.Task] = {}
+
+    def start_captioning(track: rtc.Track, participant: rtc.RemoteParticipant) -> None:
+        if track.kind != rtc.TrackKind.KIND_AUDIO or track.sid in captioning:
+            return
+        task = asyncio.create_task(_caption_track(ctx, participant, track))
+        captioning[track.sid] = task
+        task.add_done_callback(lambda _t, sid=track.sid: captioning.pop(sid, None))
+
+    def stop_captioning(track_sid: str) -> None:
+        task = captioning.get(track_sid)
+        if task is not None:
+            task.cancel()
+
     @ctx.room.on("track_subscribed")
     def on_track_subscribed(track, publication, participant):  # noqa: ANN001
-        if track.kind == rtc.TrackKind.KIND_AUDIO:
-            asyncio.create_task(_caption_track(ctx, participant, track))
+        start_captioning(track, participant)
 
-    # Cover audio tracks already subscribed before the handler attached.
+    @ctx.room.on("track_unsubscribed")
+    def on_track_unsubscribed(track, publication, participant):  # noqa: ANN001
+        stop_captioning(track.sid)
+
+    @ctx.room.on("participant_disconnected")
+    def on_participant_disconnected(participant):  # noqa: ANN001
+        for pub in participant.track_publications.values():
+            stop_captioning(pub.sid)
+
+    # Cover audio tracks already subscribed before the handlers attached
+    # (start_captioning dedupes against any track_subscribed events for the same sid).
     for participant in ctx.room.remote_participants.values():
         for pub in participant.track_publications.values():
-            if pub.track is not None and pub.kind == rtc.TrackKind.KIND_AUDIO:
-                asyncio.create_task(_caption_track(ctx, participant, pub.track))
+            if pub.track is not None:
+                start_captioning(pub.track, participant)
 
 
 if __name__ == "__main__":
