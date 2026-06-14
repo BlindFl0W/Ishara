@@ -5,12 +5,14 @@ import {
   FocusLayoutContainer,
   GridLayout,
   useTracks,
+  useTranscriptions,
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import styles from "./MeetingStage.module.css";
 import VideoTile from "./VideoTile";
 import { TileInfoContext, type GetTileInfo } from "./TileInfoContext";
 import type { MeetingParticipantResponse } from "../../../../types/meeting.types";
+import { mapTranscriptions } from "../../../../utils/captionSegments";
 
 interface MeetingStageProps {
   isDimmed: boolean;
@@ -44,6 +46,12 @@ export default function MeetingStage({
       avatarUrl: dbParticipant?.user.avatarUrl ?? null,
     };
   }, [participants]);
+
+  const transcriptions = useTranscriptions();
+  const captionSegments = mapTranscriptions(
+    transcriptions,
+    (identity) => getTileInfo(identity).name,
+  );
 
   const focusedTrack = useMemo(() => {
     const screenShare = screenShareTracks.find((track) => (
@@ -89,17 +97,29 @@ export default function MeetingStage({
           id="captionsPanel"
           ref={captionsPanelRef}
         >
-          <div className={`${styles["message-row"]} ${styles.local}`}>
-            <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
-              {displayName.charAt(0).toUpperCase()}
-            </div>
-            <div className={styles["message-content"]}>
-              <span className={styles["sender-name"]}>System</span>
-              <div className={styles["message-text"]}>
-                Live captions will appear here when participants speak.
+          {captionSegments.length === 0 ? (
+            <div className={`${styles["message-row"]} ${styles.local}`}>
+              <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
+                {displayName.charAt(0).toUpperCase()}
+              </div>
+              <div className={styles["message-content"]}>
+                <span className={styles["sender-name"]}>System</span>
+                <div className={styles["message-text"]}>
+                  Live captions will appear here when participants speak.
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            captionSegments.map((seg) => (
+              <div key={seg.id} className={`${styles["message-row"]} ${styles.remote}`}>
+                <div className={styles.avatar}>{seg.speakerName.charAt(0).toUpperCase()}</div>
+                <div className={styles["message-content"]}>
+                  <span className={styles["sender-name"]}>{seg.speakerName}</span>
+                  <div className={styles["message-text"]}>{seg.text}</div>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </TileInfoContext.Provider>
