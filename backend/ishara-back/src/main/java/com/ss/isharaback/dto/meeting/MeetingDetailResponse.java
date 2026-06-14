@@ -36,4 +36,9 @@ public class MeetingDetailResponse {
     private List<RecordingResponse> recordings;
     private List<SummaryResponse> summaries;
     private List<ChatMessageResponse> chatMessages;
+    /**
+     * True when the current user's most recent participant row is ADMITTED and not kicked,
+     * i.e. they can re-enter without knocking — drives the green-room "Rejoin" CTA.
+     */
+    private boolean currentUserAdmitted;
 }

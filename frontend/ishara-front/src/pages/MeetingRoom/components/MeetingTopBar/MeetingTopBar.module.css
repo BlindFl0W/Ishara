@@ -130,6 +130,52 @@
   text-align: center;
 }
 
+/* Participants button hosts the waiting-room dropdown (host only) */
+.participants-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* Small accent count of waiting knockers, overlaid on the participants button */
+.waiting-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: #4ade80;
+  color: #06280f;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.14);
+  animation: waitingBadgeSlideIn 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* "Show all (N)" link in the dropdown when more than 2 are waiting */
+.waiting-show-all {
+  margin: 6px 6px 2px;
+  padding: 7px 10px;
+  border: 1px solid var(--g-700);
+  border-radius: 6px;
+  background: var(--g-900);
+  color: var(--g-200);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.waiting-show-all:hover {
+  background: var(--g-800-hover);
+  border-color: var(--g-600);
+}
+
 /* --- Hand-raise badge (everyone) --- */
 .hand-badge-wrapper {
   position: relative;

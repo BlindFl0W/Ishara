@@ -78,7 +78,7 @@ export default function MeetingSidebar({
 
   const participantRows = liveParticipants.map((lkp) => {
     const dbParticipant = participants.find((p) =>
-      p.livekitIdentity === lkp.identity || p.user.id === Number(lkp.identity)
+      p.user.id === Number(lkp.identity)
     );
     return { lkp, dbParticipant };
   });

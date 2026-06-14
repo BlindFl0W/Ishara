@@ -3,7 +3,9 @@ package com.ss.isharaback.controller;
 import com.ss.isharaback.model.Meeting;
 import com.ss.isharaback.model.MeetingParticipant;
 import com.ss.isharaback.model.enums.MeetingStatus;
-import com.ss.isharaback.service.MeetingService;
+import com.ss.isharaback.service.meeting.MeetingAccess;
+import com.ss.isharaback.service.meeting.MeetingLifecycleService;
+import com.ss.isharaback.service.meeting.MeetingParticipantService;
 import io.livekit.server.WebhookReceiver;
 import livekit.LivekitWebhook.WebhookEvent;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +33,9 @@ import org.springframework.web.bind.annotation.*;
 public class LiveKitWebhookController {
 
     private final WebhookReceiver webhookReceiver;
-    private final MeetingService meetingService;
+    private final MeetingAccess meetingAccess;
+    private final MeetingLifecycleService lifecycleService;
+    private final MeetingParticipantService participantService;
 
     /**
      * Receives LiveKit webhook events.
@@ -87,7 +91,7 @@ public class LiveKitWebhookController {
      */
     private void handleRoomStarted(String meetingCode, WebhookEvent event) {
         String roomSid = event.getRoom().getSid();
-        meetingService.saveLivekitRoomSid(meetingCode, roomSid);
+        lifecycleService.saveLivekitRoomSid(meetingCode, roomSid);
         log.info("LiveKit: Room {} started (SID: {})", meetingCode, roomSid);
     }
 
@@ -107,8 +111,8 @@ public class LiveKitWebhookController {
         try {
             Long userId = Long.parseLong(userIdStr);
 
-            MeetingParticipant participant = meetingService.joinMeeting(meetingCode, userId);
-            meetingService.setLivekitParticipantInfo(participant.getId(), livekitSid, userIdStr);
+            MeetingParticipant participant = participantService.joinMeeting(meetingCode, userId);
+            participantService.setLivekitParticipantInfo(participant.getId(), livekitSid);
 
             log.info("LiveKit: User {} joined room {} (SID: {})", userId, meetingCode, livekitSid);
         } catch (NumberFormatException e) {
@@ -129,7 +133,7 @@ public class LiveKitWebhookController {
         // LiveKit provides a numeric reason code; map it to a readable string
         String disconnectReason = event.getParticipant().getDisconnectReason().name();
 
-        MeetingParticipant participant = meetingService.handleDisconnect(livekitSid, disconnectReason);
+        MeetingParticipant participant = participantService.handleDisconnect(livekitSid, disconnectReason);
         if (participant != null) {
             log.info("LiveKit: User {} left room {} (SID: {}, reason: {})",
                     participant.getUser().getId(), meetingCode, livekitSid, disconnectReason);
@@ -147,13 +151,13 @@ public class LiveKitWebhookController {
      */
     private void handleRoomFinished(String meetingCode) {
         try {
-            Meeting meeting = meetingService.getMeetingByCode(meetingCode);
+            Meeting meeting = meetingAccess.getMeetingByCode(meetingCode);
 
             // Only end if still active — prevents double-ending
             if (meeting.getStatus() == MeetingStatus.ACTIVE) {
                 // endMeeting() requires host auth via SecurityUtils, which we don't have
                 // in a webhook context. Use a dedicated method instead.
-                meetingService.endMeetingFromWebhook(meetingCode);
+                lifecycleService.endMeetingFromWebhook(meetingCode);
                 log.info("LiveKit: Room {} finished — meeting marked as ENDED", meetingCode);
             } else {
                 log.debug("LiveKit: room_finished for already-ended meeting {}", meetingCode);

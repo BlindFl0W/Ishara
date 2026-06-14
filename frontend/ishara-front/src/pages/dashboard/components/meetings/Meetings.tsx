@@ -37,13 +37,10 @@ const Meetings = ({ userName, currentUserId, refreshKey }: MeetingsProps) => {
     navigate(`/join/${code}`, { state: { userName } });
   };
 
-  const handleStartMeeting = async (code: string) => {
-    try {
-      await meetingService.startMeeting(code);
-      navigate(`/join/${code}`, { state: { userName } });
-    } catch (err) {
-      console.error('Failed to start meeting:', err);
-    }
+  const handleStartMeeting = (code: string) => {
+    // The /start call now happens inside the green room (the host's primary action there),
+    // so the host can set up mic/camera before the meeting goes live. Just route there.
+    navigate(`/join/${code}`, { state: { userName } });
   };
 
   const handleCancelMeeting = async (code: string) => {

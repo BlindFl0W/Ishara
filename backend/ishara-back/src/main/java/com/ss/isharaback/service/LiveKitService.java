@@ -7,6 +7,8 @@ import io.livekit.server.RoomAdmin;
 import io.livekit.server.RoomJoin;
 import io.livekit.server.RoomName;
 import io.livekit.server.RoomServiceClient;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,6 +35,7 @@ import java.util.List;
 public class LiveKitService {
 
     private final RoomServiceClient roomServiceClient;
+    private final ObjectMapper objectMapper;
 
     @Value("${livekit.api-key}")
     private String apiKey;
@@ -98,11 +101,27 @@ public class LiveKitService {
         return token.toJwt();
     }
 
+    /**
+     * Build the participant metadata JSON embedded in the LiveKit token.
+     * Carries the user's saved sign/caption language preferences so the meeting
+     * UI can bootstrap them without a separate lookup.
+     */
+    public String buildParticipantMetadata(String signLanguageCode, String captionLanguageCode) {
+        try {
+            return objectMapper.writeValueAsString(
+                    new ParticipantLanguageMetadata(signLanguageCode, captionLanguageCode));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Failed to build LiveKit participant metadata", e);
+        }
+    }
+
+    private record ParticipantLanguageMetadata(String signLanguageCode, String captionLanguageCode) {}
+
     // ── Room Lifecycle ────────────────────────────────────────────────────────
 
     /**
      * Returns the LiveKit WebSocket URL for the frontend to connect to.
-     * In Docker, the backend resolves "http://livekit:7880" but browsers
+     * In Docker, the backend resolves "<a href="http://livekit:7880">...</a>" but browsers
      * connect directly. In production, override via env vars.
      */
     public String getClientUrl() {
@@ -177,30 +196,6 @@ public class LiveKitService {
         } catch (Exception e) {
             log.error("Failed to update room metadata for '{}': {}", roomName, e.getMessage());
             throw new RuntimeException("Failed to update room metadata", e);
-        }
-    }
-
-    /**
-     * Read the current LiveKit room metadata JSON for a room.
-     * <p>
-     * Used server-side to consult host-controlled settings (e.g. the
-     * {@code accessType} that drives the waiting-room gate) at join time.
-     *
-     * @param roomName the LiveKit room name (= meeting code)
-     * @return the room's metadata JSON string, or {@code null} if the room does
-     *         not exist yet or the lookup fails
-     */
-    public String getRoomMetadata(String roomName) {
-        try {
-            var response = roomServiceClient.listRooms(List.of(roomName)).execute();
-            var rooms = response.body();
-            if (rooms == null || rooms.isEmpty()) {
-                return null;
-            }
-            return rooms.get(0).getMetadata();
-        } catch (Exception e) {
-            log.warn("Failed to read room metadata for '{}': {}", roomName, e.getMessage());
-            return null;
         }
     }
 }

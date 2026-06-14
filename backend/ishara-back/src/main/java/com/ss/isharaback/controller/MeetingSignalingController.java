@@ -7,7 +7,7 @@ import com.ss.isharaback.exception.ResourceNotFoundException;
 import com.ss.isharaback.mapper.MeetingMapper;
 import com.ss.isharaback.model.MeetingChat;
 import com.ss.isharaback.repository.UserRepository;
-import com.ss.isharaback.service.MeetingService;
+import com.ss.isharaback.service.meeting.MeetingChatService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
@@ -39,7 +39,7 @@ import java.util.Map;
 @Slf4j
 public class MeetingSignalingController {
 
-    private final MeetingService meetingService;
+    private final MeetingChatService chatService;
     private final MeetingMapper meetingMapper;
     private final SimpMessagingTemplate messagingTemplate;
     private final UserRepository userRepository;
@@ -59,7 +59,7 @@ public class MeetingSignalingController {
         try {
             Long userId = resolveUserId(principal, message);
 
-            MeetingChat saved = meetingService.saveChatMessage(code, userId, request.getMessage());
+            MeetingChat saved = chatService.saveChatMessage(code, userId, request.getMessage());
             ChatMessageResponse response = meetingMapper.toChatMessageResponse(saved);
 
             messagingTemplate.convertAndSend("/topic/meeting/" + code + "/chat", response);

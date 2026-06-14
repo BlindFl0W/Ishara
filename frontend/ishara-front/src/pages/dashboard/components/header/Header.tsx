@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import styles from "./header.module.css";
 import { useNavigate } from "react-router-dom";
 import NewMeetingDropdown from "./NewMeetingDropdown.tsx";
+import { markFreshMeetingNavigation } from "../../../../utils/meetingNavigation";
 
 interface HeaderProps {
   userName: string;
@@ -47,7 +48,12 @@ const Header = ({ userName, onMeetingCreated }: HeaderProps) => {
       <div className={styles['header-actions']}>
         <NewMeetingDropdown 
           onMeetingCreated={onMeetingCreated}
-          onJoinInstant={(code, token, url) => navigate(`/meeting/${code}`, { state: { livekitToken: token, livekitUrl: url, isHost: true } })}
+          onJoinInstant={(code, token, url) => {
+            // Instant meetings skip the green room — mark this as a fresh in-app join so
+            // MeetingRoom doesn't treat it as a reload and bounce it back to the lobby.
+            markFreshMeetingNavigation(code);
+            navigate(`/meeting/${code}`, { state: { livekitToken: token, livekitUrl: url, isHost: true } });
+          }}
           triggerButtonClassName={`${styles.btn} ${styles['btn--primary']}`}
         />
 

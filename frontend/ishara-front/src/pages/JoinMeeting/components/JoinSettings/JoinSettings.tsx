@@ -1,9 +1,19 @@
 import styles from "./JoinSettings.module.css";
 
-export type JoinStatus = "idle" | "joining" | "waiting" | "denied" | "error";
+export type JoinStatus =
+  | "idle"
+  | "joining"
+  | "waiting"
+  | "waiting_for_host"
+  | "denied"
+  | "ended"
+  | "blocked"
+  | "error";
 
 interface JoinSettingsProps {
   isJoinDisabled: boolean;
+  isHost: boolean;
+  isRejoin: boolean;
   joinStatus: JoinStatus;
   statusMessage: string | null;
   onJoin: () => void;
@@ -11,17 +21,24 @@ interface JoinSettingsProps {
 
 const JoinSettings = ({
   isJoinDisabled,
+  isHost,
+  isRejoin,
   joinStatus,
   statusMessage,
   onJoin,
 }: JoinSettingsProps) => {
-  const isBusy = joinStatus === "joining" || joinStatus === "waiting";
-  const buttonLabel =
-    joinStatus === "joining"
-      ? "Joining..."
-      : joinStatus === "waiting"
-        ? "Waiting for host"
-        : "Join Now";
+  const isBusy = joinStatus === "joining";
+  const buttonLabel = isRejoin
+    ? isBusy
+      ? "Rejoining..."
+      : "Rejoin"
+    : isBusy
+      ? isHost
+        ? "Starting..."
+        : "Joining..."
+      : isHost
+        ? "Start meeting"
+        : "Ask to join";
 
   return (
     <div className={styles["join-options-card"]}>

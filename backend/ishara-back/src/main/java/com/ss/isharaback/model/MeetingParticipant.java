@@ -31,7 +31,6 @@ public class MeetingParticipant {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-
     @Enumerated(EnumType.STRING)
     @Column(name = "role", length = 20)
     @Builder.Default
@@ -52,14 +51,6 @@ public class MeetingParticipant {
      */
     @Column(name = "livekit_participant_sid", length = 100)
     private String livekitParticipantSid;
-
-    /**
-     * The LiveKit participant identity string (= userId as String).
-     * Stored explicitly so we can look up participants by identity in webhook handlers
-     * and host management APIs without relying on the numeric userId format.
-     */
-    @Column(name = "livekit_identity", length = 100)
-    private String livekitIdentity;
 
     /**
      * Why the participant disconnected from the LiveKit room.

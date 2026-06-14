@@ -5,7 +5,9 @@ export type MeetingEventType =
   | "PARTICIPANT_WAITING"
   | "PARTICIPANT_ADMITTED"
   | "PARTICIPANT_DENIED"
-  | "MEETING_ENDED";
+  | "MEETING_ENDED"
+  | "MEETING_STARTED"
+  | "KNOCK_CANCELED";
 
 export const MeetingEventType = {
   CHAT_MESSAGE: "CHAT_MESSAGE" as MeetingEventType,
@@ -13,6 +15,8 @@ export const MeetingEventType = {
   PARTICIPANT_ADMITTED: "PARTICIPANT_ADMITTED" as MeetingEventType,
   PARTICIPANT_DENIED: "PARTICIPANT_DENIED" as MeetingEventType,
   MEETING_ENDED: "MEETING_ENDED" as MeetingEventType,
+  MEETING_STARTED: "MEETING_STARTED" as MeetingEventType,
+  KNOCK_CANCELED: "KNOCK_CANCELED" as MeetingEventType,
 };
 
 export type MeetingStatus = "READY" | "SCHEDULED" | "ACTIVE" | "ENDED" | "CANCELED";
@@ -23,7 +27,7 @@ export type ParticipantRole = "HOST" | "PARTICIPANT" | "INTERPRETER";
 
 export type WaitingRoomStatus = "PENDING" | "ADMITTED" | "DENIED";
 
-export type LiveKitTokenStatus = "WAITING" | "JOINED" | "DENIED";
+export type KnockStatus = "JOINED" | "WAITING" | "WAITING_FOR_HOST" | "ENDED" | "BLOCKED";
 
 // REST Response types
 export interface InstantMeetingCreatedResponse {
@@ -35,6 +39,8 @@ export interface InstantMeetingCreatedResponse {
   joinUrl: string;
   livekitToken: string;
   livekitUrl: string;
+  signLanguageCode?: string | null;
+  captionLanguageCode?: string | null;
 }
 
 export interface MeetingCreatedResponse {
@@ -53,7 +59,6 @@ export interface MeetingParticipantResponse {
   role: ParticipantRole;
   joinedAt: string;
   leftAt: string | null;
-  livekitIdentity: string | null;
   livekitParticipantSid: string | null;
   disconnectReason: string | null;
   waitingRoomStatus: WaitingRoomStatus;
@@ -74,13 +79,15 @@ export interface RaisedHand {
   avatarUrl: string | null;
 }
 
-export interface LiveKitTokenResponse {
+export interface KnockMeetingResponse {
   token: string | null;
   url: string | null;
-  status: LiveKitTokenStatus;
+  status: KnockStatus;
   isHost: boolean;
   signLanguageCode?: string | null;
   captionLanguageCode?: string | null;
+  /** Seconds the user must wait before knocking again — only set when status is "BLOCKED". */
+  retryAfterSeconds?: number | null;
 }
 
 export interface MeetingDetailResponse {
@@ -100,6 +107,8 @@ export interface MeetingDetailResponse {
   recordings: unknown[];
   summaries: unknown[];
   chatMessages: ChatMessageResponse[];
+  /** True when the current user can re-enter without knocking — drives the green-room "Rejoin" CTA. */
+  currentUserAdmitted?: boolean;
 }
 
 export interface MeetingResponse {
@@ -118,6 +127,8 @@ export interface MeetingResponse {
   actualStartTime?: string;
   createdAt: string;
   participantCount: number;
+  /** True when the current user has an active session — drives the dashboard "Rejoin" CTA. */
+  joined?: boolean;
 }
 
 // Request types
@@ -143,8 +154,7 @@ export interface ChatMessageRequest {
   message: string;
 }
 
-export interface AdmitParticipantRequest {
-  userId: number;
+export interface ResolveKnockRequest {
   admit: boolean;
 }
 

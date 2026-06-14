@@ -27,4 +27,8 @@ public class InstantMeetingCreatedResponse {
     private String livekitToken;
     /** LiveKit WebSocket URL. */
     private String livekitUrl;
+    /** Host's preferred sign-language code, or null. Mirrors the knock/admit response. */
+    private String signLanguageCode;
+    /** Host's preferred caption-language code, or null. Mirrors the knock/admit response. */
+    private String captionLanguageCode;
 }

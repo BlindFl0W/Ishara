@@ -5,12 +5,15 @@ import LobbyHeader from "./components/LobbyHeader/LobbyHeader";
 import VideoPreview from "./components/VideoPreview/VideoPreview";
 import JoinSettings from "./components/JoinSettings/JoinSettings";
 import type { JoinStatus } from "./components/JoinSettings/JoinSettings";
+import JoinStatusScreen from "./components/JoinStatusScreen/JoinStatusScreen";
 import styles from "./JoinMeeting.module.css";
 import { authService } from "../../services/auth.service";
 import { usePreviewMedia } from "../../hooks/usePreviewMedia";
-import { livekitService } from "../../services/livekit.service";
+import { meetingService } from "../../services/meeting.service";
 import { stompService } from "../../services/stomp.service";
+import { markFreshMeetingNavigation } from "../../utils/meetingNavigation";
 import { MeetingEventType } from "../../types/meeting.types";
+import type { KnockMeetingResponse } from "../../types/meeting.types";
 
 /* =========================
     UI Icons (SVGs)
@@ -33,12 +36,21 @@ const IconBackArrow = () => (
   </svg>
 );
 
+const STATUS_SCREEN_STATES: JoinStatus[] = [
+  "waiting",
+  "waiting_for_host",
+  "denied",
+  "blocked",
+  "ended",
+];
 
 export default function JoinMeeting() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const navigate = useNavigate();
   const waitingRoomSubRef = useRef<StompSubscription | null>(null);
-  const requestJoinTokenRef = useRef<() => void>(() => { });
+  const meetingTopicSubRef = useRef<StompSubscription | null>(null);
+  const requestJoinRef = useRef<() => void>(() => {});
+  const connectSocketRef = useRef<(forHost: boolean) => void>(() => {});
 
   // --- Initial State Logic ---
   const { code } = useParams<{ code: string }>();
@@ -57,10 +69,13 @@ export default function JoinMeeting() {
     stopTracks,
   } = usePreviewMedia();
 
-  // const [permissionDenied, setPermissionDenied] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [joinStatus, setJoinStatus] = useState<JoinStatus>("idle");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [isHost, setIsHost] = useState(false);
+  const [isRejoin, setIsRejoin] = useState(false);
+  const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(null);
+  const [isBootstrapped, setIsBootstrapped] = useState(false);
 
   // --- Effect: Attach Stream to Video Element ---
   useEffect(() => {
@@ -68,165 +83,231 @@ export default function JoinMeeting() {
     if (!videoEl) return;
 
     if (localStream) {
-      // 1. Check if we already have a stream playing
       const currentStream = videoEl.srcObject as MediaStream;
       const currentVideoTrack = currentStream?.getVideoTracks()[0];
       const newVideoTrack = localStream.getVideoTracks()[0];
 
-      // 2. PREVENT FLICKER: If the video track hasn't changed, don't reset the source.
-      // (Changing audio should not restart the video player)
+      // PREVENT FLICKER: if the video track hasn't changed, don't reset the source.
       if (newVideoTrack && currentVideoTrack && newVideoTrack.id === currentVideoTrack.id) {
         return;
       }
 
-      // 3. Otherwise, assign the new stream and play
       videoEl.srcObject = localStream;
-      videoEl.play().catch(e => console.error("Video play failed:", e));
-
+      videoEl.play().catch((e) => console.error("Video play failed:", e));
     } else {
-      // If stream is null, clear the video
       videoEl.srcObject = null;
     }
   }, [localStream]);
 
-  // --- Load the signed-in user's name for the lobby preview ---
-  useEffect(() => {
-    let active = true;
-
-    const loadUser = async () => {
-      try {
-        const user = await authService.getCurrentUser();
-        if (!active) return;
-        if (user?.name) setDisplayName(user.name);
-      } catch (error) {
-        console.error("Failed to load current user:", error);
-      }
-    };
-
-    void loadUser();
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const cleanupWaitingRoomSocket = useCallback(() => {
     waitingRoomSubRef.current?.unsubscribe();
+    meetingTopicSubRef.current?.unsubscribe();
     waitingRoomSubRef.current = null;
+    meetingTopicSubRef.current = null;
     stompService.disconnect();
   }, []);
 
-  const navigateToMeeting = useCallback((token: string, url: string, isHost: boolean) => {
+  const navigateToMeeting = useCallback((payload: KnockMeetingResponse) => {
     cleanupWaitingRoomSocket();
     stopTracks();
+    // Mark this as a fresh in-app join so MeetingRoom doesn't mistake it for a reload.
+    markFreshMeetingNavigation(meetingCode);
     navigate(`/meeting/${meetingCode}`, {
       state: {
         micOn: isMicOn,
         camOn: isCamOn,
-        livekitToken: token,
-        livekitUrl: url,
-        isHost,
+        livekitToken: payload.token,
+        livekitUrl: payload.url,
+        isHost: payload.isHost,
+        signLanguageCode: payload.signLanguageCode ?? null,
+        captionLanguageCode: payload.captionLanguageCode ?? null,
       },
     });
-  }, [
-    cleanupWaitingRoomSocket,
-    isCamOn,
-    isMicOn,
-    meetingCode,
-    navigate,
-    stopTracks,
-  ]);
+  }, [cleanupWaitingRoomSocket, isCamOn, isMicOn, meetingCode, navigate, stopTracks]);
 
-  const connectWaitingRoomSocket = useCallback(() => {
+  // Subscribe to the waiting-room events. `forHost` (i.e. WAITING_FOR_HOST) additionally
+  // listens on the meeting topic for MEETING_STARTED so the user re-knocks with no polling.
+  const connectWaitingRoomSocket = useCallback((forHost: boolean) => {
     const jwtToken = localStorage.getItem("accessToken");
-    if (!jwtToken || waitingRoomSubRef.current) return;
+    if (!jwtToken) return;
 
     stompService.connect(
       jwtToken,
       () => {
-        waitingRoomSubRef.current = stompService.subscribeUserMeetingEvents((event) => {
-          if (event.type === MeetingEventType.PARTICIPANT_ADMITTED) {
-            setStatusMessage("The host admitted you. Joining now...");
-            requestJoinTokenRef.current();
-          }
+        // Per-user queue: admit (token pushed here) / deny / meeting-ended.
+        if (!waitingRoomSubRef.current) {
+          waitingRoomSubRef.current = stompService.subscribeUserMeetingEvents((event) => {
+            if (event.type === MeetingEventType.PARTICIPANT_ADMITTED) {
+              const payload = event.data as KnockMeetingResponse | null;
+              if (payload?.token && payload.url) {
+                setStatusMessage("The host admitted you. Joining now…");
+                navigateToMeeting(payload);
+              }
+            }
+            if (event.type === MeetingEventType.PARTICIPANT_DENIED) {
+              setJoinStatus("denied");
+              setStatusMessage("The host declined your request to join this meeting.");
+              cleanupWaitingRoomSocket();
+            }
+            if (event.type === MeetingEventType.MEETING_ENDED) {
+              setJoinStatus("ended");
+              setStatusMessage("This meeting has ended.");
+              cleanupWaitingRoomSocket();
+            }
+          });
+        }
 
-          if (event.type === MeetingEventType.PARTICIPANT_DENIED) {
-            setJoinStatus("denied");
-            setStatusMessage("The host denied your request to join this meeting.");
-            cleanupWaitingRoomSocket();
-          }
-
-          if (event.type === MeetingEventType.MEETING_ENDED) {
-            setJoinStatus("denied");
-            setStatusMessage("This meeting has ended.");
-            cleanupWaitingRoomSocket();
-          }
-        });
+        // Meeting topic: only while waiting for the host to start.
+        if (forHost && !meetingTopicSubRef.current) {
+          meetingTopicSubRef.current = stompService.subscribeMeetingEvents(meetingCode, (event) => {
+            if (event.type === MeetingEventType.MEETING_STARTED) {
+              requestJoinRef.current();
+            }
+          });
+        }
       },
       (message) => {
         console.warn("[JoinMeeting] Waiting-room socket failed:", message);
-      }
+      },
     );
-  }, [cleanupWaitingRoomSocket]);
+  }, [cleanupWaitingRoomSocket, meetingCode, navigateToMeeting]);
 
-  const requestJoinToken = useCallback(async () => {
+  useEffect(() => {
+    connectSocketRef.current = connectWaitingRoomSocket;
+  }, [connectWaitingRoomSocket]);
+
+  // Primary action: host starts the meeting, participant knocks. Both return a
+  // KnockMeetingResponse; we branch on its status. The admit token (for WAITING) arrives
+  // later over the socket — there is no second HTTP request and no polling.
+  const requestJoin = useCallback(async () => {
     if (!meetingCode) return;
 
     setJoinStatus("joining");
     setStatusMessage(null);
+    setRetryAfterSeconds(null);
 
     try {
-      const tokenData = await livekitService.getToken(meetingCode);
+      const result = isHost
+        ? await meetingService.startMeeting(meetingCode)
+        : await meetingService.knock(meetingCode);
 
-      if (tokenData.status === "JOINED" && tokenData.token && tokenData.url) {
-        navigateToMeeting(tokenData.token, tokenData.url, tokenData.isHost);
-        return;
+      switch (result.status) {
+        case "JOINED":
+          if (result.token && result.url) {
+            navigateToMeeting(result);
+          } else {
+            setJoinStatus("error");
+            setStatusMessage("The server did not return a valid token. Please try again.");
+          }
+          break;
+        case "WAITING":
+          setJoinStatus("waiting");
+          setStatusMessage(null);
+          connectWaitingRoomSocket(false);
+          break;
+        case "WAITING_FOR_HOST":
+          setJoinStatus("waiting_for_host");
+          setStatusMessage(null);
+          connectWaitingRoomSocket(true);
+          break;
+        case "ENDED":
+          setJoinStatus("ended");
+          setStatusMessage("This meeting has ended.");
+          break;
+        case "BLOCKED":
+          setJoinStatus("blocked");
+          setRetryAfterSeconds(result.retryAfterSeconds ?? null);
+          setStatusMessage(null);
+          break;
+        default:
+          setJoinStatus("error");
+          setStatusMessage("You cannot join this meeting.");
       }
-
-      if (tokenData.status === "WAITING") {
-        setJoinStatus("waiting");
-        setStatusMessage("Waiting for the host to admit you.");
-        return;
-      }
-
-      setJoinStatus("denied");
-      setStatusMessage("You cannot join this meeting.");
     } catch (error) {
-      console.error("Failed to request LiveKit token:", error);
+      console.error("Failed to join meeting:", error);
       setJoinStatus("error");
-
-      const anyErr = error as any;
-      if (anyErr.response?.status === 403) {
-        setStatusMessage("This meeting is not currently accepting participants.");
-      } else {
-        setStatusMessage(anyErr.response?.data?.message || anyErr.message || "Failed to join meeting.");
-      }
+      setStatusMessage((error as Error).message || "Failed to join meeting.");
     }
-  }, [meetingCode, navigateToMeeting]);
+  }, [meetingCode, isHost, navigateToMeeting, connectWaitingRoomSocket]);
 
   useEffect(() => {
-    requestJoinTokenRef.current = () => {
-      void requestJoinToken();
+    requestJoinRef.current = () => {
+      void requestJoin();
     };
-  }, [requestJoinToken]);
+  }, [requestJoin]);
 
+  // --- On mount: load user + meeting, detect host, and restore waiting state on reload ---
   useEffect(() => {
-    if (joinStatus !== "waiting") return;
+    if (!meetingCode) return;
+    let active = true;
 
-    connectWaitingRoomSocket();
+    const bootstrap = async () => {
+      try {
+        const [user, detail] = await Promise.all([
+          authService.getCurrentUser(),
+          meetingService.getMeetingDetail(meetingCode),
+        ]);
+        if (!active) return;
 
-    const retryId = window.setInterval(() => {
-      void requestJoinToken();
-    }, 5000);
+        if (user?.name) setDisplayName(user.name);
+        setIsHost(detail.host.id === user.id);
+        // Already admitted (active or sticky) → the primary button reads "Rejoin".
+        setIsRejoin(detail.currentUserAdmitted === true);
 
-    return () => window.clearInterval(retryId);
-  }, [connectWaitingRoomSocket, joinStatus, requestJoinToken]);
+        if (detail.status === "ENDED" || detail.status === "CANCELED") {
+          setJoinStatus("ended");
+          setStatusMessage("This meeting has ended.");
+          return;
+        }
 
+        // Reload while waiting: own row is still PENDING → re-enter the waiting screen
+        // and reconnect the socket WITHOUT re-knocking (the host is not re-notified).
+        const ownPending = detail.participants.find(
+          (p) => p.user.id === user.id && p.leftAt === null && p.waitingRoomStatus === "PENDING",
+        );
+        if (ownPending) {
+          setJoinStatus("waiting");
+          setStatusMessage(null);
+          connectSocketRef.current(false);
+        }
+      } catch (error) {
+        console.error("Failed to load meeting/user:", error);
+      } finally {
+        if (active) setIsBootstrapped(true);
+      }
+    };
+
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [meetingCode]);
+
+  // Tear the socket down when leaving the lobby.
   useEffect(() => cleanupWaitingRoomSocket, [cleanupWaitingRoomSocket]);
 
-  // The display name comes from the signed-in account, so the join button only
-  // needs to guard against an in-flight join request.
-  const isJoinDisabled = false;
+  const handleLeave = useCallback(async () => {
+    // Only a WAITING knocker has a server-side PENDING row to cancel; WAITING_FOR_HOST
+    // never created one.
+    if (joinStatus === "waiting") {
+      try {
+        await meetingService.cancelKnock(meetingCode);
+      } catch (error) {
+        console.warn("Failed to cancel knock:", error);
+      }
+    }
+    cleanupWaitingRoomSocket();
+    stopTracks();
+    navigate("/home");
+  }, [joinStatus, meetingCode, cleanupWaitingRoomSocket, stopTracks, navigate]);
 
+  const handleBackToDashboard = useCallback(() => {
+    cleanupWaitingRoomSocket();
+    stopTracks();
+    navigate("/home");
+  }, [cleanupWaitingRoomSocket, stopTracks, navigate]);
+
+  const showStatusScreen = STATUS_SCREEN_STATES.includes(joinStatus);
 
   return (
     <div className={styles["app-container"]}>
@@ -247,7 +328,7 @@ export default function JoinMeeting() {
 
         {/* Content Grid */}
         <div className={styles["setup-grid"]}>
-          {/* 2. Left: Video Preview Component */}
+          {/* 2. Left: Video Preview Component (stays live while waiting) */}
           <VideoPreview
             videoRef={videoRef}
             isVideoEnabled={isCamOn}
@@ -261,13 +342,25 @@ export default function JoinMeeting() {
             onResetError={resetError}
           />
 
-          {/* 3. Right: Join Settings Component */}
-          <JoinSettings
-            isJoinDisabled={isJoinDisabled}
-            joinStatus={joinStatus}
-            statusMessage={statusMessage}
-            onJoin={() => void requestJoinToken()}
-          />
+          {/* 3. Right: Settings (idle/joining/error) or status screen */}
+          {showStatusScreen ? (
+            <JoinStatusScreen
+              status={joinStatus as "waiting" | "waiting_for_host" | "denied" | "blocked" | "ended"}
+              message={statusMessage}
+              retryAfterSeconds={retryAfterSeconds}
+              onLeave={() => void handleLeave()}
+              onBackToDashboard={handleBackToDashboard}
+            />
+          ) : (
+            <JoinSettings
+              isJoinDisabled={!isBootstrapped}
+              isHost={isHost}
+              isRejoin={isRejoin}
+              joinStatus={joinStatus}
+              statusMessage={statusMessage}
+              onJoin={() => void requestJoin()}
+            />
+          )}
         </div>
       </main>
     </div>

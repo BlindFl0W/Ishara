@@ -37,7 +37,7 @@ export default function MeetingStage({
 
   const getTileInfo = useMemo<GetTileInfo>(() => (identity: string) => {
     const dbParticipant = participants.find((p) =>
-      p.livekitIdentity === identity || p.user.id === Number(identity)
+      p.user.id === Number(identity)
     );
     return {
       name: dbParticipant?.user.name ?? "",

@@ -9,7 +9,8 @@ import type {
   MeetingParticipantResponse,
   ChatMessageResponse,
   MeetingResponse,
-  AdmitParticipantRequest,
+  KnockMeetingResponse,
+  ResolveKnockRequest,
   MuteParticipantRequest,
   RoomMetadataUpdateRequest,
 } from '../types/meeting.types';
@@ -30,8 +31,9 @@ export const meetingService = {
     return response.data;
   },
 
-  startMeeting: async (code: string): Promise<void> => {
-    await apiClient.post<void>(`/meetings/${code}/start`);
+  startMeeting: async (code: string): Promise<KnockMeetingResponse> => {
+    const response = await apiClient.post<KnockMeetingResponse>(`/meetings/${code}/start`);
+    return response.data;
   },
 
   endMeeting: async (code: string): Promise<void> => {
@@ -62,9 +64,28 @@ export const meetingService = {
     return response.data;
   },
 
-  admitParticipant: async (code: string, userId: number, admit: boolean): Promise<void> => {
-    const request: AdmitParticipantRequest = { userId, admit };
-    await apiClient.post<void>(`/meetings/${code}/participants/${userId}/admit`, request);
+  // ── Join handshake ──────────────────────────────────────────────────────────
+
+  /**
+   * Knock to join a meeting. The single entry point for participants: the backend
+   * validates state, deny cooldown, host-join-first and the waiting-room gate, then
+   * returns a status. On WAITING the token arrives later over the WebSocket (inside a
+   * PARTICIPANT_ADMITTED event), so there is no second HTTP request.
+   */
+  knock: async (code: string): Promise<KnockMeetingResponse> => {
+    const response = await apiClient.post<KnockMeetingResponse>(`/meetings/${code}/knock`);
+    return response.data;
+  },
+
+  /** Cancel a pending knock (Leave from the waiting screen). Idempotent. */
+  cancelKnock: async (code: string): Promise<void> => {
+    await apiClient.delete<void>(`/meetings/${code}/knock`);
+  },
+
+  /** Host admits (admit=true) or denies (admit=false) a waiting participant. */
+  resolveKnock: async (code: string, userId: number, admit: boolean): Promise<void> => {
+    const request: ResolveKnockRequest = { admit };
+    await apiClient.post<void>(`/meetings/${code}/participants/${userId}/resolve-knock`, request);
   },
 
   kickParticipant: async (code: string, userId: number): Promise<void> => {
@@ -79,14 +100,6 @@ export const meetingService = {
   ): Promise<void> => {
     const request: MuteParticipantRequest = { trackSid, muted };
     await apiClient.post<void>(`/meetings/${code}/participants/${userId}/mute`, request);
-  },
-
-  setSpotlight: async (code: string, identity: string): Promise<void> => {
-    await apiClient.put<void>(`/meetings/${code}/spotlight/${identity}`);
-  },
-
-  clearSpotlight: async (code: string): Promise<void> => {
-    await apiClient.delete<void>(`/meetings/${code}/spotlight`);
   },
 
   updateRoomMetadata: async (code: string, metadata: string): Promise<void> => {

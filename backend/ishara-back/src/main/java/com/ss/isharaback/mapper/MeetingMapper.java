@@ -94,7 +94,6 @@ public class MeetingMapper {
                 .role(participant.getRole())
                 .joinedAt(participant.getJoinedAt())
                 .leftAt(participant.getLeftAt())
-                .livekitIdentity(participant.getLivekitIdentity())
                 .livekitParticipantSid(participant.getLivekitParticipantSid())
                 .disconnectReason(participant.getDisconnectReason())
                 .waitingRoomStatus(participant.getWaitingRoomStatus())

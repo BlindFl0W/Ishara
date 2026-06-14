@@ -77,6 +77,17 @@ public class Meeting {
     @Column(name = "livekit_room_sid", length = 100)
     private String livekitRoomSid;
 
+    /**
+     * Waiting-room access policy for non-host joiners. {@code "admit_first"} (default)
+     * routes them through the waiting room; {@code "open"} lets them in directly.
+     * Persisted as the server-side source of truth for the join gate so the knock
+     * path doesn't have to call LiveKit on every join. Mirrors the {@code accessType}
+     * pushed into the LiveKit room metadata by the host controls.
+     */
+    @Column(name = "access_type", length = 20)
+    @Builder.Default
+    private String accessType = "admit_first";
+
     // Relationships - all lazy loaded for performance
     @OneToMany(mappedBy = "meeting", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
@@ -101,18 +112,6 @@ public class Meeting {
     @OneToMany(mappedBy = "meeting", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<MeetingChat> chatMessages = new ArrayList<>();
-
-
-    // Helper methods
-    public void addParticipant(MeetingParticipant participant) {
-        participants.add(participant);
-        participant.setMeeting(this);
-    }
-
-    public void removeParticipant(MeetingParticipant participant) {
-        participants.remove(participant);
-        participant.setMeeting(null);
-    }
 
     @Override
     public boolean equals(Object o) {

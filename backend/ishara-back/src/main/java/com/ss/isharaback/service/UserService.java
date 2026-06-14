@@ -12,8 +12,6 @@ import com.ss.isharaback.repository.LanguageRepository;
 import com.ss.isharaback.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -114,26 +112,6 @@ public class UserService {
     public User findByEmail(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
-    }
-
-    /**
-     * Get user entity by ID (for internal use)
-     */
-    @Transactional(readOnly = true)
-    public User findById(Long id) {
-        return userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
-    }
-
-    /**
-     * Get all users with pagination
-     */
-    @Transactional(readOnly = true)
-    public Page<UserSummaryResponse> getAllUsers(Pageable pageable) {
-        log.debug("Fetching all users with pagination");
-
-        Page<User> users = userRepository.findAll(pageable);
-        return users.map(userMapper::toSummaryResponse);
     }
 
     /**

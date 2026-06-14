@@ -21,18 +21,7 @@ public class MeetingParticipantResponse {
     private ParticipantRole role;
     private OffsetDateTime joinedAt;
     private OffsetDateTime leftAt;
-
-    // ── LiveKit session identifiers ────────────────────────────────────────────
-    /** The identity string used by LiveKit (= userId as String). */
-    private String livekitIdentity;
-
-    /** The LiveKit Participant SID for this session. */
     private String livekitParticipantSid;
-
-    /** Why the participant disconnected (null if still active). */
     private String disconnectReason;
-
-    // ── Waiting room ───────────────────────────────────────────────────────────
-    /** PENDING, ADMITTED, or DENIED. Used by the host's lobby panel. */
     private WaitingRoomStatus waitingRoomStatus;
 }

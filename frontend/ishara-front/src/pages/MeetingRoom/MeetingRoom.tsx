@@ -9,12 +9,12 @@ import {
   useRoomContext,
 } from "@livekit/components-react";
 import {
+  DisconnectReason,
   LocalParticipant,
   RemoteParticipant,
   RoomEvent,
   Track,
   VideoPresets,
-  type DisconnectReason,
   type Participant,
 } from "livekit-client";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -36,6 +36,8 @@ import {
   type ReactionPayload,
   type RoomMetadata,
 } from "../../utils/livekitMetadata";
+import { consumeFreshMeetingNavigation } from "../../utils/meetingNavigation";
+import { playJoinSound, playLeaveSound, playHandRaiseSound } from "../../utils/meetingSounds";
 import type {
   ChatMessageResponse,
   MeetingDetailResponse,
@@ -62,6 +64,35 @@ type MeetingRouteState = {
   captionLanguageCode?: string | null;
 };
 
+/** Short two-note chime via WebAudio (no asset) when a new participant knocks. */
+function playKnockChime() {
+  try {
+    const AudioCtxCtor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtxCtor) return;
+    const ctx = new AudioCtxCtor();
+    const now = ctx.currentTime;
+    ([[880, 0], [1174.66, 0.12]] as const).forEach(([freq, offset]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      const t = now + offset;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.14, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      osc.start(t);
+      osc.stop(t + 0.4);
+    });
+    window.setTimeout(() => void ctx.close(), 800);
+  } catch {
+    // WebAudio unavailable — silently skip.
+  }
+}
+
 function useMeetingBackendState(meetingCode: string) {
   const [meetingDetail, setMeetingDetail] = useState<MeetingDetailResponse | null>(null);
   const [participants, setParticipants] = useState<MeetingParticipantResponse[]>([]);
@@ -83,12 +114,34 @@ function useMeetingBackendState(meetingCode: string) {
     }
   }, [meetingCode]);
 
+  const knownWaitingIdsRef = useRef<Set<number>>(new Set());
+
+  // Key by user.id (not participantId): a user who re-knocks gets a fresh participant
+  // row, so dedup on the stable user id keeps the waiting list to one entry per user.
   const updateParticipant = useCallback((participant: MeetingParticipantResponse) => {
     setParticipants((prev) => {
-      const next = prev.filter((p) => p.participantId !== participant.participantId);
+      const next = prev.filter((p) => p.user.id !== participant.user.id);
       return [...next, participant];
     });
   }, []);
+
+  // Drop a user's PENDING row when they cancel their knock (KNOCK_CANCELED).
+  const removeWaitingParticipant = useCallback((userId: number) => {
+    setParticipants((prev) =>
+      prev.filter((p) => !(p.user.id === userId && p.waitingRoomStatus === "PENDING")),
+    );
+  }, []);
+
+  // Prune the known-waiting set once a user is no longer pending (admitted / denied /
+  // left) so a later re-knock chimes again.
+  useEffect(() => {
+    const pendingIds = new Set(
+      participants.filter((p) => p.waitingRoomStatus === "PENDING").map((p) => p.user.id),
+    );
+    knownWaitingIdsRef.current.forEach((id) => {
+      if (!pendingIds.has(id)) knownWaitingIdsRef.current.delete(id);
+    });
+  }, [participants]);
 
   useEffect(() => {
     let active = true;
@@ -109,6 +162,12 @@ function useMeetingBackendState(meetingCode: string) {
         setMeetingDetail(detail);
         setParticipants(detail.participants);
         setChatMessages(chat);
+        // Seed the known-waiting set so participants already waiting at load don't chime.
+        knownWaitingIdsRef.current = new Set(
+          detail.participants
+            .filter((p) => p.waitingRoomStatus === "PENDING")
+            .map((p) => p.user.id),
+        );
 
         const jwtToken = localStorage.getItem("accessToken");
         if (!jwtToken) return;
@@ -118,9 +177,18 @@ function useMeetingBackendState(meetingCode: string) {
           () => {
             if (!active) return;
             eventSubRef.current = stompService.subscribeMeetingEvents(meetingCode, (event) => {
-              if (event.data && event.type === "PARTICIPANT_WAITING") {
+              if (event.type === "PARTICIPANT_WAITING" && event.data) {
                 const waiting = event.data as MeetingParticipantResponse;
                 updateParticipant(waiting);
+                // Chime once per genuinely new knocker.
+                if (!knownWaitingIdsRef.current.has(event.userId)) {
+                  knownWaitingIdsRef.current.add(event.userId);
+                  playKnockChime();
+                }
+              }
+              if (event.type === "KNOCK_CANCELED") {
+                removeWaitingParticipant(event.userId);
+                knownWaitingIdsRef.current.delete(event.userId);
               }
             });
 
@@ -147,7 +215,7 @@ function useMeetingBackendState(meetingCode: string) {
       chatSubRef.current = null;
       stompService.disconnect();
     };
-  }, [meetingCode, updateParticipant]);
+  }, [meetingCode, updateParticipant, removeWaitingParticipant]);
 
   const sendChatMessage = useCallback((message: string) => {
     stompService.sendChat(meetingCode, { message });
@@ -334,10 +402,13 @@ function MeetingRoomInner({
     () => livekitParticipants.filter((p): p is RemoteParticipant => p instanceof RemoteParticipant),
     [livekitParticipants],
   );
-  const waitingParticipants = useMemo(
-    () => participants.filter((p) => p.waitingRoomStatus === "PENDING"),
-    [participants],
-  );
+  const waitingParticipants = useMemo(() => {
+    const byUser = new Map<number, MeetingParticipantResponse>();
+    participants
+      .filter((p) => p.waitingRoomStatus === "PENDING")
+      .forEach((p) => byUser.set(p.user.id, p));
+    return Array.from(byUser.values());
+  }, [participants]);
 
   const [chatInput, setChatInput] = useState("");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -536,7 +607,7 @@ function MeetingRoomInner({
 
     const toRaisedHand = (p: Participant): RaisedHand => {
       const dbParticipant = participantsRef.current.find((dp) =>
-        dp.livekitIdentity === p.identity || dp.user.id === Number(p.identity)
+        dp.user.id === Number(p.identity)
       );
       return {
         identity: p.identity,
@@ -556,7 +627,14 @@ function MeetingRoomInner({
       });
     };
 
-    const handleMetadataChanged = (_prev: string | undefined, participant: Participant) => {
+    const handleMetadataChanged = (prevMetadata: string | undefined, participant: Participant) => {
+      // Chime on the transition to raised for remote participants (the local raise plays
+      // its sound in toggleHandRaise). Derived from prev vs current metadata so it doesn't
+      // depend on the setRaisedHands updater (which StrictMode may double-invoke).
+      const wasRaised = parseParticipantMetadata(prevMetadata).handRaised ?? false;
+      if (!wasRaised && isRaised(participant) && !participant.isLocal) {
+        playHandRaiseSound();
+      }
       setRaisedHands((prev) => {
         const raised = isRaised(participant);
         const exists = prev.some((h) => h.identity === participant.identity);
@@ -679,9 +757,11 @@ function MeetingRoomInner({
 
   const toggleHandRaise = useCallback(() => {
     const currentMeta = parseParticipantMetadata(localParticipant.metadata);
+    const nextRaised = !(currentMeta.handRaised ?? false);
+    if (nextRaised) playHandRaiseSound();
     void localParticipant.setMetadata(JSON.stringify({
       ...currentMeta,
-      handRaised: !(currentMeta.handRaised ?? false),
+      handRaised: nextRaised,
       signLanguageCode: signLanguageCode || null,
       captionLanguageCode: captionLanguageCode || null,
     }));
@@ -770,6 +850,7 @@ function MeetingRoomInner({
   }, [reactionsAllowed, displayName, sendReactionData]);
 
   const leaveMeeting = useCallback(() => {
+    playLeaveSound();
     room.disconnect();
     navigate("/home");
   }, [navigate, room]);
@@ -777,6 +858,7 @@ function MeetingRoomInner({
   const endMeetingForAll = useCallback(async () => {
     try {
       await meetingService.endMeeting(meetingCode);
+      playLeaveSound();
       room.disconnect();
       onEnded();
     } catch (error) {
@@ -821,7 +903,7 @@ function MeetingRoomInner({
   }, [updateRoomMetadata]);
 
   const admitWaitingParticipant = useCallback(async (userId: number, admit: boolean) => {
-    await meetingService.admitParticipant(meetingCode, userId, admit);
+    await meetingService.resolveKnock(meetingCode, userId, admit);
     await refreshParticipants();
   }, [meetingCode, refreshParticipants]);
 
@@ -1034,10 +1116,13 @@ export default function MeetingRoom() {
       return;
     }
 
-    // A page refresh or direct navigation to /meeting/:code loses the LiveKit
-    // token held in route state. Send the user back through the greenroom to
-    // re-acquire a token and reconfigure their mic/camera before joining.
-    if (!routeState.livekitToken || !routeState.livekitUrl) {
+    // A fresh in-app navigation from the green room marks this meeting code (in memory).
+    // A page reload (or direct URL / new tab) loses that marker AND, with BrowserRouter,
+    // would otherwise restore a stale token from history.state and flash "Meeting Ended".
+    // Either way, route back through the green room to re-acquire a fresh token (sticky
+    // admit re-admits instantly) and reconfigure mic/camera before joining.
+    const isFreshJoin = consumeFreshMeetingNavigation(meetingCode);
+    if (!isFreshJoin || !routeState.livekitToken || !routeState.livekitUrl) {
       navigate(`/join/${meetingCode}`, { replace: true });
       return;
     }
@@ -1062,7 +1147,10 @@ export default function MeetingRoom() {
 
   const handleDisconnected = useCallback((reason?: DisconnectReason) => {
     console.log("[MeetingRoom] LiveKit disconnected:", reason);
-    if (hasConnectedRef.current) {
+    // Ignore client-initiated disconnects: leaving (handled by leaveMeeting/endMeeting,
+    // which navigate away) and React StrictMode's dev remount both report CLIENT_INITIATED.
+    // Only a server-side teardown (room deleted, kicked, shutdown) should show "Meeting Ended".
+    if (hasConnectedRef.current && reason !== DisconnectReason.CLIENT_INITIATED) {
       setBootstrapState("ended");
     }
   }, []);
@@ -1131,6 +1219,7 @@ export default function MeetingRoom() {
       }}
       onConnected={() => {
         hasConnectedRef.current = true;
+        playJoinSound();
       }}
       onDisconnected={handleDisconnected}
       onError={(error) => {

@@ -34,7 +34,12 @@ export default function VideoTile({
   const { isMuted: micMuted } = useTrackMutedIndicator(micRef);
   const isSpeaking = useIsSpeaking(participant);
 
-  const name = tileInfo.name || participant?.name || "Participant";
+  // Prefer the LiveKit name (set from the token, available on connect) over the backend
+  // lookup, which lags a render or two behind a join. Only fall back to "Participant" for
+  // the name tag; the avatar shows no letter until a real name is known (no "P" flash).
+  const resolvedName = participant?.name || tileInfo.name || "";
+  const name = resolvedName || "Participant";
+  const initial = resolvedName ? resolvedName.charAt(0).toUpperCase() : "";
   const avatarUrl = tileInfo.avatarUrl;
   const handRaised = parseParticipantMetadata(participant?.metadata).handRaised ?? false;
   const hasVideo = isTrackReference(tileTrackRef) && !tileTrackRef.publication.isMuted;
@@ -59,7 +64,7 @@ export default function VideoTile({
               <img src={avatarUrl} alt={name} className={styles["tile-avatar"]} />
             ) : (
               <div className={styles["tile-initial"]} style={{ background: color.base }}>
-                {name.charAt(0).toUpperCase()}
+                {initial}
               </div>
             )}
           </div>

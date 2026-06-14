@@ -164,31 +164,41 @@ export default function MeetingCard({ meeting, currentUserId, onJoin, onStart, o
 
         {/* Actions */}
         <div className={styles['card-actions']}>
-          {isLive && (
+          {meeting.joined ? (
+            /* Already an active participant (host or admitted) → re-enter directly. */
             <button className={styles['join-btn']} onClick={onJoin}>
-              <i className="fa-solid fa-video" />
-              Join Now
+              <i className="fa-solid fa-rotate-right" />
+              Rejoin
             </button>
-          )}
-
-          {isReadyOrScheduled && isHost && (
+          ) : (
             <>
-              <button className={`${styles['join-btn']} ${styles['start-btn']}`} onClick={handleStartClick}>
-                <i className="fa-solid fa-play" />
-                Start Now
-              </button>
-              <button className={styles['cancel-meeting-btn']} onClick={() => setShowCancelConfirm(true)}>
-                <i className="fa-solid fa-ban" />
-                Cancel
-              </button>
-            </>
-          )}
+              {isLive && (
+                <button className={styles['join-btn']} onClick={onJoin}>
+                  <i className="fa-solid fa-video" />
+                  Join Now
+                </button>
+              )}
 
-          {isReadyOrScheduled && !isHost && (
-            <button className={styles['join-btn']} onClick={onJoin}>
-              <i className="fa-solid fa-door-open" />
-              Join Waiting Room
-            </button>
+              {isReadyOrScheduled && isHost && (
+                <>
+                  <button className={`${styles['join-btn']} ${styles['start-btn']}`} onClick={handleStartClick}>
+                    <i className="fa-solid fa-play" />
+                    Start Now
+                  </button>
+                  <button className={styles['cancel-meeting-btn']} onClick={() => setShowCancelConfirm(true)}>
+                    <i className="fa-solid fa-ban" />
+                    Cancel
+                  </button>
+                </>
+              )}
+
+              {isReadyOrScheduled && !isHost && (
+                <button className={styles['join-btn']} onClick={onJoin}>
+                  <i className="fa-solid fa-door-open" />
+                  Join Waiting Room
+                </button>
+              )}
+            </>
           )}
         </div>
 

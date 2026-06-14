@@ -72,7 +72,9 @@ export default function MeetingTopBar({
     }
   };
 
-  const showWaitingBadge = isHost && waitingParticipants.length > 0;
+  const showWaiting = isHost && waitingParticipants.length > 0;
+  const visibleWaiting = waitingParticipants.slice(0, 2);
+  const hasMoreWaiting = waitingParticipants.length > 2;
 
   return (
     <div className={styles["top-bar"]}>
@@ -137,34 +139,40 @@ export default function MeetingTopBar({
           </div>
         )}
 
-        {showWaitingBadge && (
-          <div 
-            className={styles["waiting-badge-wrapper"]}
-            ref={dropdownRef}
-            onMouseEnter={() => setIsDropdownOpen(true)}
+        <div
+          className={styles["participants-wrapper"]}
+          ref={dropdownRef}
+          onMouseEnter={() => showWaiting && setIsDropdownOpen(true)}
+          onMouseLeave={() => setIsDropdownOpen(false)}
+        >
+          <button
+            className={styles["participants-btn"]}
+            onClick={onParticipantsClick}
+            aria-label={
+              showWaiting
+                ? `${participantCount} participants, ${waitingParticipants.length} waiting to join`
+                : `${participantCount} participants`
+            }
           >
-            <button
-              type="button"
-              className={styles["waiting-badge"]}
-              onClick={() => {
-                setIsDropdownOpen(false);
-                onParticipantsClick();
-              }}
-              aria-label={`${waitingParticipants.length} waiting to join`}
-            >
-              <i className="fa-solid fa-user-clock" aria-hidden="true"></i>
-              <span>{waitingParticipants.length}</span>
-            </button>
+            {Participants_SVG}
+            <span className={styles["participant-count"]}>{participantCount}</span>
+            {showWaiting && (
+              <span className={styles["waiting-count-badge"]} aria-hidden="true">
+                {waitingParticipants.length}
+              </span>
+            )}
+          </button>
 
-            <div 
-              className={`${styles["waiting-popover"]} ${isDropdownOpen ? styles["popover-open"] : ""}`} 
-              role="dialog" 
+          {showWaiting && (
+            <div
+              className={`${styles["waiting-popover"]} ${isDropdownOpen ? styles["popover-open"] : ""}`}
+              role="dialog"
               aria-label="Waiting participants"
             >
               <div className={styles["waiting-card"]}>
                 <div className={styles["waiting-title"]}>Waiting to join</div>
                 <div className={styles["waiting-list"]}>
-                  {waitingParticipants.map((p) => (
+                  {visibleWaiting.map((p) => (
                     <div key={p.participantId} className={styles["waiting-row"]}>
                       <span className={styles["waiting-name"]} title={p.user.name}>
                         {p.user.name}
@@ -190,17 +198,29 @@ export default function MeetingTopBar({
                     </div>
                   ))}
                 </div>
+                {hasMoreWaiting && (
+                  <button
+                    type="button"
+                    className={styles["waiting-show-all"]}
+                    onClick={() => {
+                      setIsDropdownOpen(false);
+                      onParticipantsClick();
+                    }}
+                  >
+                    Show all ({waitingParticipants.length})
+                  </button>
+                )}
                 {waitingParticipants.length > 1 && (
                   <div className={styles["waiting-bulk-actions"]}>
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       className={styles["btn-deny-all"]}
                       onClick={() => void handleActionAll(false)}
                     >
                       Deny All
                     </button>
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       className={styles["btn-admit-all"]}
                       onClick={() => void handleActionAll(true)}
                     >
@@ -210,17 +230,8 @@ export default function MeetingTopBar({
                 )}
               </div>
             </div>
-          </div>
-        )}
-
-        <button
-          className={styles["participants-btn"]}
-          onClick={onParticipantsClick}
-          aria-label={`${participantCount} participants`}
-        >
-          {Participants_SVG}
-          <span className={styles["participant-count"]}>{participantCount}</span>
-        </button>
+          )}
+        </div>
       </div>
     </div>
   );

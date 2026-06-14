@@ -27,5 +27,19 @@ public enum MeetingEventType {
     PARTICIPANT_DENIED,
 
     /** Waiting participant receives this when the meeting ends. */
-    MEETING_ENDED
+    MEETING_ENDED,
+
+    /**
+     * Broadcast to the meeting topic when the meeting transitions to ACTIVE
+     * (host has connected). Releases WAITING_FOR_HOST clients so they re-knock
+     * without polling.
+     */
+    MEETING_STARTED,
+
+    /**
+     * Broadcast to the meeting topic when a waiting participant cancels their
+     * knock (clicks Leave on the waiting screen). The host removes them from the
+     * waiting list and the count decrements.
+     */
+    KNOCK_CANCELED
 }
