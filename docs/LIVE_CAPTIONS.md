@@ -1,238 +1,229 @@
-# Plan: In-Meeting Live Captions (low latency)
+# Live Captions — Approved Design (server-side LiveKit Agent)
+
+> **Status:** Approved 2026-06-14. This consolidated design **supersedes** the earlier
+> listener-side draft (previous content of this file) and the speaker-side+translation draft in
+> [`PLAN.md`](./PLAN.md).
 
 ## Context
 
-Meeting participants need **live captions** of meeting audio, shown to each listener
-privately and with very low latency. When a user enables captions, *all meeting audio
-they hear* is transcribed into **their** chosen caption language and shown only to them.
-Each user controls their own captions independently.
+Meeting participants need **live captions** of meeting audio, shown in the captions panel with
+low latency and attributed to the speaker. The captions models were brought over from the AI
+branch — `ai/models/En-Real-time-Caption-v3/` (faster-whisper English) and
+`ai/models/real time captioning/EgypTalk ASR/` (NeMo Egyptian Arabic; the AI team confirms it
+runs acceptably **on CPU**) — so we implement the feature with **real models on CPU by default**.
 
-The existing async pipeline (RabbitMQ → MinIO → Celery → DB) is batch/file-based and too
-slow for live captions, so this feature adds a **separate streaming path**: client →
-**ASR WebSocket microservice** → caption reply to that client; persistence happens off the
-latency path via an HTTP callback to Spring.
+- **Capture/delivery:** a **server-side LiveKit Agent** taps each speaker's audio track in the
+  SFU, runs ASR **once per speaker**, and publishes captions to the room over LiveKit's native
+  transcription stream (correct attribution, clean unmixed audio, scales with speakers).
+- **Two language fields, both required at registration:**
+  - **`spokenLanguageCode` (NEW, non-null)** — the language a participant *speaks*. Selects the
+    ASR model for that speaker's audio. Options are limited to the **model-backed** languages
+    (**EN, EGY**). Because it's required, the agent never needs language auto-detection.
+  - **`captionLanguageCode` (existing, now required)** — the language a participant wants to
+    *read*. Used only as the **Phase-2 translation target**; ignored for v1 rendering.
+  - All three preferences (**sign, spoken, caption**) are editable in the **green room** before
+    joining. Since `captionLanguageCode` is always set, the caption toggle no longer checks it.
+- **Language scope (v1):** **transcription only** — every speaker is captioned in *their* spoken
+  language, shown to everyone (optionally tagged e.g. "(EN)"). A pluggable `Translator` seam is
+  built now; **cross-language translation is Phase 2** (cheap cloud-API adapter, runs only on
+  *final* utterances).
+- **Compute / models:** **two models only** — faster-whisper `base.en` for **EN** and NeMo for
+  **EGY** (no multilingual Whisper); both CPU-viable and the default backend. `ASR_BACKEND=mock`
+  is a **dev/CI toggle** that swaps only the transcription step for placeholder text.
 
-Two ASR models are intended long-term: **NeMo `NAMAA-Space/EgypTalk-ASR-v2`** for Egyptian
-Arabic (`EGY`) and a **multilingual Whisper** for everything else. **The models are still in
-development**, so this phase ships the *full pipeline* (capture → stream → service → reply →
-render → persist) behind a **mock ASR backend** that returns placeholder transcriptions over
-the real WebSocket contract — mirroring the existing `AIService` mock
-(`backend/.../service/AIService.java`). Real models swap in later via a config flag, with no
-contract change.
+### Terminology
+- **Utterance:** one continuous stretch of speech between pauses; VAD marks the boundaries.
+- **Interim vs final:** interim = provisional text a *streaming* recognizer revises mid-speech;
+  final = locked text once the utterance ends. The brought-in models are **chunked/batch**, so
+  **v1 produces finalized lines at a ~2–3s cadence** — no interim streaming, no interim/final
+  split. (True interims are a later upgrade needing a streaming model.)
+- **The mocked part is only the `Transcriber`** (audio chunk → text). In mock mode the agent
+  still really joins LiveKit, subscribes to real tracks, runs VAD, forwards segments, and
+  persists — only the text is fake.
+- **Secrets (only two):** `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` already exist (backend reuses
+  them; the agent reuses them to authenticate as a worker). `WORKER_SECRET`/`X-Worker-Secret` is
+  the one new value — service-to-service auth so Spring trusts the agent's persistence callback;
+  only needed because persistence is kept.
 
-### Ground-truth corrections to the original draft (verified in this checkout)
-
-These materially change the work — read before implementing:
-
-- **Part A (rename `spokenlanguage`→`captionlanguage`, incl. enum) is ALREADY DONE** in
-  commit `e033953`. `LanguageType` is `{ CAPTION, SIGN }`; backend + frontend already use
-  `captionLanguageCode` / `getCaptionLanguages()` / `/api/languages/caption`. **No rename work
-  remains.** (Only stray `spoken` strings left are in `docs/` and `temp_diff.txt`.)
-- **Part B (new `EGY` language) is ALREADY DONE.** `data.sql` already inserts
-  `('EGY','Egyptian Arabic','CAPTION')` and all caption rows are `'CAPTION'`. The model-routing
-  rule (`EGY`→NeMo, else→Whisper) lives in the ASR service (Part C) and is the only B-related
-  work left.
-- **There are no PoCs to port in this clone.** No `origin` remote, no `real_time_caption`
-  branch, no `ai/models/real time captioning/`, no `ai/production/callback.py`. The ASR service
-  is built **fresh** (mock-first), not ported.
-- **No worker-secret / internal-callback pattern exists.** No `X-Worker-Secret`,
-  `WORKER_SECRET`, `internal/translations`, or `TranslationCallbackController` anywhere. The
-  internal callback auth in Part E is **introduced new**, not mirrored.
-- **Caption persistence scaffolding exists but is unused.** `model/Caption.java`,
-  `dto/CaptionSegment.java` (`{start,end,text}` as `Double/Double/String`), and
-  `repository/CaptionRepository.java` exist; the `dto/caption/*` request/response DTOs exist but
-  are referenced by nothing. We reuse `Caption`, `CaptionSegment`, `CaptionRepository`.
-- **Part F (prompt for caption language when null) is ALREADY DONE** and already uses the new
-  name — `MeetingRoom.tsx` `toggleCaptions` (lines 642-648). Review only.
-
-So the actual remaining work is **C (ASR service, mock), D (frontend capture/stream/render),
-and E (persistence callback)**.
+### Cross-language behavior in v1
+An Arabic-reading listener with an English speaker in the room will see **English** captions in
+v1 — captions are always in the *speaker's* spoken language (no translation yet). Their Arabic
+`captionLanguageCode` only takes effect in Phase 2, which translates that line to Arabic.
 
 ---
 
-## Architecture & Flow
+## Architecture & flow
 
 ```
-                 (per listening user, only while captions are ON)
-Remote audio tracks ──► Web Audio mix ──► 16kHz mono PCM ──► client VAD/chunk (~2-3s)
-   (LiveKit useTracks)                                                   │
-                                                                         ▼  WebSocket (binary PCM)
-                                                          ASR microservice (FastAPI, Python)
-                                                          ASR_BACKEND=mock now:
-                                                            route by captionLanguage
-                                                            (EGY→NeMo / else→Whisper) — logged,
-                                                            MockTranscriber returns placeholder
-                                                                         │
-                            ┌────────────────────────────────────────────┤
-                            ▼ (WS reply, low latency)                     ▼ (async, off latency path)
-              CaptionSegment {start,end,text}            POST /internal/meetings/{code}/captions
-              → private captions panel (this user only)   (X-Worker-Secret) → upsert Caption row
+LiveKit SFU (existing media)                Spring backend (existing STOMP + room metadata)
+   speaker mic tracks                              caption demand state + ~3s grace period
+        │  (agent subscribes per-speaker)                 │ sets room.metadata.captionsActive
+        ▼                                                 ▼
+  Caption Agent (new, Python, livekit-agents)  ◄── reads captionsActive + spokenLanguageCode
+   • VAD endpoint per track (~2-3s / silence)        (from each participant's LiveKit metadata)
+   • route model by speaker spokenLanguageCode (EN -> whisper-en | EGY -> nemo-egy | mock)
+   • Transcriber.transcribe(chunk) -> text   • Translator seam (passthrough in v1)
+        │
+        ├── STTSegmentsForwarder ──► LiveKit `lk.transcription` (attributed to speaker)
+        │                                  │
+        │                                  ▼  useTranscriptions() in @livekit/components-react
+        │                          captions panel render (per-user toggle, render-only)
+        │
+        └── POST /internal/meetings/{code}/captions (X-Worker-Secret, batched finals)
+                                   │
+                                   ▼  CaptionService inserts one row per finalized utterance
 ```
 
-Display path (ASR WS → client) is **decoupled** from persistence path (ASR service → Spring
-callback). Spring is **not** on the caption latency path.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as Listener (browser)
-    participant LK as LiveKit remote audio
-    participant FE as useLiveCaptions hook
-    participant ASR as ASR microservice (mock)
-    participant BE as Spring backend
-    participant DB as Postgres (captions)
-
-    U->>FE: toggleCaptions(true)
-    Note over FE: null-prompt already handled in MeetingRoom (Part F, done)
-    FE->>LK: collect all remote audio tracks (useTracks)
-    FE->>ASR: WS open + AsrSessionConfig {meetingCode,userId,captionLanguage}
-    loop while ON (~2-3s chunk)
-        LK-->>FE: remote audio
-        FE->>FE: mix + downsample 16k + VAD gate + Int16 chunk
-        FE->>ASR: binary PCM frame
-        ASR->>ASR: route by captionLanguage (logged) — MockTranscriber
-        ASR-->>FE: CaptionSegment {start,end,text}
-        FE-->>U: render in private captions panel
-        ASR->>BE: POST /internal/meetings/{code}/captions (X-Worker-Secret)
-        BE->>DB: upsert Caption(meeting,user,language) + append segment
-    end
-    U->>FE: toggleCaptions(false)/leave
-    FE->>ASR: WS close + teardown AudioContext
-```
+Display path (agent → LiveKit transcription → client) is **decoupled** from persistence (agent →
+Spring callback); Spring is not on the caption latency path. Seeing captions stays a **private
+per-user toggle** — captions are *generated/attributed* centrally, but each client chooses
+whether to render its panel.
 
 ---
 
-## Part C — ASR microservice (new, **mock-first**)
+## Components (phased)
 
-New directory `ai/realtime-asr/` (long-lived streaming service, distinct from any batch worker):
+### Phase 1 — Language fields (data + registration + green room + metadata)
+- **User model:** add non-null `spokenLanguageCode` and make `captionLanguageCode` non-null,
+  both referencing a **CAPTION-type** language. `spokenLanguageCode` is restricted to the
+  **model-backed** languages (**EN, EGY**). Backfill existing rows for both via migration
+  (default = app primary language).
+- **Registration:** force selecting **spoken + caption** languages in the register DTO/endpoint
+  + UI; validate codes exist, are CAPTION-type, and (for spoken) are model-backed. Sign language
+  stays optional.
+- **Green room:** make **all three** (sign, spoken, caption) editable in the pre-join preview
+  (reuse the `MeetingLanguageSettingsModal` / `LanguageSettings.tsx` pattern + `LanguageContext`).
+  Changes update LiveKit metadata (and persist when "remember" is checked).
+- **LiveKit metadata:** include `spokenLanguageCode` (alongside the existing
+  `captionLanguageCode`/`signLanguageCode`) in participant metadata (`ParticipantLanguageMetadata`
+  + `parseParticipantMetadata` + `ParticipantTokenFactory`/`LiveKitService`) so the agent can
+  route models.
 
-- **`server.py`** — FastAPI app, `WS /asr`. On open, read an **`AsrSessionConfig`**
-  (`meetingCode`, `userId`, `captionLanguage`) from the first WS text message (JSON) or query
-  params — a DTO, not loose params. Then receive binary 16kHz mono PCM frames, accumulate
-  per-connection, transcribe each ~2-3s chunk, and reply with a **`CaptionSegment`**
-  `{start, end, text}` (field names/types matching Java `dto/CaptionSegment.java`:
-  `start`/`end` floats in seconds, `text` string). On finalize, hand the segment to `callback.py`.
-- **`transcriber.py`** — one `Transcriber` interface,
-  `transcribe(chunk, session: AsrSessionConfig) -> CaptionSegment`:
-  - **`MockTranscriber` (used now, default `ASR_BACKEND=mock`)** — computes `start`/`end` from
-    accumulated chunk timing, returns placeholder text (cycle a few canned phrases or
-    `"[captions pending — model in dev]"`). **Still runs the routing branch and logs which model
-    path (`EGY`→NeMo vs `else`→Whisper) would be chosen**, so routing is demonstrable now.
-  - **`ModelTranscriber` (deferred, `ASR_BACKEND=model`)** — stub class with the intended
-    loading documented in comments: NeMo via
-    `ASRModel.restore_from(hf_hub_download("NAMAA-Space/EgypTalk-ASR-v2","asr-egyptian-nemo-v2.0.nemo"))`
-    and multilingual Whisper (`openai/whisper-small`), routing by `session.captionLanguage`
-    with a language hint (`EN→en, AR→ar, FR→fr, ES→es`; `AR` stays MSA via Whisper, only `EGY`
-    hits NeMo), reusing a temp-WAV for NeMo. Not wired on until models ship — no PoC exists in
-    this repo to copy, so this is written from the model APIs, left unimported/guarded.
-- **`callback.py`** — batches finalized segments (flush every N seconds / on silence to keep DB
-  writes off the per-chunk path) and `POST`s a **`CaptionCallbackRequest`** JSON to Spring
-  `POST /internal/meetings/{meetingCode}/captions` with header `X-Worker-Secret: <WORKER_SECRET>`.
-- **`config.py`** — env: `ASR_BACKEND` (`mock`|`model`, default `mock`), `SPRING_URL`,
-  `WORKER_SECRET`, `WHISPER_MODEL_ID`, `EGY_MODEL_ID`, `ASR_PORT`, `SAMPLE_RATE=16000`.
-- **`requirements.txt`** — `fastapi`, `uvicorn[standard]`, `numpy`, `httpx` (or `requests`) now;
-  `nemo_toolkit[asr]`, `transformers`, `torch`, `torchaudio`, `soundfile` listed but commented
-  as the later "model backend" install.
-- Optional server-side energy VAD as a safety net (client already gates).
-- Add a `realtime-asr` service to `docker-compose.yml` (build context `./ai/realtime-asr`,
-  expose `ASR_PORT`, env `ASR_BACKEND=mock`, `SPRING_URL=http://backend:8080`, `WORKER_SECRET`,
-  on `backend-network`) and the new vars to root `.env.example`.
+### Phase 1 — Caption Agent (new Python service, real models default)
+New dir `ai/caption-agent/` (`livekit-agents` worker, `agentName="captioner"`). Adapt model code
+from the brought-in models rather than rewriting (`.../EgypTalk ASR/model/loader.py`,
+`SpeechRecognition.py`; `En-Real-time-Caption-v3/`).
+- **`agent.py`** — on job (auto-dispatched to a room): connect, subscribe to each `Microphone`
+  track, run per-track VAD endpointing (Silero VAD plugin or energy VAD from `audio/vad.py`),
+  buffer utterances (~2-3s or until silence), and transcribe only while
+  `room.metadata.captionsActive` is true. Forward results with **`STTSegmentsForwarder`**
+  (participant = the speaker) for native attribution; hand finals to the callback batcher.
+- **`transcriber.py`** — `Transcriber.transcribe(chunk, spokenLang) -> str`, routed by the
+  speaker's `spokenLanguageCode` (only two models, no multilingual fallback):
+  - `WhisperTranscriber` (**`EN`**) — faster-whisper `base.en`.
+  - `NemoTranscriber` (**`EGY`**, CPU-OK per AI team) — NeMo
+    `ASRModel.restore_from(hf_hub_download("NAMAA-Space/EgypTalk-ASR-v2", "asr-egyptian-nemo-v2.0.nemo"))`,
+    temp-WAV per chunk.
+  - `MockTranscriber` (`ASR_BACKEND=mock`) — placeholder text; still logs the routing branch.
+- **`translator.py`** — `Translator` interface, `PassthroughTranslator` in v1 (Phase-2 seam).
+- **`callback.py`** — batch finalized utterances and `POST` to Spring with `X-Worker-Secret`.
+- **`config.py`** — `LIVEKIT_URL`/`LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` (reuse backend's),
+  `ASR_BACKEND` (default `model`), model ids, `SPRING_URL`, `WORKER_SECRET`, `SAMPLE_RATE=16000`.
+- **`requirements.txt`** — `livekit-agents`, `livekit-plugins-silero`, `faster-whisper`,
+  `nemo_toolkit[asr]`, `torch`, `soundfile`, `numpy`, `httpx`.
+- Add a `caption-agent` service to `docker-compose.yml` (LiveKit creds, `ASR_BACKEND`,
+  `SPRING_URL`, `WORKER_SECRET`) on `backend-network`; add new vars to root `.env.example`.
 
----
+### Phase 1 — Demand signaling + `captionsActive` gate (Spring)
+Reuses the **existing room-metadata mechanism** (`LiveKitService.updateRoomMetadata`, frontend
+`RoomMetadata` watcher) — avoids depending on the Java LiveKit dispatch API.
+- Per-meeting caption-subscriber set; STOMP `/app/meeting/{code}/captions/{subscribe,unsubscribe}`,
+  idempotent and reconnect-safe (mirror `MeetingSignalingController`/`MeetingEventPublisher`).
+- On 0→1 set `captionsActive=true`; on 1→0 clear after **~3s grace** (cancel if a new subscriber
+  arrives) to prevent flicker. Add `captionsActive?: boolean` to the backend room-metadata model
+  and the frontend `RoomMetadata` type (`utils/livekitMetadata.ts`).
 
-## Part D — Frontend: capture, stream, render
+### Phase 1 — Persistence (per-utterance rows)
+Drop the old `CaptionSegment.start/end` floats (subtitle-style offsets for the old batch/file
+pipeline — irrelevant here). Use **per-utterance rows**:
+- Reshape `Caption` (or add `CaptionUtterance`) to `{ id, meeting, speaker(User),
+  spokenLanguage(Language), text, spokenAt }`; one row per finalized utterance. Drop the JSONB
+  segment list.
+- `dto/caption/CaptionCallbackRequest` = `{ Long speakerUserId, String spokenLanguageCode,
+  String text, Instant spokenAt }` (or a small batch list).
+- `controller/CaptionCallbackController` — `POST /internal/meetings/{code}/captions`, 401 unless
+  `@RequestHeader("X-Worker-Secret")` matches config; delegate to `CaptionService.record(...)`.
+- `SecurityConfig`: `.requestMatchers("/internal/**").permitAll()` (secret-guarded in controller).
+- `application.yml` `worker.secret: ${WORKER_SECRET}` + `.env.example` + compose `backend` env.
+- (Persistence is separable — the live panel works without it; ship display first if needed.)
 
-- **New hook** `frontend/ishara-front/src/pages/MeetingRoom/hooks/useLiveCaptions.ts`:
-  - Inputs: `enabled` (`isCaptionsOpen`), `captionLanguageCode`, and the meeting/user identity
-    needed for `AsrSessionConfig`. Get remote audio tracks via `useTracks([Track.Source.Microphone])`
-    from `@livekit/components-react` (the lib already in use — see `MeetingStage.tsx`); use the
-    `room`/`localParticipant` from `useRoomContext()` (already imported in `MeetingRoom.tsx`).
-  - Build a combined `MediaStream` of **all remote participant audio tracks** via Web Audio
-    (`AudioContext`, one `MediaStreamAudioSourceNode` per remote audio `MediaStreamTrack` merged
-    into one node).
-  - Pull Float32 PCM (`AudioWorklet`, or `ScriptProcessor` fallback), downsample to 16kHz mono,
-    energy-VAD gate, accumulate ~2-3s, convert to Int16, send over a WebSocket to
-    `VITE_ASR_WS_URL`. Send `AsrSessionConfig` as the first WS message.
-  - On WS message, append the `CaptionSegment` to a `captions: LiveCaptionSegment[]` state
-    (cap visible history, e.g. last ~50).
-  - Open WS only when `enabled && captionLanguageCode`; tear down (close WS, close
-    `AudioContext`) on disable/unmount; re-subscribe when remote audio tracks change.
-  - Returns `{ captions }`.
-- **Wire into `MeetingRoom.tsx`**: call the hook with the existing `isCaptionsOpen` +
-  `captionLanguageCode` state; pass the `captions` array into `<MeetingStage … captions={captions} />`
-  (around line 753).
-- **Render in `MeetingStage.tsx`** (lines 81-97): add a `captions?: LiveCaptionSegment[]` prop;
-  replace the static placeholder block with a mapped list of segments, showing the existing
-  "Live captions will appear here…" empty-state only when `captions.length === 0`.
-- **`types/meeting.types.ts`**: add `LiveCaptionSegment { start: number; end: number; text: string }`.
-- **Vite**: add `VITE_ASR_WS_URL` to `frontend/ishara-front/.env` (existing file) and document it;
-  follow the existing `import.meta.env.VITE_*` access pattern (`VITE_API_BASE_URL`, `VITE_WS_URL`).
+### Phase 1 — Frontend render (React) — render-only
+- Repurpose `MeetingRoom/hooks/useLiveCaptions.ts` to: (a) send STOMP caption subscribe/
+  unsubscribe on `isCaptionsOpen` (re-subscribe on reconnect), and (b) collect segments via
+  **`useTranscriptions()`** from `@livekit/components-react`, mapping each to a
+  `LiveCaptionSegment` with speaker name from the segment's participant identity (reuse
+  `getTileInfo`). **No audio capture / PCM / AudioContext.**
+- `MeetingStage.tsx`: add `captions?: LiveCaptionSegment[]`; replace the static placeholder with
+  a bounded rolling list (append finalized lines; optional source-language tag); keep the
+  empty-state when `captions.length === 0`.
+- `types/meeting.types.ts`: add `LiveCaptionSegment { text; speakerIdentity; speakerName;
+  spokenLanguageCode; spokenAt }`.
+- **Simplify the caption toggle:** `captionLanguageCode` is always set (forced at registration),
+  so remove the null-check in `toggleCaptions` — it just opens the panel.
 
----
-
-## Part E — Persistence (Java, new internal callback)
-
-- **`dto/caption/CaptionCallbackRequest.java`** (new) — `{ Long userId; String languageCode;
-  CaptionSegment segment }` reusing existing `dto/CaptionSegment.java`. Single `@RequestBody`.
-- **`controller/CaptionCallbackController.java`** (new) — `POST /internal/meetings/{code}/captions`,
-  reads `@RequestHeader("X-Worker-Secret")` and rejects (401) unless it equals the configured
-  secret; delegates to `CaptionService`. (No existing controller to mirror — this introduces the
-  internal-callback pattern.)
-- **`service/CaptionService.java`** (new) — `appendSegment(String meetingCode, CaptionCallbackRequest req)`:
-  resolve `Meeting` via `MeetingService.getMeetingByCode`, `User` via `UserRepository.findById`,
-  `Language` via `LanguageRepository.findById(languageCode)`; **upsert one `Caption` per
-  `(meeting, user, language)`** for the session and append `req.segment` to its `captionData`
-  JSONB list, then `save`. `Caption`/`CaptionSegment`/`CaptionRepository` already exist (no schema
-  change). Add a finder to `CaptionRepository`, e.g.
-  `Optional<Caption> findByMeetingAndUserAndLanguage(Meeting, User, Language)`.
-- **`SecurityConfig.java`**: add `.requestMatchers("/internal/**").permitAll()` (auth is the
-  worker-secret header check in the controller, not the user JWT — same spirit as the LiveKit
-  webhook line already there).
-- **Config**: add `worker.secret: ${WORKER_SECRET}` to `application.yml`; add `WORKER_SECRET` to
-  root `.env.example` and to the `backend` service env in `docker-compose.yml`.
+### Phase 2 — Translation (seam built in v1)
+Enable a cloud-API adapter in `translator.py`: on each **final** utterance, translate once per
+unique active **`captionLanguageCode`** target, passthrough when source == target; deliver
+per-listener (publish translated variants tagged by target and filter client-side, or per-user
+STOMP queue — decided then). No Phase-1 contract change.
 
 ---
 
-## Part F — Caption-language-null prompt
-
-**Already implemented and using the new name** — `MeetingRoom.tsx` `toggleCaptions` (lines
-642-648) opens language settings when `captionLanguageCode` is empty. No change.
+## Expected cases covered
+- **Nobody wants captions** → `captionsActive=false` → agent subscribes but runs no ASR.
+- **First enable / last disable** → metadata flips on / off after grace; no flicker on
+  leave-then-rejoin within the grace window.
+- **Multiple listeners** → single agent; all caption-on clients render the same attributed lines.
+- **Simultaneous speakers** → each track transcribed independently and attributed correctly.
+- **Speaker mutes** → no frames → VAD yields nothing → no captions for them.
+- **Every speaker has a model-backed language** (non-null `spokenLanguageCode` ∈ {EN, EGY}) →
+  deterministic routing: `EN`→whisper-en, `EGY`→NeMo. No auto-detect, no multilingual fallback.
+- **Arabic reader + English speaker (v1)** → sees English captions (speaker's language); Arabic
+  only after Phase-2 translation.
+- **Reconnect (STOMP/LiveKit)** → re-subscribe if still enabled; transcriptions resume.
+- **Meeting ends** → agent leaves with the room.
+- **Persistence** → one row per finalized utterance; wrong/missing worker secret → 401.
 
 ---
 
-## Config / env summary
-
-- Backend `application.yml` + root `.env.example` + compose `backend`: add `WORKER_SECRET`.
-- ASR service (`ai/realtime-asr/.env` + compose `realtime-asr`): `ASR_BACKEND=mock`, `SPRING_URL`,
-  `WORKER_SECRET`, `WHISPER_MODEL_ID`, `EGY_MODEL_ID`, `ASR_PORT`, `SAMPLE_RATE`.
-- Frontend `.env`: `VITE_ASR_WS_URL`.
+## Key files
+- New: `ai/caption-agent/{agent.py,transcriber.py,translator.py,callback.py,config.py,requirements.txt}`
+- Adapt from: `ai/models/real time captioning/EgypTalk ASR/` (NeMo), `ai/models/En-Real-time-Caption-v3/`
+  (faster-whisper), `.../audio/vad.py`
+- Backend: `model/User.java` (+migration), registration DTO/controller, `model/Caption.java`
+  (reshape) or new `CaptionUtterance`, `repository/CaptionRepository.java`,
+  `dto/caption/CaptionCallbackRequest.java`, new `controller/CaptionCallbackController.java` +
+  `service/CaptionService.java`, caption demand in `service/meeting/`, `LiveKitService`
+  (metadata + `spokenLanguageCode`), `ParticipantTokenFactory`, `config/SecurityConfig.java`,
+  `application.yml`, `data.sql`
+- Frontend: registration page (spoken + caption selectors), green-room/preview language UI (all
+  three editable), `pages/MeetingRoom/hooks/useLiveCaptions.ts`,
+  `components/MeetingStage/MeetingStage.tsx` (+`.module.css`), `types/meeting.types.ts`,
+  `utils/livekitMetadata.ts`, `contexts/LanguageContext.tsx` (reuse), `MeetingRoom.tsx`
+  (`toggleCaptions`)
+- Infra: `docker-compose.yml`, `.env.example`
 
 ---
 
 ## Verification (end-to-end)
+1. **Language fields:** registration forces spoken + caption; all three (sign/spoken/caption)
+   editable in the green room; confirm `spokenLanguageCode` appears in LiveKit metadata.
+2. **Live captions (real model, CPU):** join with English + Egyptian speakers, enable captions →
+   each speaker's words appear **attributed to them** in their own language within ~2-3s; a
+   second caption-on user sees the same lines; last user disabling stops ASR after the grace
+   period.
+3. **Mock toggle:** `ASR_BACKEND=mock` runs the full pipeline with placeholder text and logs the
+   routing branch.
+4. **Persistence:** one row per finalized utterance with speaker + language; wrong
+   `X-Worker-Secret` → 401; captions still render if the callback is briefly down.
+5. **Edge cases:** two speakers at once → two attributed streams; mute → stops; STOMP reconnect →
+   re-subscribe; the caption toggle opens the panel directly (no language check).
+6. **Phase 2 (later):** English speaker → Arabic reader shows Arabic on finals; same-language
+   passes through; only translator config changes.
 
-1. **Backend builds** unchanged for A/B (already merged). `GET /api/languages/caption` returns
-   caption languages including `EGY` on a fresh DB.
-2. **ASR mock service**: run `ASR_BACKEND=mock`; WS `/asr` accepts a connection, parses
-   `AsrSessionConfig`, and replies `CaptionSegment` placeholders for incoming PCM; logs show the
-   routing branch (`EGY`→NeMo vs else→Whisper) selected from `captionLanguage`.
-3. **Live captions (mock)**: enable captions in a meeting → placeholder segments stream into the
-   panel within ~2-3s as audio is detected; confirm they are **private** (only the enabling user
-   sees them).
-4. **Persistence**: after audio, `captions` table has a row for `(meeting, user, language)` whose
-   `caption_data` JSONB contains the segments; a request with a wrong/missing `X-Worker-Secret`
-   is rejected.
-5. **Latency decoupling**: captions still render from the WS reply even if the Spring callback is
-   briefly unavailable.
-6. **Null prompt (regression)**: join with no caption language set, click captions → language
-   settings modal opens; after choosing, captions enable.
-7. Real-model validation (`EGY`→NeMo, others→Whisper) is **deferred** until the models ship;
-   flipping `ASR_BACKEND=model` is the only intended change at that point.
-
----
-
-## Questions
-
-1. How many users with live captions enabled will be handled in case they use the same language or diffrerent ones?
-2. Only the remote audio tracks from the speaking user are sent to the ASR microservice, what about the local audio tracks?
-3. What are the start and end fields purpose in the caption segments?
+## Open / migration items
+- Backfill existing users' `spokenLanguageCode` and `captionLanguageCode` (default app language);
+  both are now non-null and forced at registration.
+- Confirm `livekit-agents` auto-dispatch on the self-hosted LiveKit version in
+  `docker-compose.yml`; fall back to explicit HTTP dispatch if needed (the `captionsActive` gate
+  is unaffected either way).

@@ -1,5 +1,9 @@
 # Live Captions Plan
 
+> **Superseded (2026-06-14).** This speaker-side + translation draft is no longer the chosen
+> design. See the approved design in [`LIVE_CAPTIONS.md`](./LIVE_CAPTIONS.md) (server-side
+> LiveKit Agent, transcription-only v1, translation in Phase 2). Kept for historical context.
+
   ## Summary
 
   Build live speech captions as a backend-orchestrated, provider-agnostic streaming feature. Users see captions in their own
