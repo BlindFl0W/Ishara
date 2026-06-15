@@ -5,7 +5,13 @@ import uuid
 
 import numpy as np
 from livekit import rtc
-from livekit.agents import AutoSubscribe, JobContext, WorkerOptions, cli
+from livekit.agents import (
+    AutoSubscribe,
+    JobContext,
+    WorkerOptions,
+    WorkerPermissions,
+    cli,
+)
 
 from audio_buffer import AudioChunker
 from config import Config
@@ -137,6 +143,16 @@ if __name__ == "__main__":
         WorkerOptions(
             entrypoint_fnc=entrypoint,
             # agent_name left empty => automatic dispatch to every room.
+            # hidden=True keeps the agent out of the participant roster, so it is
+            # not rendered as a tile and not counted. It still subscribes to audio
+            # and publishes transcription segments.
+            permissions=WorkerPermissions(
+                can_publish=True,
+                can_subscribe=True,
+                can_publish_data=True,
+                can_update_metadata=False,
+                hidden=True,
+            ),
             ws_url=CONFIG.livekit_url,
             api_key=CONFIG.livekit_api_key,
             api_secret=CONFIG.livekit_api_secret,

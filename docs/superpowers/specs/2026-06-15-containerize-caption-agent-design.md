@@ -29,20 +29,36 @@ already-working browser path.
 
 ## Decision — networking
 
-The agent container **shares LiveKit's network namespace**:
-`network_mode: "service:livekit"`.
+> **Revised 2026-06-15 after live testing.** The original plan was to share LiveKit's
+> network namespace (`network_mode: "service:livekit"`) so the advertised `127.0.0.1` would
+> reach LiveKit's media without changing `node-ip`. **This was tested and failed** with
+> `wait_pc_connection timed out`. Root cause: LiveKit (ICE-lite) advertises only a loopback
+> host candidate, and a native libwebrtc client inside a Linux container does not gather a
+> loopback local candidate and cannot route `eth0 → 127.0.0.1`, so no ICE pair validates.
+> Sharing the namespace does not help — the problem is the *advertised loopback candidate*,
+> not raw reachability. The browser works only because the host OS treats loopback
+> differently.
 
-Consequences:
+The agent container joins **`backend-network`** normally and connects to LiveKit signaling at
+`ws://livekit:7880`. The media fix is to make LiveKit advertise a **non-loopback IP reachable
+by both the host browser and the agent container** — the **host LAN IP** — via a configurable
+`LIVEKIT_NODE_IP` (default `127.0.0.1`, set to the LAN IP when running captions):
 
-- The agent reaches LiveKit signaling at `ws://127.0.0.1:7880`, and the advertised ICE
-  candidate `127.0.0.1:7882`/`:7881` resolves — for the agent — to the *same* network
-  stack LiveKit is bound to. Media connects.
-- `--node-ip 127.0.0.1` is left **unchanged**, so the browser path is not touched at all.
-  Blast radius = only the new container.
-- A service using `network_mode: "service:<name>"` **cannot** declare its own `ports:` or
-  `networks:`; it inherits LiveKit's. The mock agent needs neither — it talks only to
-  LiveKit. (livekit-agents' default worker health server on `:8081` does not collide with
-  LiveKit's `7880/7881/7882`.)
+- `livekit` service command: `--node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}`.
+- Host browser reaches `LAN_IP:7882`/`:7881` (its own published ports); the agent container
+  reaches the same address via Docker Desktop's NAT to the host. Verified: a container on
+  `backend-network` connects TCP to `LAN_IP:7880/7881`, and a headless WebRTC client +
+  the agent both establish media and caption successfully.
+- TCP (7881) stays published as a fallback if UDP (7882) hairpin is unreliable.
+- On a Linux/cloud deployment, `LIVEKIT_NODE_IP` is just the server's real IP (no NAT
+  hairpin), so this approach carries forward.
+
+## Decision — agent visibility
+
+The agent joins **hidden** via `WorkerOptions(permissions=WorkerPermissions(hidden=True, ...))`
+so LiveKit does not deliver it to other participants — no video tile, not counted. It still
+subscribes to audio and publishes transcription segments. (Without this it joined with
+`Hidden: false` and appeared as a tile.)
 
 ## Decision — compose integration
 
@@ -87,14 +103,17 @@ is added only when the `captions` profile is requested.
 Add (under `services:`):
 
 ```yaml
+  livekit:
+    # ...
+    command: --config /etc/livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
+
   caption-agent:
     build:
       context: ./ai/caption-agent
       dockerfile: Dockerfile
     container_name: caption-agent
-    network_mode: "service:livekit"   # share LiveKit's stack so 127.0.0.1 reaches its media
     environment:
-      LIVEKIT_URL: ws://127.0.0.1:7880
+      LIVEKIT_URL: ws://livekit:7880
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
       ASR_BACKEND: mock
@@ -102,47 +121,43 @@ Add (under `services:`):
       CAPTION_VAD_THRESHOLD: "0.01"
     depends_on:
       - livekit
+    networks:
+      - backend-network
     profiles: ["captions"]
 ```
 
-Note: no `ports:` and no `networks:` on this service (forbidden with
-`network_mode: "service:*"`).
-
-### No code change
-`agent.py` and the Python logic are already env-driven (`Config.from_env`). When no
-repo-root `.env` is mounted, `config.py` falls back to `load_dotenv()` and then `os.environ`,
-which compose populates via `environment:`. The env-var names are unchanged: `LIVEKIT_URL`,
-`LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `ASR_BACKEND`, `CAPTION_CHUNK_SECONDS`,
-`CAPTION_VAD_THRESHOLD`.
+### Code change — hidden agent
+`agent.py` adds `permissions=WorkerPermissions(hidden=True, can_publish=True,
+can_subscribe=True, can_publish_data=True, can_update_metadata=False)` to `WorkerOptions`.
+Otherwise the pure logic is unchanged and still env-driven (`Config.from_env`): when no
+repo-root `.env` is mounted, `config.py` falls back to `os.environ`, which compose populates.
 
 ### Docs
-- `ai/caption-agent/README.md` — replace the "Known limitation (deferred)" section with the
-  containerized run recipe (shared-namespace rationale + `docker compose --profile captions`
-  command). Update the media-path status only after the verification run actually passes.
-- `docs/LIVE_CAPTIONS.md` — note the agent is containerized via the `captions` profile and
-  shares LiveKit's namespace.
+- `ai/caption-agent/README.md` — "Run in Docker" section: `LIVEKIT_NODE_IP=<host LAN IP>`
+  recipe + the loopback-candidate rationale + the hidden-agent note.
+- `.env.example` — document `LIVEKIT_NODE_IP` (default `127.0.0.1`).
+- `docs/LIVE_CAPTIONS.md` — note the agent runs on `backend-network` via the `captions`
+  profile with `LIVEKIT_NODE_IP` set to the host LAN IP.
 
 ## Verification (end-to-end)
 
-1. `docker compose --profile captions up --build` → the `caption-agent` container starts and
-   registers with LiveKit (logs: worker registered / job received).
-2. Two browsers join the same meeting and enable captions.
-3. When a participant speaks, mock caption lines appear in the captions panel **attributed to
-   the speaking participant**; the agent logs show `captioning track … (lang=…)` and segment
-   forwarding.
-4. This confirms the media path (frames arrive at the agent) + transcription forwarding +
-   frontend render — closing deferred task #9.
+1. `LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile captions up --build` → LiveKit
+   advertises the LAN IP; the `caption-agent` container registers (logs: worker registered).
+2. **Headless (done, automated):** a throwaway client on `backend-network` joins a room and
+   publishes a tone → it connects media (`CONNECTED`), cannot see the agent
+   (`REMOTE_PARTICIPANTS=[]`, confirms hidden), and the agent logs `captioning track …` +
+   repeated `mock transcribe` (confirms the agent's media PC connected and the pipeline runs).
+3. **Browser (final user step):** two browsers join the same meeting and enable captions; mock
+   caption lines appear in the panel **attributed to the speaker**, and the agent is not shown
+   as a tile / not counted. Closes deferred task #9.
 
-Start the agent **before** creating/joining the meeting so its worker is registered when the
-room is dispatched.
+Start the stack **before** joining a meeting so the worker is registered when the room is
+dispatched.
 
-## Contingency (documented, not built)
-
-If media still times out under Docker Desktop even with the shared namespace, the fallback is
-the **LAN-IP `node-ip`** approach: set LiveKit `--node-ip <host LAN IP>` (and reachable
-published RTC ports) so both host browsers and the in-network agent route to the same host
-address. This changes the browser-advertised IP, so it is the second choice; recorded here so
-it need not be re-derived.
+## Notes
+- TCP (7881) stays published as an ICE fallback if the UDP (7882) host-hairpin is unreliable.
+- The shared-namespace approach was tried first and disproven (see the networking decision
+  above) — kept in the record so it is not re-attempted.
 
 ## Expected cases covered
 

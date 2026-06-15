@@ -123,6 +123,14 @@ from the brought-in models rather than rewriting (`.../EgypTalk ASR/model/loader
   `nemo_toolkit[asr]`, `torch`, `soundfile`, `numpy`, `httpx`.
 - Add a `caption-agent` service to `docker-compose.yml` (LiveKit creds, `ASR_BACKEND`,
   `SPRING_URL`, `WORKER_SECRET`) on `backend-network`; add new vars to root `.env.example`.
+  - **Done (mock slice):** the `caption-agent` service exists, built from
+    `ai/caption-agent/Dockerfile`, opt-in via the `captions` compose profile, on
+    `backend-network`. Media works under Docker Desktop by advertising the **host LAN IP** as
+    LiveKit's `--node-ip` (env `LIVEKIT_NODE_IP`) — a containerized libwebrtc client can't use
+    the default `127.0.0.1` loopback candidate. The agent joins **hidden**
+    (`WorkerPermissions(hidden=True)`) so it has no tile and isn't counted. Verified headlessly
+    (client connects media, agent captions, agent not in roster).
+    See `docs/superpowers/specs/2026-06-15-containerize-caption-agent-design.md`.
 
 ### Phase 1 — Demand signaling + `captionsActive` gate (Spring)
 Reuses the **existing room-metadata mechanism** (`LiveKitService.updateRoomMetadata`, frontend
@@ -149,10 +157,15 @@ pipeline — irrelevant here). Use **per-utterance rows**:
 
 ### Phase 1 — Frontend render (React) — render-only
 - Repurpose `MeetingRoom/hooks/useLiveCaptions.ts` to: (a) send STOMP caption subscribe/
-  unsubscribe on `isCaptionsOpen` (re-subscribe on reconnect), and (b) collect segments via
-  **`useTranscriptions()`** from `@livekit/components-react`, mapping each to a
-  `LiveCaptionSegment` with speaker name from the segment's participant identity (reuse
-  `getTileInfo`). **No audio capture / PCM / AudioContext.**
+  unsubscribe on `isCaptionsOpen` (re-subscribe on reconnect), and (b) collect segments from
+  **`RoomEvent.TranscriptionReceived`** (livekit-client), mapping each to a `LiveCaptionSegment`
+  with speaker name from the segment's participant identity (reuse `getTileInfo`). **No audio
+  capture / PCM / AudioContext.**
+  - **Channel note (verified 2026-06-15):** the agent's `publish_transcription` is delivered on
+    the legacy `RoomEvent.TranscriptionReceived` event, **not** the `lk.transcription` text
+    stream that `useTranscriptions()` reads (server v1.12.0 does not bridge them). Using
+    `useTranscriptions()` here renders nothing; we listen to the room event directly, which also
+    carries correct speaker attribution (`participant.identity`).
 - `MeetingStage.tsx`: add `captions?: LiveCaptionSegment[]`; replace the static placeholder with
   a bounded rolling list (append finalized lines; optional source-language tag); keep the
   empty-state when `captions.length === 0`.

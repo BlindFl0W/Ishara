@@ -5,14 +5,13 @@ import {
   FocusLayoutContainer,
   GridLayout,
   useTracks,
-  useTranscriptions,
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import styles from "./MeetingStage.module.css";
 import VideoTile from "./VideoTile";
 import { TileInfoContext, type GetTileInfo } from "./TileInfoContext";
 import type { MeetingParticipantResponse } from "../../../../types/meeting.types";
-import { mapTranscriptions } from "../../../../utils/captionSegments";
+import { useLiveCaptions } from "../../hooks/useLiveCaptions";
 
 interface MeetingStageProps {
   isDimmed: boolean;
@@ -47,9 +46,7 @@ export default function MeetingStage({
     };
   }, [participants]);
 
-  const transcriptions = useTranscriptions();
-  const captionSegments = mapTranscriptions(
-    transcriptions,
+  const captionSegments = useLiveCaptions(
     (identity) => getTileInfo(identity).name,
   );
 

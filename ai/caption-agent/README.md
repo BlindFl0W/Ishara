@@ -48,9 +48,22 @@ the knobs in `.env.example`.
 - `agents.AutoSubscribe.AUDIO_ONLY`; an empty `agent_name` ⇒ automatic dispatch to every room.
 - Participant identity == backend user id; participant metadata carries `captionLanguageCode`.
 
-## Known limitation (deferred — see the "live media verification" task)
-The worker registers and is dispatched, but on **Windows + Docker Desktop** the native libwebrtc
-media connection to the dockerized LiveKit times out (`wait_pc_connection timed out`) even though
-browsers on the same host connect fine. The audio→forward path is therefore **unverified at
-runtime here**. Verify on Linux/Cloud, or by running the agent **containerized on
-`backend-network`** with LiveKit `node-ip` configured for in-network media.
+## Run in Docker (for live media)
+The `caption-agent` compose service joins on `backend-network` and is opt-in via the `captions`
+profile. The catch is WebRTC media: LiveKit advertises ICE candidates at its `--node-ip`. With
+`127.0.0.1`, a host browser connects but the **containerized** agent cannot — a native libwebrtc
+client in a Linux container can't use a loopback remote candidate (`wait_pc_connection timed
+out`). The fix is to advertise the **host LAN IP**, which both the host browser and the agent
+container can reach:
+
+```
+# find your LAN IP first (Windows: `ipconfig` → IPv4 Address of your active adapter)
+LIVEKIT_NODE_IP=192.168.x.y docker compose --profile captions up --build
+```
+
+Start the stack before joining a meeting so the worker is registered when the room is dispatched.
+The default `docker compose up` (no profile, no `LIVEKIT_NODE_IP`) keeps `node-ip=127.0.0.1` and
+does not build or run the agent.
+
+The agent joins **hidden** (`WorkerPermissions(hidden=True)`), so it is not shown as a
+participant tile and not counted.
