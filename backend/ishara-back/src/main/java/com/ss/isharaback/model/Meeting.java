@@ -1,5 +1,6 @@
 package com.ss.isharaback.model;
 
+import com.ss.isharaback.model.enums.MeetingAccessType;
 import com.ss.isharaback.model.enums.MeetingStatus;
 import com.ss.isharaback.model.enums.MeetingType;
 import jakarta.persistence.*;
@@ -78,15 +79,15 @@ public class Meeting {
     private String livekitRoomSid;
 
     /**
-     * Waiting-room access policy for non-host joiners. {@code "admit_first"} (default)
-     * routes them through the waiting room; {@code "open"} lets them in directly.
-     * Persisted as the server-side source of truth for the join gate so the knock
-     * path doesn't have to call LiveKit on every join. Mirrors the {@code accessType}
-     * pushed into the LiveKit room metadata by the host controls.
+     * Waiting-room access policy for non-host joiners. {@code ADMIT_FIRST} (default)
+     * routes them through the waiting room; {@code OPEN} lets them in directly. This is
+     * the single server-side source of truth for the join gate — updated only via the
+     * dedicated access-type endpoint (no longer carried in LiveKit room metadata).
      */
+    @Enumerated(EnumType.STRING)
     @Column(name = "access_type", length = 20)
     @Builder.Default
-    private String accessType = "admit_first";
+    private MeetingAccessType accessType = MeetingAccessType.ADMIT_FIRST;
 
     // Relationships - all lazy loaded for performance
     @OneToMany(mappedBy = "meeting", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)

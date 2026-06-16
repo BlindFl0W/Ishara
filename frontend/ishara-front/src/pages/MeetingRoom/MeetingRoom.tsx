@@ -39,8 +39,10 @@ import {
 } from "../../utils/livekitMetadata";
 import { consumeFreshMeetingNavigation } from "../../utils/meetingNavigation";
 import { playJoinSound, playLeaveSound, playHandRaiseSound } from "../../utils/meetingSounds";
+import { getPreferredAudioInput, getPreferredVideoInput, getPreferredAudioOutput } from "../../utils/mediaDevicePrefs";
 import type {
   ChatMessageResponse,
+  MeetingAccessType,
   MeetingDetailResponse,
   MeetingParticipantResponse,
   RaisedHand,
@@ -486,9 +488,9 @@ function MeetingRoomInner({
   const [hostJoinFirst, setHostJoinFirst] = useState<boolean>(() => (
     parseRoomMetadata(room.metadata).hostJoinFirst ?? false
   ));
-  const [accessType, setAccessType] = useState<"open" | "admit_first">(() => (
-    parseRoomMetadata(room.metadata).accessType ?? "admit_first"
-  ));
+  // accessType is REST/DB-backed (not in LiveKit metadata); seeded from the meeting
+  // detail once it loads, see the effect below.
+  const [accessType, setAccessType] = useState<MeetingAccessType>("ADMIT_FIRST");
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" && window.innerWidth <= 900,
   );
@@ -648,6 +650,13 @@ function MeetingRoomInner({
     void refreshParticipants();
   }, [livekitParticipants.length, refreshParticipants]);
 
+  // Seed the access policy from the REST meeting detail (it's no longer in LiveKit metadata).
+  useEffect(() => {
+    if (meetingDetail?.accessType) {
+      setAccessType(meetingDetail.accessType);
+    }
+  }, [meetingDetail?.accessType]);
+
   useEffect(() => {
     const syncRoomMetadata = () => {
       const metadata = parseRoomMetadata(room.metadata);
@@ -659,7 +668,6 @@ function MeetingRoomInner({
       setRoomMicEnabled(metadata.micEnabled ?? true);
       setRoomCameraEnabled(metadata.cameraEnabled ?? true);
       setHostJoinFirst(metadata.hostJoinFirst ?? false);
-      setAccessType(metadata.accessType ?? "admit_first");
     };
 
     syncRoomMetadata();
@@ -983,12 +991,27 @@ function MeetingRoomInner({
     if (next.cameraEnabled !== undefined) setRoomCameraEnabled(next.cameraEnabled);
     if (next.chatEnabled !== undefined) setRoomChatEnabled(next.chatEnabled);
     if (next.hostJoinFirst !== undefined) setHostJoinFirst(next.hostJoinFirst);
-    if (next.accessType !== undefined) setAccessType(next.accessType);
     void updateRoomMetadata(next);
   }, [updateRoomMetadata]);
 
+  // Access policy lives in the DB (not LiveKit metadata): hit the dedicated endpoint.
+  // Switching to OPEN auto-admits everyone waiting server-side, so refresh the list.
+  const handleAccessTypeChange = useCallback(async (next: MeetingAccessType) => {
+    setAccessType(next);
+    await meetingService.setAccessType(meetingCode, next);
+    if (next === "OPEN") {
+      await refreshParticipants();
+    }
+  }, [meetingCode, refreshParticipants]);
+
   const admitWaitingParticipant = useCallback(async (userId: number, admit: boolean) => {
     await meetingService.resolveKnock(meetingCode, userId, admit);
+    await refreshParticipants();
+  }, [meetingCode, refreshParticipants]);
+
+  // Resolve the whole waiting room in one request (replaces per-waiter fan-out).
+  const resolveAllWaitingParticipants = useCallback(async (admit: boolean) => {
+    await meetingService.resolveAllKnocks(meetingCode, admit);
     await refreshParticipants();
   }, [meetingCode, refreshParticipants]);
 
@@ -1048,6 +1071,7 @@ function MeetingRoomInner({
         isHost={Boolean(isHost)}
         waitingParticipants={waitingParticipants}
         onAdmitParticipant={admitWaitingParticipant}
+        onResolveAll={resolveAllWaitingParticipants}
         raisedHands={raisedHands}
       />
 
@@ -1074,6 +1098,7 @@ function MeetingRoomInner({
           spotlightIdentity={spotlightIdentity}
           forcedMutedIdentities={forcedMutedIdentities}
           onAdmitParticipant={admitWaitingParticipant}
+          onResolveAll={resolveAllWaitingParticipants}
           onKickParticipant={kickParticipant}
           onMuteParticipantMic={muteParticipantMic}
           onSpotlightParticipant={spotlightParticipant}
@@ -1099,6 +1124,7 @@ function MeetingRoomInner({
             hostJoinFirst={hostJoinFirst}
             accessType={accessType}
             onUpdate={handleHostControlsUpdate}
+            onAccessTypeChange={handleAccessTypeChange}
           />
         )}
       </div>
@@ -1198,11 +1224,9 @@ export default function MeetingRoom() {
   const hasConnectedRef = useRef(false);
 
   useEffect(() => {
-    if (!meetingCode) {
-      setErrorMsg("Meeting code is missing.");
-      setBootstrapState("error");
-      return;
-    }
+    // Missing code is derived from the route and handled at render time (below), so no
+    // state update is needed here.
+    if (!meetingCode) return;
 
     // A fresh in-app navigation from the green room marks this meeting code (in memory).
     // A page reload (or direct URL / new tab) loses that marker AND, with BrowserRouter,
@@ -1215,6 +1239,10 @@ export default function MeetingRoom() {
       return;
     }
 
+    // One-time bootstrap: consumeFreshMeetingNavigation has side effects (it clears an
+    // in-memory marker) so this gate must run in an effect, not during render. The state
+    // transition to "ready" is the intended result of that check.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setBootstrapState("ready");
   }, [meetingCode, navigate, routeState.livekitToken, routeState.livekitUrl]);
 
@@ -1242,6 +1270,18 @@ export default function MeetingRoom() {
       setBootstrapState("ended");
     }
   }, []);
+
+  if (!meetingCode) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", height: "100vh", justifyContent: "center", alignItems: "center", color: "#ff4d4d", fontSize: "20px" }}>
+        <h2>Error Join Meeting</h2>
+        <p>Meeting code is missing.</p>
+        <button onClick={() => navigate("/home")} style={{ marginTop: "20px", padding: "10px 20px", borderRadius: "8px", cursor: "pointer" }}>
+          Back to Dashboard
+        </button>
+      </div>
+    );
+  }
 
   if (bootstrapState === "initializing") {
     return (
@@ -1301,8 +1341,21 @@ export default function MeetingRoom() {
       options={{
         adaptiveStream: true,
         dynacast: true,
+        // Release the mic device on mute so the browser/OS "microphone in use"
+        // indicator turns off (it's re-acquired on unmute; permission persists).
+        publishDefaults: {
+          stopMicTrackOnMute: true,
+        },
+        // Start on the devices the user picked in the lobby (persisted across pages).
+        audioCaptureDefaults: {
+          deviceId: getPreferredAudioInput(),
+        },
         videoCaptureDefaults: {
+          deviceId: getPreferredVideoInput(),
           resolution: VideoPresets.h720.resolution,
+        },
+        audioOutput: {
+          deviceId: getPreferredAudioOutput(),
         },
       }}
       onConnected={() => {

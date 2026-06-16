@@ -1,6 +1,7 @@
 import styles from "./HostControlsSidebar.module.css";
 import { Close_ICON } from "../MeetingIcons";
 import type { RoomMetadata } from "../../../../utils/livekitMetadata";
+import type { MeetingAccessType } from "../../../../types/meeting.types";
 
 interface HostControlsSidebarProps {
   isOpen: boolean;
@@ -11,8 +12,9 @@ interface HostControlsSidebarProps {
   cameraEnabled: boolean;
   chatEnabled: boolean;
   hostJoinFirst: boolean;
-  accessType: "open" | "admit_first";
+  accessType: MeetingAccessType;
   onUpdate: (next: Partial<RoomMetadata>) => void;
+  onAccessTypeChange: (next: MeetingAccessType) => void;
 }
 
 interface ToggleRowProps {
@@ -52,6 +54,7 @@ export default function HostControlsSidebar({
   hostJoinFirst,
   accessType,
   onUpdate,
+  onAccessTypeChange,
 }: HostControlsSidebarProps) {
   return (
     <aside className={`${styles.sidebar} ${isOpen ? styles.open : ""}`}>
@@ -111,8 +114,8 @@ export default function HostControlsSidebar({
               <input
                 type="radio"
                 name="accessType"
-                checked={accessType === "open"}
-                onChange={() => onUpdate({ accessType: "open" })}
+                checked={accessType === "OPEN"}
+                onChange={() => onAccessTypeChange("OPEN")}
               />
               <span className={styles["radio-text"]}>
                 <span className={styles["radio-label"]}>Open</span>
@@ -123,8 +126,8 @@ export default function HostControlsSidebar({
               <input
                 type="radio"
                 name="accessType"
-                checked={accessType === "admit_first"}
-                onChange={() => onUpdate({ accessType: "admit_first" })}
+                checked={accessType === "ADMIT_FIRST"}
+                onChange={() => onAccessTypeChange("ADMIT_FIRST")}
               />
               <span className={styles["radio-text"]}>
                 <span className={styles["radio-label"]}>Admit first</span>

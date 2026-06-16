@@ -1,5 +1,6 @@
 import React from "react";
 import styles from "./MeetingControlBar.module.css";
+import DeviceSelectMenu from "../DeviceSelectMenu/DeviceSelectMenu";
 import {
   MIC_ON_SVG,
   MIC_OFF_SVG,
@@ -130,27 +131,41 @@ export default function MeetingControlBar({
   return (
     <div className={styles["control-bar"]}>
       <div className={styles["controls-center"]}>
-        {/* MIC */}
-        <button
-          className={`${styles["btn-icon"]} ${isMicOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
-            }`}
-          data-tooltip={isMicLocked ? "Mic disabled by the host" : isMicOn ? "Mute" : "Unmute"}
-          onClick={toggleMic}
-          disabled={isMicLocked}
-        >
-          {isMicOn ? MIC_ON_SVG : MIC_OFF_SVG}
-        </button>
+        {/* MIC + device picker */}
+        <div className={styles["device-group"]}>
+          <button
+            className={`${styles["btn-icon"]} ${isMicOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
+              }`}
+            data-tooltip={isMicLocked ? "Mic disabled by the host" : isMicOn ? "Mute" : "Unmute"}
+            onClick={toggleMic}
+            disabled={isMicLocked}
+          >
+            {isMicOn ? MIC_ON_SVG : MIC_OFF_SVG}
+          </button>
+          <DeviceSelectMenu kind="audioinput" disabled={isMicLocked} />
+        </div>
 
-        {/* CAMERA */}
-        <button
-          className={`${styles["btn-icon"]} ${isCamOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
-            }`}
-          data-tooltip={isCamLocked ? "Camera disabled by host" : isCamOn ? "Close Camera" : "Open Camera"}
-          onClick={toggleCam}
-          disabled={isCamLocked}
-        >
-          {isCamOn ? CAM_ON_SVG : CAM_OFF_SVG}
-        </button>
+        {/* CAMERA + device picker */}
+        <div className={styles["device-group"]}>
+          <button
+            className={`${styles["btn-icon"]} ${isCamOn ? `${styles.enabled} ${styles.clicked}` : styles.disabled
+              }`}
+            data-tooltip={isCamLocked ? "Camera disabled by host" : isCamOn ? "Close Camera" : "Open Camera"}
+            onClick={toggleCam}
+            disabled={isCamLocked}
+          >
+            {isCamOn ? CAM_ON_SVG : CAM_OFF_SVG}
+          </button>
+          <DeviceSelectMenu kind="videoinput" disabled={isCamLocked} />
+        </div>
+
+        {/* SPEAKER (audio output) */}
+        <DeviceSelectMenu
+          kind="audiooutput"
+          triggerClassName={styles["btn-icon"]}
+          triggerTooltip="Change speaker"
+          triggerIcon={<i className="fa-solid fa-volume-high"></i>}
+        />
 
         {/* SHARE SCREEN */}
         <button

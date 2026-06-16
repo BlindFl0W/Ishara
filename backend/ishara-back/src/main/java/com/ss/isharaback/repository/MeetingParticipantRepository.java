@@ -23,6 +23,15 @@ public interface MeetingParticipantRepository extends JpaRepository<MeetingParti
     List<MeetingParticipant> findActiveParticipantsByMeeting(@Param("meeting") Meeting meeting);
 
     /**
+     * Active participants still waiting for admission. Drives the bulk "resolve all"
+     * action and the auto-admit when the host switches the meeting to OPEN.
+     */
+    @Query("SELECT mp FROM MeetingParticipant mp WHERE mp.meeting = :meeting "
+            + "AND mp.waitingRoomStatus = com.ss.isharaback.model.enums.WaitingRoomStatus.PENDING "
+            + "AND mp.leftAt IS NULL")
+    List<MeetingParticipant> findPendingParticipants(@Param("meeting") Meeting meeting);
+
+    /**
      * Active-participant counts for several meetings at once, keyed by meeting id.
      * Each row is {@code [meetingId (Long), count (Long)]}. Replaces the per-meeting
      * count loop in {@code getUserMeetings} (kills the N+1).

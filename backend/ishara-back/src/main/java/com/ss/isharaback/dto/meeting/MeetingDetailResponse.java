@@ -5,6 +5,7 @@ import com.ss.isharaback.dto.meeting.signal.ChatMessageResponse;
 import com.ss.isharaback.dto.participant.MeetingParticipantResponse;
 import com.ss.isharaback.dto.summary.SummaryResponse;
 import com.ss.isharaback.dto.user.UserSummaryResponse;
+import com.ss.isharaback.model.enums.MeetingAccessType;
 import com.ss.isharaback.model.enums.MeetingStatus;
 import com.ss.isharaback.model.enums.MeetingType;
 import lombok.AllArgsConstructor;
@@ -31,6 +32,8 @@ public class MeetingDetailResponse {
     private OffsetDateTime actualStartTime;
     private OffsetDateTime actualEndTime;
     private MeetingStatus status;
+    /** Waiting-room access policy — drives the green-room "Join" vs "Ask to join" CTA. */
+    private MeetingAccessType accessType;
     private OffsetDateTime createdAt;
     private List<MeetingParticipantResponse> participants;
     private List<RecordingResponse> recordings;

@@ -219,37 +219,78 @@ public class MeetingParticipantService {
         HostWaiterContext ctx = requireHostThenFindWaiter(meetingCode, targetUserId);
         access.validateMeetingActive(ctx.meeting());   // never mint a token for an ENDED/CANCELED meeting
 
-        MeetingParticipant participant = ctx.participant();
-        if (participant.getWaitingRoomStatus() != WaitingRoomStatus.PENDING) {
+        if (ctx.participant().getWaitingRoomStatus() != WaitingRoomStatus.PENDING) {
             throw new BadRequestException("Participant is not in PENDING state");
         }
 
-        participant.setWaitingRoomStatus(WaitingRoomStatus.ADMITTED);
-        participantRepository.save(participant);
-
-        // Push the token over the socket so the joiner enters without a second HTTP
-        // request. A waiting (admitted) user is never the host, so isHost = false.
-        KnockMeetingResponse joinPayload = tokenFactory.buildJoinedResponse(ctx.meeting(), ctx.target(), false);
-        eventPublisher.broadcastToUser(ctx.target().getEmail(), MeetingEventType.PARTICIPANT_ADMITTED,
-                targetUserId, ctx.target().getName(), joinPayload);
-
-        log.info("Host admitted user {} into meeting {}", ctx.target().getName(), meetingCode);
+        admitWaiter(ctx.meeting(), ctx.participant());
     }
 
     /** Deny a waiting participant entry to the meeting. */
     public void denyParticipant(String meetingCode, Long targetUserId) {
         HostWaiterContext ctx = requireHostThenFindWaiter(meetingCode, targetUserId);
+        denyWaiter(ctx.participant());
+    }
 
-        MeetingParticipant participant = ctx.participant();
+    /**
+     * Admit every participant currently waiting on the meeting in one shot. The caller
+     * must have already loaded the meeting and verified the host (e.g. the access-type
+     * switch to OPEN, or {@link #resolveAllWaiting}). No-op when nobody is waiting.
+     */
+    public void admitAllPending(Meeting meeting) {
+        for (MeetingParticipant participant : participantRepository.findPendingParticipants(meeting)) {
+            admitWaiter(meeting, participant);
+        }
+    }
+
+    /**
+     * Resolve the entire waiting room in a single call: admit everyone ({@code admit=true})
+     * or deny everyone ({@code admit=false}). Replaces the per-waiter request fan-out from
+     * the host UI.
+     */
+    public void resolveAllWaiting(String meetingCode, boolean admit) {
+        Meeting meeting = access.getMeetingByCode(meetingCode);
+        access.requireHost(meeting);
+
+        if (admit) {
+            access.validateMeetingActive(meeting);   // never mint tokens for an ENDED/CANCELED meeting
+            admitAllPending(meeting);
+        } else {
+            for (MeetingParticipant participant : participantRepository.findPendingParticipants(meeting)) {
+                denyWaiter(participant);
+            }
+        }
+    }
+
+    /**
+     * Flip a PENDING participant to ADMITTED and push the join token over the socket so
+     * the joiner enters without a second HTTP request. A waiting (admitted) user is never
+     * the host, so isHost = false.
+     */
+    private void admitWaiter(Meeting meeting, MeetingParticipant participant) {
+        User target = participant.getUser();
+        participant.setWaitingRoomStatus(WaitingRoomStatus.ADMITTED);
+        participantRepository.save(participant);
+
+        KnockMeetingResponse joinPayload = tokenFactory.buildJoinedResponse(meeting, target, false);
+        eventPublisher.broadcastToUser(target.getEmail(), MeetingEventType.PARTICIPANT_ADMITTED,
+                target.getId(), target.getName(), joinPayload);
+
+        log.info("Admitted user {} into meeting {}", target.getName(), meeting.getMeetingCode());
+    }
+
+    /** Flip a waiting participant to DENIED, close their row, and notify them over the socket. */
+    private void denyWaiter(MeetingParticipant participant) {
+        User target = participant.getUser();
         participant.setWaitingRoomStatus(WaitingRoomStatus.DENIED);
         participant.setLeftAt(OffsetDateTime.now());
         participant.setDisconnectReason(DisconnectReason.HOST_DENIED.name());
         participantRepository.save(participant);
 
-        eventPublisher.broadcastToUser(ctx.target().getEmail(), MeetingEventType.PARTICIPANT_DENIED,
-                targetUserId, ctx.target().getName());
+        eventPublisher.broadcastToUser(target.getEmail(), MeetingEventType.PARTICIPANT_DENIED,
+                target.getId(), target.getName());
 
-        log.info("Host denied user {} entry to meeting {}", ctx.target().getName(), meetingCode);
+        log.info("Denied user {} entry to meeting {}", target.getName(), participant.getMeeting().getMeetingCode());
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -302,12 +343,12 @@ public class MeetingParticipantService {
 
     /**
      * Determine whether a non-host participant must be admitted by the host before
-     * joining. Reads the {@code accessType} persisted on the meeting (kept in sync by
-     * {@code HostModerationService.updateRoomMetadata}); defaults to requiring admission
-     * ("admit_first"). No LiveKit round-trip on the join hot path.
+     * joining. Reads the {@code accessType} persisted on the meeting (updated via the
+     * dedicated access-type endpoint); defaults to requiring admission ({@code ADMIT_FIRST}).
+     * No LiveKit round-trip on the join hot path.
      */
     private boolean requiresAdmission(Meeting meeting) {
-        return !"open".equalsIgnoreCase(meeting.getAccessType());
+        return meeting.getAccessType() != MeetingAccessType.OPEN;
     }
 
     /**

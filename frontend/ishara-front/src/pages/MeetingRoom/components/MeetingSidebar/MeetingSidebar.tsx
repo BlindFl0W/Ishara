@@ -18,6 +18,7 @@ interface MeetingSidebarProps {
   spotlightIdentity?: string;
   forcedMutedIdentities: string[];
   onAdmitParticipant: (userId: number, admit: boolean) => Promise<void>;
+  onResolveAll: (admit: boolean) => Promise<void>;
   onKickParticipant: (userId: number) => Promise<void>;
   onMuteParticipantMic: (userId: number, muted: boolean) => Promise<void>;
   onSpotlightParticipant: (identity: string) => Promise<void>;
@@ -44,6 +45,7 @@ export default function MeetingSidebar({
   spotlightIdentity,
   forcedMutedIdentities,
   onAdmitParticipant,
+  onResolveAll,
   onKickParticipant,
   onMuteParticipantMic,
   onSpotlightParticipant,
@@ -115,14 +117,14 @@ export default function MeetingSidebar({
                     <button
                       type="button"
                       className={styles["btn-deny-all"]}
-                      onClick={() => void Promise.allSettled(waitingParticipants.map(p => onAdmitParticipant(p.user.id, false)))}
+                      onClick={() => void onResolveAll(false)}
                     >
                       Deny All
                     </button>
                     <button
                       type="button"
                       className={styles["btn-admit-all"]}
-                      onClick={() => void Promise.allSettled(waitingParticipants.map(p => onAdmitParticipant(p.user.id, true)))}
+                      onClick={() => void onResolveAll(true)}
                     >
                       Admit All
                     </button>

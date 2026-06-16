@@ -173,6 +173,15 @@ public class MeetingController {
         }
     }
 
+    /** Resolve the entire waiting room in one call — admit all or deny all. */
+    @PostMapping("/{code}/participants/resolve-all")
+    public ResponseEntity<ApiResponse<Void>> resolveAllKnocks(
+            @PathVariable String code,
+            @Valid @RequestBody ResolveKnockRequest request) {
+        participantService.resolveAllWaiting(code, Boolean.TRUE.equals(request.getAdmit()));
+        return ResponseEntity.ok(ApiResponse.success("Waiting participants resolved", null));
+    }
+
     // ── Host: Remove & Mute ───────────────────────────────────────────────────
 
     @DeleteMapping("/{code}/participants/{userId}/kick")
@@ -199,5 +208,14 @@ public class MeetingController {
             @Valid @RequestBody RoomMetadataUpdateRequest request) {
         moderationService.updateRoomMetadata(code, request.getMetadata());
         return ResponseEntity.ok(ApiResponse.success("Room metadata updated", null));
+    }
+
+    /** Switch the meeting's access policy. Switching to OPEN auto-admits everyone waiting. */
+    @PutMapping("/{code}/access-type")
+    public ResponseEntity<ApiResponse<Void>> updateAccessType(
+            @PathVariable String code,
+            @Valid @RequestBody AccessTypeUpdateRequest request) {
+        moderationService.setAccessType(code, request.getAccessType());
+        return ResponseEntity.ok(ApiResponse.success("Access type updated", null));
     }
 }

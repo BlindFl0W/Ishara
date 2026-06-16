@@ -29,6 +29,8 @@ export type WaitingRoomStatus = "PENDING" | "ADMITTED" | "DENIED";
 
 export type KnockStatus = "JOINED" | "WAITING" | "WAITING_FOR_HOST" | "ENDED" | "BLOCKED";
 
+export type MeetingAccessType = "OPEN" | "ADMIT_FIRST";
+
 // REST Response types
 export interface InstantMeetingCreatedResponse {
   meetingId: number;
@@ -103,6 +105,8 @@ export interface MeetingDetailResponse {
   actualStartTime: string;
   actualEndTime: string;
   status: MeetingStatus;
+  /** Waiting-room access policy — drives the green-room "Join" vs "Ask to join" CTA. */
+  accessType?: MeetingAccessType;
   createdAt: string;
   participants: MeetingParticipantResponse[];
   recordings: unknown[];
@@ -166,6 +170,10 @@ export interface MuteParticipantRequest {
 
 export interface RoomMetadataUpdateRequest {
   metadata: string;
+}
+
+export interface AccessTypeUpdateRequest {
+  accessType: MeetingAccessType;
 }
 
 export interface MeetingEventMessage {

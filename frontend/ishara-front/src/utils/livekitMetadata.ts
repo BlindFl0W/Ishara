@@ -15,7 +15,6 @@ export interface RoomMetadata {
   micEnabled?: boolean;
   cameraEnabled?: boolean;
   hostJoinFirst?: boolean;
-  accessType?: "open" | "admit_first";
 }
 
 export interface ReactionPayload {

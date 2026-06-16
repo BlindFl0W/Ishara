@@ -1,4 +1,5 @@
 import type { Language } from "../../../../types/language.types";
+import type { MeetingAccessType } from "../../../../types/meeting.types";
 import styles from "./JoinSettings.module.css";
 
 export type JoinStatus =
@@ -10,6 +11,19 @@ export type JoinStatus =
   | "ended"
   | "blocked"
   | "error";
+
+/** Pre-join device selector state + handlers, bundled so JoinSettings takes one prop. */
+export interface DeviceEditorState {
+  audioDevices: MediaDeviceInfo[];
+  videoDevices: MediaDeviceInfo[];
+  audioOutputDevices: MediaDeviceInfo[];
+  selectedAudioId: string;
+  selectedVideoId: string;
+  selectedOutputId: string;
+  onAudioDeviceChange: (deviceId: string) => void;
+  onVideoDeviceChange: (deviceId: string) => void;
+  onAudioOutputChange: (deviceId: string) => void;
+}
 
 /** Pre-join language editor state + handlers, bundled so JoinSettings takes one prop. */
 export interface LanguageEditorState {
@@ -31,22 +45,41 @@ interface JoinSettingsProps {
   isJoinDisabled: boolean;
   isHost: boolean;
   isRejoin: boolean;
+  accessType: MeetingAccessType;
   joinStatus: JoinStatus;
   statusMessage: string | null;
+  deviceEditor: DeviceEditorState;
   languageEditor: LanguageEditorState;
   onJoin: () => void;
 }
+
+/** Human label for a device, falling back to a generic name before labels are granted. */
+const deviceLabel = (device: MediaDeviceInfo, fallback: string, index: number): string =>
+  device.label || `${fallback} ${index + 1}`;
 
 const JoinSettings = ({
   isJoinDisabled,
   isHost,
   isRejoin,
+  accessType,
   joinStatus,
   statusMessage,
+  deviceEditor,
   languageEditor,
   onJoin,
 }: JoinSettingsProps) => {
   const isBusy = joinStatus === "joining";
+  const {
+    audioDevices,
+    videoDevices,
+    audioOutputDevices,
+    selectedAudioId,
+    selectedVideoId,
+    selectedOutputId,
+    onAudioDeviceChange,
+    onVideoDeviceChange,
+    onAudioOutputChange,
+  } = deviceEditor;
   const {
     signLanguages,
     captionLanguages,
@@ -74,7 +107,9 @@ const JoinSettings = ({
         : "Joining..."
       : isHost
         ? "Start meeting"
-        : "Ask to join";
+        : accessType === "OPEN"
+          ? "Join"
+          : "Ask to join";
 
   return (
     <div className={styles["join-options-card"]}>
@@ -86,18 +121,50 @@ const JoinSettings = ({
       <div className={styles["device-settings"]}>
         <div className={styles["device-row"]}>
           <i className="fa-solid fa-microphone"></i>
-          <select defaultValue="Default Microphone">
-            <option>Default Microphone</option>
-            <option>External Mic (USB)</option>
+          <select
+            value={selectedAudioId}
+            disabled={isBusy || audioDevices.length === 0}
+            onChange={(event) => onAudioDeviceChange(event.target.value)}
+          >
+            {audioDevices.length === 0 && <option value="">Default Microphone</option>}
+            {audioDevices.map((device, index) => (
+              <option key={device.deviceId} value={device.deviceId}>
+                {deviceLabel(device, "Microphone", index)}
+              </option>
+            ))}
           </select>
         </div>
         <div className={styles["device-row"]}>
           <i className="fa-solid fa-video"></i>
-          <select defaultValue="FaceTime Camera">
-            <option>FaceTime Camera</option>
-            <option>OBS Virtual Camera</option>
+          <select
+            value={selectedVideoId}
+            disabled={isBusy || videoDevices.length === 0}
+            onChange={(event) => onVideoDeviceChange(event.target.value)}
+          >
+            {videoDevices.length === 0 && <option value="">Default Camera</option>}
+            {videoDevices.map((device, index) => (
+              <option key={device.deviceId} value={device.deviceId}>
+                {deviceLabel(device, "Camera", index)}
+              </option>
+            ))}
           </select>
         </div>
+        {audioOutputDevices.length > 0 && (
+          <div className={styles["device-row"]}>
+            <i className="fa-solid fa-volume-high"></i>
+            <select
+              value={selectedOutputId}
+              disabled={isBusy}
+              onChange={(event) => onAudioOutputChange(event.target.value)}
+            >
+              {audioOutputDevices.map((device, index) => (
+                <option key={device.deviceId} value={device.deviceId}>
+                  {deviceLabel(device, "Speaker", index)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className={styles["language-settings"]}>

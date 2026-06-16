@@ -17,6 +17,14 @@
   gap: 8px;
 }
 
+/* Mic/camera button paired with its device-picker caret. */
+.device-group {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 48px;
+}
+
 .btn-icon {
   width: 48px;
   height: 48px;

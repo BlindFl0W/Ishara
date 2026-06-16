@@ -12,6 +12,7 @@ interface MeetingTopBarProps {
   isHost: boolean;
   waitingParticipants: MeetingParticipantResponse[];
   onAdmitParticipant: (userId: number, admit: boolean) => Promise<void>;
+  onResolveAll: (admit: boolean) => Promise<void>;
   raisedHands: RaisedHand[];
 }
 
@@ -24,6 +25,7 @@ export default function MeetingTopBar({
   isHost,
   waitingParticipants,
   onAdmitParticipant,
+  onResolveAll,
   raisedHands,
 }: MeetingTopBarProps) {
   const [copied, setCopied] = useState(false);
@@ -51,9 +53,7 @@ export default function MeetingTopBar({
   }, [isDropdownOpen]);
 
   const handleActionAll = async (admit: boolean) => {
-    await Promise.allSettled(
-      waitingParticipants.map((p) => onAdmitParticipant(p.user.id, admit))
-    );
+    await onResolveAll(admit);
   };
 
   const handleCopyCode = () => {

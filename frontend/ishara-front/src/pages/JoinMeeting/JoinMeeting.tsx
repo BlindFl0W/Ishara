@@ -15,7 +15,7 @@ import { meetingService } from "../../services/meeting.service";
 import { stompService } from "../../services/stomp.service";
 import { markFreshMeetingNavigation } from "../../utils/meetingNavigation";
 import { MeetingEventType } from "../../types/meeting.types";
-import type { KnockMeetingResponse } from "../../types/meeting.types";
+import type { KnockMeetingResponse, MeetingAccessType } from "../../types/meeting.types";
 
 /* =========================
     UI Icons (SVGs)
@@ -69,6 +69,15 @@ export default function JoinMeeting() {
     camError,
     resetError,
     stopTracks,
+    audioDevices,
+    videoDevices,
+    audioOutputDevices,
+    selectedAudioId,
+    selectedVideoId,
+    selectedOutputId,
+    selectAudioDevice,
+    selectVideoDevice,
+    selectOutputDevice,
   } = usePreviewMedia();
 
   const [displayName, setDisplayName] = useState("");
@@ -76,6 +85,7 @@ export default function JoinMeeting() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isHost, setIsHost] = useState(false);
   const [isRejoin, setIsRejoin] = useState(false);
+  const [accessType, setAccessType] = useState<MeetingAccessType>("ADMIT_FIRST");
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(null);
   const [isBootstrapped, setIsBootstrapped] = useState(false);
 
@@ -301,6 +311,8 @@ export default function JoinMeeting() {
         setIsHost(detail.host.id === user.id);
         // Already admitted (active or sticky) → the primary button reads "Rejoin".
         setIsRejoin(detail.currentUserAdmitted === true);
+        // Open meetings have no waiting room → the button reads "Join" not "Ask to join".
+        if (detail.accessType) setAccessType(detail.accessType);
 
         if (detail.status === "ENDED" || detail.status === "CANCELED") {
           setJoinStatus("ended");
@@ -404,8 +416,20 @@ export default function JoinMeeting() {
               isJoinDisabled={!isBootstrapped}
               isHost={isHost}
               isRejoin={isRejoin}
+              accessType={accessType}
               joinStatus={joinStatus}
               statusMessage={statusMessage}
+              deviceEditor={{
+                audioDevices,
+                videoDevices,
+                audioOutputDevices,
+                selectedAudioId,
+                selectedVideoId,
+                selectedOutputId,
+                onAudioDeviceChange: selectAudioDevice,
+                onVideoDeviceChange: selectVideoDevice,
+                onAudioOutputChange: selectOutputDevice,
+              }}
               languageEditor={{
                 signLanguages,
                 captionLanguages,

@@ -72,6 +72,7 @@ public class MeetingMapper {
                 .actualStartTime(meeting.getActualStartTime())
                 .actualEndTime(meeting.getActualEndTime())
                 .status(meeting.getStatus())
+                .accessType(meeting.getAccessType())
                 .createdAt(meeting.getCreatedAt())
                 .participants(participants)
                 .chatMessages(chatMessages)

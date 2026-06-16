@@ -13,6 +13,8 @@ import type {
   ResolveKnockRequest,
   MuteParticipantRequest,
   RoomMetadataUpdateRequest,
+  AccessTypeUpdateRequest,
+  MeetingAccessType,
 } from '../types/meeting.types';
 
 export const meetingService = {
@@ -86,6 +88,18 @@ export const meetingService = {
   resolveKnock: async (code: string, userId: number, admit: boolean): Promise<void> => {
     const request: ResolveKnockRequest = { admit };
     await apiClient.post<void>(`/meetings/${code}/participants/${userId}/resolve-knock`, request);
+  },
+
+  /** Host resolves the whole waiting room in one call — admit all or deny all. */
+  resolveAllKnocks: async (code: string, admit: boolean): Promise<void> => {
+    const request: ResolveKnockRequest = { admit };
+    await apiClient.post<void>(`/meetings/${code}/participants/resolve-all`, request);
+  },
+
+  /** Host switches the meeting access policy. Switching to OPEN auto-admits everyone waiting. */
+  setAccessType: async (code: string, accessType: MeetingAccessType): Promise<void> => {
+    const request: AccessTypeUpdateRequest = { accessType };
+    await apiClient.put<void>(`/meetings/${code}/access-type`, request);
   },
 
   kickParticipant: async (code: string, userId: number): Promise<void> => {
