@@ -52,8 +52,12 @@ public class User extends BaseEntity {
     private Language preferredSignLanguage;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "preferred_caption_language", referencedColumnName = "code")
+    @JoinColumn(name = "preferred_caption_language", referencedColumnName = "code", nullable = false)
     private Language preferredCaptionLanguage;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "preferred_spoken_language", referencedColumnName = "code", nullable = false)
+    private Language preferredSpokenLanguage;
 
     // One-to-Many relationships with lazy loading for performance
     @OneToMany(mappedBy = "host", fetch = FetchType.LAZY, cascade = CascadeType.ALL)

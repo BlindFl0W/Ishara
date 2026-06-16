@@ -1,7 +1,7 @@
 package com.ss.isharaback.service.meeting;
 
 import com.ss.isharaback.dto.meeting.KnockMeetingResponse;
-import com.ss.isharaback.dto.meeting.KnockStatus;
+import com.ss.isharaback.model.enums.KnockStatus;
 import com.ss.isharaback.exception.BadRequestException;
 import com.ss.isharaback.exception.ResourceNotFoundException;
 import com.ss.isharaback.model.Meeting;

@@ -1,3 +1,4 @@
+import type { Language } from "../../../../types/language.types";
 import styles from "./JoinSettings.module.css";
 
 export type JoinStatus =
@@ -10,12 +11,29 @@ export type JoinStatus =
   | "blocked"
   | "error";
 
+/** Pre-join language editor state + handlers, bundled so JoinSettings takes one prop. */
+export interface LanguageEditorState {
+  signLanguages: Language[];
+  captionLanguages: Language[];
+  spokenLanguages: Language[];
+  signLanguageCode: string;
+  captionLanguageCode: string;
+  spokenLanguageCode: string;
+  rememberLanguages: boolean;
+  isLoading: boolean;
+  onSignLanguageChange: (code: string) => void;
+  onCaptionLanguageChange: (code: string) => void;
+  onSpokenLanguageChange: (code: string) => void;
+  onRememberLanguagesChange: (remember: boolean) => void;
+}
+
 interface JoinSettingsProps {
   isJoinDisabled: boolean;
   isHost: boolean;
   isRejoin: boolean;
   joinStatus: JoinStatus;
   statusMessage: string | null;
+  languageEditor: LanguageEditorState;
   onJoin: () => void;
 }
 
@@ -25,9 +43,27 @@ const JoinSettings = ({
   isRejoin,
   joinStatus,
   statusMessage,
+  languageEditor,
   onJoin,
 }: JoinSettingsProps) => {
   const isBusy = joinStatus === "joining";
+  const {
+    signLanguages,
+    captionLanguages,
+    spokenLanguages,
+    signLanguageCode,
+    captionLanguageCode,
+    spokenLanguageCode,
+    rememberLanguages,
+    isLoading: languagesLoading,
+    onSignLanguageChange,
+    onCaptionLanguageChange,
+    onSpokenLanguageChange,
+    onRememberLanguagesChange,
+  } = languageEditor;
+  const languagesDisabled = languagesLoading || isBusy;
+  // Spoken + caption are required; sign is optional.
+  const languagesIncomplete = !spokenLanguageCode || !captionLanguageCode;
   const buttonLabel = isRejoin
     ? isBusy
       ? "Rejoining..."
@@ -64,6 +100,71 @@ const JoinSettings = ({
         </div>
       </div>
 
+      <div className={styles["language-settings"]}>
+        <span className={styles["language-settings-title"]}>Languages</span>
+
+        <div className={styles["language-field"]}>
+          <label htmlFor="joinSpokenLanguage">Spoken language</label>
+          <select
+            id="joinSpokenLanguage"
+            value={spokenLanguageCode}
+            disabled={languagesDisabled}
+            onChange={(event) => onSpokenLanguageChange(event.target.value)}
+          >
+            <option value="" disabled>Select the language you speak</option>
+            {spokenLanguages.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className={styles["language-field"]}>
+          <label htmlFor="joinCaptionLanguage">Caption language</label>
+          <select
+            id="joinCaptionLanguage"
+            value={captionLanguageCode}
+            disabled={languagesDisabled}
+            onChange={(event) => onCaptionLanguageChange(event.target.value)}
+          >
+            <option value="" disabled>Select a caption language</option>
+            {captionLanguages.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className={styles["language-field"]}>
+          <label htmlFor="joinSignLanguage">Sign language</label>
+          <select
+            id="joinSignLanguage"
+            value={signLanguageCode}
+            disabled={languagesDisabled}
+            onChange={(event) => onSignLanguageChange(event.target.value)}
+          >
+            <option value="">Not selected</option>
+            {signLanguages.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <label className={styles["remember-row"]}>
+          <input
+            type="checkbox"
+            checked={rememberLanguages}
+            disabled={languagesDisabled}
+            onChange={(event) => onRememberLanguagesChange(event.target.checked)}
+          />
+          <span>Remember these languages for next time</span>
+        </label>
+      </div>
+
       {statusMessage && (
         <div className={`${styles["join-status"]} ${styles[`join-status--${joinStatus}`]}`}>
           {statusMessage}
@@ -73,7 +174,7 @@ const JoinSettings = ({
       <button
         type="button"
         className={`btn btn--primary ${styles["btn--full"]}`}
-        disabled={isJoinDisabled || isBusy}
+        disabled={isJoinDisabled || isBusy || languagesIncomplete}
         onClick={onJoin}
       >
         {buttonLabel}

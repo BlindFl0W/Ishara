@@ -1,16 +1,19 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { languageService } from '../services/language.service';
-import type { Language } from '../types/language.types';
+import { MODEL_BACKED_SPOKEN_CODES, type Language } from '../types/language.types';
 
 interface LanguageContextValue {
   signLanguages: Language[];
   captionLanguages: Language[];
+  /** Model-backed subset of caption languages selectable as a spoken language. */
+  spokenLanguages: Language[];
   isLoading: boolean;
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
   signLanguages: [],
   captionLanguages: [],
+  spokenLanguages: [],
   isLoading: true,
 });
 
@@ -31,8 +34,15 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       .finally(() => setIsLoading(false));
   }, []); // runs once on mount
 
+  const spokenLanguages = useMemo(
+    () => captionLanguages.filter((l) => MODEL_BACKED_SPOKEN_CODES.includes(l.code)),
+    [captionLanguages],
+  );
+
   return (
-    <LanguageContext.Provider value={{ signLanguages, captionLanguages, isLoading }}>
+    <LanguageContext.Provider
+      value={{ signLanguages, captionLanguages, spokenLanguages, isLoading }}
+    >
       {children}
     </LanguageContext.Provider>
   );

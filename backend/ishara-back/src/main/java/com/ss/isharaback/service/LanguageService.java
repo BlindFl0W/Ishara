@@ -36,7 +36,7 @@ public class LanguageService {
 
     public List<LanguageDto> getCaptionLanguages() {
         log.debug("Fetching caption languages");
-        List<Language> languages = languageRepository.findByType(LanguageType.CAPTION);
+        List<Language> languages = languageRepository.findByType(LanguageType.CAPTION_SPOKEN);
         return languageMapper.toDtoList(languages);
     }
 

@@ -1,4 +1,4 @@
-package com.ss.isharaback.dto.meeting;
+package com.ss.isharaback.model.enums;
 
 public enum KnockStatus {
     JOINED,

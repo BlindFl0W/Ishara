@@ -2,6 +2,8 @@ export interface ParticipantMetadata {
   handRaised?: boolean;
   signLanguageCode?: string | null;
   captionLanguageCode?: string | null;
+  /** The language the participant speaks; selects the ASR model for their audio. */
+  spokenLanguageCode?: string | null;
 }
 
 export interface RoomMetadata {

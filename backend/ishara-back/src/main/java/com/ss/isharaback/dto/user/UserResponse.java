@@ -18,6 +18,7 @@ public class UserResponse {
     private String email;
     private LanguageDto preferredSignLanguage;
     private LanguageDto preferredCaptionLanguage;
+    private LanguageDto preferredSpokenLanguage;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
 }

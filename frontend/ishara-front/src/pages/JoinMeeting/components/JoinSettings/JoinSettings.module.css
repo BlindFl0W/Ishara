@@ -82,6 +82,62 @@
   transform: none;
 }
 
+.language-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 20px;
+}
+.language-settings-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.language-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.language-field label {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.language-field select {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 12px 14px;
+  border-radius: 12px;
+  color: white;
+  font-size: 14px;
+  outline: none;
+  cursor: pointer;
+}
+.language-field select:focus {
+  border-color: var(--color-primary-600);
+}
+.language-field select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.language-field select option {
+  background: #222;
+}
+.remember-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.remember-row input {
+  cursor: pointer;
+}
+
 .join-status {
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.1);

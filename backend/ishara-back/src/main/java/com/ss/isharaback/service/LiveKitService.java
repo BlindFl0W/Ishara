@@ -106,16 +106,22 @@ public class LiveKitService {
      * Carries the user's saved sign/caption language preferences so the meeting
      * UI can bootstrap them without a separate lookup.
      */
-    public String buildParticipantMetadata(String signLanguageCode, String captionLanguageCode) {
+    public String buildParticipantMetadata(
+            String signLanguageCode,
+            String captionLanguageCode,
+            String spokenLanguageCode) {
         try {
             return objectMapper.writeValueAsString(
-                    new ParticipantLanguageMetadata(signLanguageCode, captionLanguageCode));
+                    new ParticipantLanguageMetadata(signLanguageCode, captionLanguageCode, spokenLanguageCode));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Failed to build LiveKit participant metadata", e);
         }
     }
 
-    private record ParticipantLanguageMetadata(String signLanguageCode, String captionLanguageCode) {}
+    private record ParticipantLanguageMetadata(
+            String signLanguageCode,
+            String captionLanguageCode,
+            String spokenLanguageCode) {}
 
     // ── Room Lifecycle ────────────────────────────────────────────────────────
 

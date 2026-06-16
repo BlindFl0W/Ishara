@@ -34,6 +34,7 @@ public class UserMapper {
                 .email(user.getEmail())
                 .preferredSignLanguage(languageMapper.toDto(user.getPreferredSignLanguage()))
                 .preferredCaptionLanguage(languageMapper.toDto(user.getPreferredCaptionLanguage()))
+                .preferredSpokenLanguage(languageMapper.toDto(user.getPreferredSpokenLanguage()))
                 .createdAt(user.getCreatedAt())
                 .updatedAt(user.getUpdatedAt())
                 .build();

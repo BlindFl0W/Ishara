@@ -5,7 +5,8 @@ export interface RegisterRequest {
   email: string;
   password: string;
   preferredSignLanguageCode?: string;
-  preferredCaptionLanguageCode?: string;
+  preferredCaptionLanguageCode: string;
+  preferredSpokenLanguageCode: string;
 }
 
 export interface LoginRequest {
@@ -19,6 +20,7 @@ export interface User {
   email: string;
   preferredSignLanguage?: Language;
   preferredCaptionLanguage?: Language;
+  preferredSpokenLanguage?: Language;
   createdAt: string;
   updatedAt: string;
 }
@@ -26,6 +28,7 @@ export interface User {
 export interface UserLanguagePreferencesRequest {
   signLanguageCode: string | null;
   captionLanguageCode: string | null;
+  spokenLanguageCode: string | null;
 }
 
 export interface AuthResponse {

@@ -12,4 +12,5 @@ import lombok.NoArgsConstructor;
 public class UserLanguagePreferencesRequest {
     private String signLanguageCode;
     private String captionLanguageCode;
+    private String spokenLanguageCode;
 }

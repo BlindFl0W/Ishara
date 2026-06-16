@@ -30,5 +30,10 @@ public class UserRegistrationRequest {
     private String password;
 
     private String preferredSignLanguageCode;
+
+    @NotBlank(message = "Preferred caption language code is required")
     private String preferredCaptionLanguageCode;
+
+    @NotBlank(message = "Preferred spoken language code is required")
+    private String preferredSpokenLanguageCode;
 }

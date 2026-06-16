@@ -28,7 +28,8 @@ const registerSchema = z.object({
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/,
       "Password must include uppercase, lowercase, number, and special character"
     ),
-  preferredCaptionLanguageCode: z.string().optional(),
+  preferredCaptionLanguageCode: z.string().min(1, "Caption language is required"),
+  preferredSpokenLanguageCode: z.string().min(1, "Spoken language is required"),
   preferredSignLanguageCode: z.string().optional(),
   fontSize: z.string(),
 });
@@ -37,7 +38,7 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 
 export default function Register() {
   const navigate = useNavigate();
-  const { signLanguages, captionLanguages, isLoading: loadingLanguages } = useLanguages();
+  const { signLanguages, captionLanguages, spokenLanguages, isLoading: loadingLanguages } = useLanguages();
 
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string>('');
@@ -51,6 +52,7 @@ export default function Register() {
     resolver: zodResolver(registerSchema),
     defaultValues: {
       preferredCaptionLanguageCode: "",
+      preferredSpokenLanguageCode: "",
       preferredSignLanguageCode: "",
       fontSize: "small"
     }
@@ -66,7 +68,8 @@ export default function Register() {
         email: data.email,
         password: data.password,
         preferredSignLanguageCode: data.preferredSignLanguageCode || undefined,
-        preferredCaptionLanguageCode: data.preferredCaptionLanguageCode || undefined,
+        preferredCaptionLanguageCode: data.preferredCaptionLanguageCode,
+        preferredSpokenLanguageCode: data.preferredSpokenLanguageCode,
       };
 
       const response = await authService.register(registerData);
@@ -97,6 +100,7 @@ export default function Register() {
   };
 
   const captionLanguageOptions = captionLanguages.map(l => ({ value: l.code, label: l.name }));
+  const spokenLanguageOptions = spokenLanguages.map(l => ({ value: l.code, label: l.name }));
   const signLanguageOptions = signLanguages.map(l => ({ value: l.code, label: l.name }));
 
   return (
@@ -136,10 +140,20 @@ export default function Register() {
         />
 
         <FormInput
-          id="preferredCaptionLanguageCode"
-          label="Preferred Language (Optional)"
+          id="preferredSpokenLanguageCode"
+          label="Spoken Language"
           type="select"
-          options={[{ value: '', label: 'Select a language' }, ...captionLanguageOptions]}
+          options={[{ value: '', label: 'Select the language you speak' }, ...spokenLanguageOptions]}
+          error={errors.preferredSpokenLanguageCode?.message}
+          registration={register("preferredSpokenLanguageCode")}
+          disabled={loadingLanguages}
+        />
+
+        <FormInput
+          id="preferredCaptionLanguageCode"
+          label="Caption Language"
+          type="select"
+          options={[{ value: '', label: 'Select a caption language' }, ...captionLanguageOptions]}
           error={errors.preferredCaptionLanguageCode?.message}
           registration={register("preferredCaptionLanguageCode")}
           disabled={loadingLanguages}

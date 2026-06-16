@@ -1,5 +1,6 @@
 package com.ss.isharaback.dto.meeting;
 
+import com.ss.isharaback.model.enums.KnockStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -49,6 +50,9 @@ public class KnockMeetingResponse {
 
     /** Saved caption language preference for meeting UI bootstrap and caption defaults. */
     private String captionLanguageCode;
+
+    /** Saved spoken language preference for meeting UI bootstrap */
+    private String spokenLanguageCode;
 
     /**
      * When status = "BLOCKED", the number of seconds the user must wait before

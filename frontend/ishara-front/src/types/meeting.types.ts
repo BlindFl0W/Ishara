@@ -86,6 +86,7 @@ export interface KnockMeetingResponse {
   isHost: boolean;
   signLanguageCode?: string | null;
   captionLanguageCode?: string | null;
+  spokenLanguageCode?: string | null;
   /** Seconds the user must wait before knocking again — only set when status is "BLOCKED". */
   retryAfterSeconds?: number | null;
 }

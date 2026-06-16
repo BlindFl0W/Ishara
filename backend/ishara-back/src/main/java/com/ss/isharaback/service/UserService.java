@@ -54,8 +54,7 @@ public class UserService {
         User user = userMapper.toEntity(request, hashedPassword);
 
         // Set language preferences if provided
-        user = setPreferredLanguages(user, request.getPreferredSignLanguageCode(),
-                request.getPreferredCaptionLanguageCode());
+        user = setPreferredLanguages(user, request);
 
         log.info("User registered successfully with ID: {}", user.getId());
         return userMapper.toResponse(user);
@@ -187,8 +186,12 @@ public class UserService {
                 "Sign language not found: "));
         user.setPreferredCaptionLanguage(resolveLanguageOrNull(
                 request.getCaptionLanguageCode(),
-                LanguageType.CAPTION,
+                LanguageType.CAPTION_SPOKEN,
                 "Caption language not found: "));
+        user.setPreferredSpokenLanguage(resolveLanguageOrNull(
+                request.getSpokenLanguageCode(),
+                LanguageType.CAPTION_SPOKEN,
+                "Spoken language not found: "));
 
         return userMapper.toResponse(userRepository.save(user));
     }
@@ -231,8 +234,11 @@ public class UserService {
         log.info("User deleted successfully with ID: {}", id);
     }
 
-    private User setPreferredLanguages(User user, String preferredSignLanguageCode,
-            String preferredCaptionLanguageCode) {
+    private User setPreferredLanguages(User user, UserRegistrationRequest request) {
+        String preferredSignLanguageCode = request.getPreferredSignLanguageCode();
+        String preferredCaptionLanguageCode = request.getPreferredCaptionLanguageCode();
+        String preferredSpokenLanguageCode = request.getPreferredSpokenLanguageCode();
+
         if (preferredSignLanguageCode != null) {
             Language signLanguage = resolveLanguageOrNull(
                     preferredSignLanguageCode,
@@ -244,9 +250,17 @@ public class UserService {
         if (preferredCaptionLanguageCode != null) {
             Language captionLanguage = resolveLanguageOrNull(
                     preferredCaptionLanguageCode,
-                    LanguageType.CAPTION,
+                    LanguageType.CAPTION_SPOKEN,
                     "Caption language not found: ");
             user.setPreferredCaptionLanguage(captionLanguage);
+        }
+
+        if (preferredSpokenLanguageCode != null) {
+            Language spokenLanguage = resolveLanguageOrNull(
+                    preferredSpokenLanguageCode,
+                    LanguageType.CAPTION_SPOKEN,
+                    "Spoken language not found: ");
+            user.setPreferredSpokenLanguage(spokenLanguage);
         }
 
         user = userRepository.save(user);

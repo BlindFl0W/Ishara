@@ -4,10 +4,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import LobbyHeader from "./components/LobbyHeader/LobbyHeader";
 import VideoPreview from "./components/VideoPreview/VideoPreview";
 import JoinSettings from "./components/JoinSettings/JoinSettings";
-import type { JoinStatus } from "./components/JoinSettings/JoinSettings";
+import type { JoinStatus, LanguageEditorState } from "./components/JoinSettings/JoinSettings";
 import JoinStatusScreen from "./components/JoinStatusScreen/JoinStatusScreen";
 import styles from "./JoinMeeting.module.css";
 import { authService } from "../../services/auth.service";
+import { userService } from "../../services/user.service";
+import { useLanguages } from "../../contexts/LanguageContext";
 import { usePreviewMedia } from "../../hooks/usePreviewMedia";
 import { meetingService } from "../../services/meeting.service";
 import { stompService } from "../../services/stomp.service";
@@ -77,6 +79,13 @@ export default function JoinMeeting() {
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(null);
   const [isBootstrapped, setIsBootstrapped] = useState(false);
 
+  // --- Pre-join language editor state (seeded from the user's saved preferences) ---
+  const { signLanguages, captionLanguages, spokenLanguages, isLoading: languagesLoading } = useLanguages();
+  const [signLanguageCode, setSignLanguageCode] = useState("");
+  const [captionLanguageCode, setCaptionLanguageCode] = useState("");
+  const [spokenLanguageCode, setSpokenLanguageCode] = useState("");
+  const [rememberLanguages, setRememberLanguages] = useState(false);
+
   // --- Effect: Attach Stream to Video Element ---
   useEffect(() => {
     const videoEl = videoRef.current;
@@ -119,11 +128,23 @@ export default function JoinMeeting() {
         livekitToken: payload.token,
         livekitUrl: payload.url,
         isHost: payload.isHost,
-        signLanguageCode: payload.signLanguageCode ?? null,
-        captionLanguageCode: payload.captionLanguageCode ?? null,
+        // Green-room selections (seeded from saved prefs, possibly edited) are authoritative.
+        signLanguageCode: signLanguageCode || null,
+        captionLanguageCode: captionLanguageCode || null,
+        spokenLanguageCode: spokenLanguageCode || null,
       },
     });
-  }, [cleanupWaitingRoomSocket, isCamOn, isMicOn, meetingCode, navigate, stopTracks]);
+  }, [
+    cleanupWaitingRoomSocket,
+    isCamOn,
+    isMicOn,
+    meetingCode,
+    navigate,
+    stopTracks,
+    signLanguageCode,
+    captionLanguageCode,
+    spokenLanguageCode,
+  ]);
 
   // Subscribe to the waiting-room events. `forHost` (i.e. WAITING_FOR_HOST) additionally
   // listens on the meeting topic for MEETING_STARTED so the user re-knocks with no polling.
@@ -187,6 +208,21 @@ export default function JoinMeeting() {
     setRetryAfterSeconds(null);
 
     try {
+      // When asked to remember, persist the language choices first so the freshly minted
+      // token carries them. A failure here is non-blocking — the choices are still applied
+      // to LiveKit metadata for this session after joining.
+      if (rememberLanguages) {
+        try {
+          await userService.updateLanguagePreferences({
+            signLanguageCode: signLanguageCode || null,
+            captionLanguageCode: captionLanguageCode || null,
+            spokenLanguageCode: spokenLanguageCode || null,
+          });
+        } catch (prefsError) {
+          console.warn("Failed to persist language preferences:", prefsError);
+        }
+      }
+
       const result = isHost
         ? await meetingService.startMeeting(meetingCode)
         : await meetingService.knock(meetingCode);
@@ -228,7 +264,16 @@ export default function JoinMeeting() {
       setJoinStatus("error");
       setStatusMessage((error as Error).message || "Failed to join meeting.");
     }
-  }, [meetingCode, isHost, navigateToMeeting, connectWaitingRoomSocket]);
+  }, [
+    meetingCode,
+    isHost,
+    navigateToMeeting,
+    connectWaitingRoomSocket,
+    rememberLanguages,
+    signLanguageCode,
+    captionLanguageCode,
+    spokenLanguageCode,
+  ]);
 
   useEffect(() => {
     requestJoinRef.current = () => {
@@ -250,6 +295,9 @@ export default function JoinMeeting() {
         if (!active) return;
 
         if (user?.name) setDisplayName(user.name);
+        setSignLanguageCode(user.preferredSignLanguage?.code ?? "");
+        setCaptionLanguageCode(user.preferredCaptionLanguage?.code ?? "");
+        setSpokenLanguageCode(user.preferredSpokenLanguage?.code ?? "");
         setIsHost(detail.host.id === user.id);
         // Already admitted (active or sticky) → the primary button reads "Rejoin".
         setIsRejoin(detail.currentUserAdmitted === true);
@@ -358,6 +406,20 @@ export default function JoinMeeting() {
               isRejoin={isRejoin}
               joinStatus={joinStatus}
               statusMessage={statusMessage}
+              languageEditor={{
+                signLanguages,
+                captionLanguages,
+                spokenLanguages,
+                signLanguageCode,
+                captionLanguageCode,
+                spokenLanguageCode,
+                rememberLanguages,
+                isLoading: languagesLoading,
+                onSignLanguageChange: setSignLanguageCode,
+                onCaptionLanguageChange: setCaptionLanguageCode,
+                onSpokenLanguageChange: setSpokenLanguageCode,
+                onRememberLanguagesChange: setRememberLanguages,
+              } satisfies LanguageEditorState}
               onJoin={() => void requestJoin()}
             />
           )}
