@@ -7,6 +7,7 @@ import com.ss.isharaback.exception.ResourceNotFoundException;
 import com.ss.isharaback.mapper.MeetingMapper;
 import com.ss.isharaback.model.MeetingChat;
 import com.ss.isharaback.repository.UserRepository;
+import com.ss.isharaback.service.meeting.CaptionDemandService;
 import com.ss.isharaback.service.meeting.MeetingChatService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,8 +44,7 @@ public class MeetingSignalingController {
     private final MeetingMapper meetingMapper;
     private final SimpMessagingTemplate messagingTemplate;
     private final UserRepository userRepository;
-
-    // ── Chat ──────────────────────────────────────────────────────────────────
+    private final CaptionDemandService captionDemandService;
 
     /**
      * Persist and broadcast a chat message.
@@ -68,6 +68,24 @@ public class MeetingSignalingController {
         } catch (Exception e) {
             sendError(principal, e.getMessage());
         }
+    }
+
+    /**
+     * A client opened its captions panel — register demand so the caption agent starts ASR.
+     * Keyed by STOMP session id (see {@link CaptionDemandService}); idempotent.
+     */
+    @MessageMapping("/meeting/{code}/captions/subscribe")
+    public void subscribeCaptions(@DestinationVariable String code, Message<?> message) {
+        captionDemandService.subscribe(code, SimpMessageHeaderAccessor.wrap(message).getSessionId());
+    }
+
+    /**
+     * A client closed its captions panel — drop demand; the agent stops after a short grace period
+     * once the last subscriber leaves.
+     */
+    @MessageMapping("/meeting/{code}/captions/unsubscribe")
+    public void unsubscribeCaptions(@DestinationVariable String code, Message<?> message) {
+        captionDemandService.unsubscribe(code, SimpMessageHeaderAccessor.wrap(message).getSessionId());
     }
 
     /**

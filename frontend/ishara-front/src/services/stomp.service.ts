@@ -149,6 +149,16 @@ class StompService {
   public sendChat(code: string, message: ChatMessageRequest) {
     this.send(`/app/meeting/${code}/chat`, message);
   }
+
+  /** Register live-caption demand (client opened its captions panel). */
+  public subscribeCaptions(code: string) {
+    this.send(`/app/meeting/${code}/captions/subscribe`);
+  }
+
+  /** Drop live-caption demand (client closed its captions panel or is leaving). */
+  public unsubscribeCaptions(code: string) {
+    this.send(`/app/meeting/${code}/captions/unsubscribe`);
+  }
 }
 
 export const stompService = new StompService();

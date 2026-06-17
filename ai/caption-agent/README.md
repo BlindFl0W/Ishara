@@ -8,8 +8,13 @@ speaking participant.
 
 This is the **mock-first** slice: `ASR_BACKEND=mock` returns placeholder text so the whole
 pipeline can be exercised without model weights. Real models (faster-whisper EN, NeMo EGY),
-the demand/`captionsActive` gate, persistence, translation, and a docker-compose service are
-tracked in follow-up plans (see `docs/LIVE_CAPTIONS.md`).
+persistence, and translation are tracked in follow-up plans (see `docs/LIVE_CAPTIONS.md`).
+
+**Demand gate:** the agent only transcribes while `room.metadata.captionsActive` is true. The
+backend sets that flag when at least one participant opens its captions panel (STOMP
+`/app/meeting/{code}/captions/{subscribe,unsubscribe}`) and clears it after a short grace
+period once the last watcher leaves. With no watchers the agent still joins, subscribes, and
+runs VAD, but produces no captions.
 
 ## Layout
 - `config.py` — env-driven config (`Config.from_env`)
@@ -46,7 +51,8 @@ the knobs in `.env.example`.
 - Forward: `room.local_participant.publish_transcription(rtc.Transcription(participant_identity,`
   `track_sid, [rtc.TranscriptionSegment(id, text, start_time, end_time, language, final)]))`.
 - `agents.AutoSubscribe.AUDIO_ONLY`; an empty `agent_name` ⇒ automatic dispatch to every room.
-- Participant identity == backend user id; participant metadata carries `captionLanguageCode`.
+- Participant identity == backend user id; participant metadata carries `spokenLanguageCode`
+  (the language the participant speaks), which selects the ASR model for their track.
 
 ## Run in Docker (for live media)
 The `caption-agent` compose service joins on `backend-network` and is opt-in via the `captions`

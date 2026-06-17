@@ -922,6 +922,17 @@ function MeetingRoomInner({
     setIsCaptionsOpen(open);
   }, []);
 
+  // Signal caption demand to the backend while the panel is open: the agent only runs ASR
+  // when at least one participant is watching. Unsubscribe on close/leave (cleanup); the
+  // backend also drops us on STOMP disconnect, so a hard tab-close can't pin captions on.
+  useEffect(() => {
+    if (!isCaptionsOpen) return;
+    stompService.subscribeCaptions(meetingCode);
+    return () => {
+      stompService.unsubscribeCaptions(meetingCode);
+    };
+  }, [isCaptionsOpen, meetingCode]);
+
   const handleSendReaction = useCallback((emoji: string) => {
     if (!reactionsAllowed) return;
 

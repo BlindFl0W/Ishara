@@ -25,15 +25,25 @@ CONFIG = Config.from_env()
 
 
 def _participant_language(participant: rtc.RemoteParticipant) -> str:
-    """Read captionLanguageCode from existing participant metadata; default 'en'.
-
-    (spokenLanguageCode-based routing arrives in the language-fields plan.)
-    """
+    """Read spokenLanguageCode from existing participant metadata; default 'en'"""
     try:
         meta = json.loads(participant.metadata or "{}")
-        return meta.get("captionLanguageCode") or "en"
+        return meta.get("spokenLanguageCode") or "en"
     except (json.JSONDecodeError, TypeError):
         return "en"
+
+
+def _captions_active(room: rtc.Room) -> bool:
+    """Demand gate: the backend sets room.metadata.captionsActive while someone is watching.
+
+    Read live (not cached) so the gate reflects subscribe/unsubscribe within one chunk. When
+    inactive we keep draining audio but skip ASR — no captions are produced until a client asks.
+    """
+    try:
+        meta = json.loads(room.metadata or "{}")
+        return bool(meta.get("captionsActive"))
+    except (json.JSONDecodeError, TypeError):
+        return False
 
 
 async def _caption_track(
@@ -59,6 +69,8 @@ async def _caption_track(
                 np.frombuffer(bytes(frame.data), dtype=np.int16).astype(np.float32) / 32768.0
             )
             for chunk in chunker.push(samples):
+                if not _captions_active(ctx.room):
+                    continue
                 if not is_speech(chunk, CONFIG.vad_threshold):
                     continue
                 result = transcriber.transcribe(chunk, language=language)

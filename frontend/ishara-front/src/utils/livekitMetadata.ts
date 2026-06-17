@@ -15,6 +15,8 @@ export interface RoomMetadata {
   micEnabled?: boolean;
   cameraEnabled?: boolean;
   hostJoinFirst?: boolean;
+  /** Set by the backend's caption demand gate; tells the caption agent to run ASR. */
+  captionsActive?: boolean;
 }
 
 export interface ReactionPayload {

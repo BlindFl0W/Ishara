@@ -8,6 +8,7 @@ import io.livekit.server.RoomJoin;
 import io.livekit.server.RoomName;
 import io.livekit.server.RoomServiceClient;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,7 +16,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Service layer for LiveKit SFU integration.
@@ -203,5 +206,46 @@ public class LiveKitService {
             log.error("Failed to update room metadata for '{}': {}", roomName, e.getMessage());
             throw new RuntimeException("Failed to update room metadata", e);
         }
+    }
+
+    /**
+     * Flip the room-level {@code captionsActive} flag the caption agent reads to decide
+     * whether to run ASR. Unlike {@link #updateRoomMetadata}, this is a read-merge-write so
+     * it preserves host-owned metadata (spotlight, forced mutes, toggles) instead of clobbering
+     * it — the demand gate and the host controls write the same metadata blob from different
+     * places. Best-effort: if the room does not exist yet (no participants), this is a no-op.
+     *
+     * @param roomName the LiveKit room name (= meeting code)
+     * @param active   true to enable captioning, false to clear the flag
+     */
+    public void setRoomCaptionsActive(String roomName, boolean active) {
+        try {
+            Map<String, Object> metadata = readRoomMetadata(roomName);
+            if (active) {
+                metadata.put("captionsActive", true);
+            } else {
+                metadata.remove("captionsActive");
+            }
+            roomServiceClient.updateRoomMetadata(roomName, objectMapper.writeValueAsString(metadata)).execute();
+            log.info("LiveKit: captionsActive={} for room '{}'", active, roomName);
+        } catch (Exception e) {
+            log.warn("Failed to set captionsActive={} for room '{}': {}", active, roomName, e.getMessage());
+        }
+    }
+
+    /** Read and parse the current room metadata JSON, or an empty map if absent/unparseable. */
+    private Map<String, Object> readRoomMetadata(String roomName) {
+        try {
+            var rooms = roomServiceClient.listRooms(List.of(roomName)).execute().body();
+            if (rooms != null && !rooms.isEmpty()) {
+                String existing = rooms.getFirst().getMetadata();
+                if (!existing.isBlank()) {
+                    return objectMapper.readValue(existing, new TypeReference<LinkedHashMap<String, Object>>() {});
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to read room metadata for '{}': {}", roomName, e.getMessage());
+        }
+        return new LinkedHashMap<>();
     }
 }
