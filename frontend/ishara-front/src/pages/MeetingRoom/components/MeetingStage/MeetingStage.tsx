@@ -4,18 +4,20 @@ import {
   CarouselLayout,
   FocusLayoutContainer,
   GridLayout,
+  useLocalParticipant,
   useTracks,
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import styles from "./MeetingStage.module.css";
 import VideoTile from "./VideoTile";
+import CaptionsPanel from "./CaptionsPanel";
 import { TileInfoContext, type GetTileInfo } from "./TileInfoContext";
 import type { MeetingParticipantResponse } from "../../../../types/meeting.types";
 import { useLiveCaptions } from "../../hooks/useLiveCaptions";
+import { groupCaptionSegments } from "../../../../utils/captionSegments";
 
 interface MeetingStageProps {
   isDimmed: boolean;
-  displayName: string;
   isCaptionsOpen: boolean;
   captionsPanelRef: React.RefObject<HTMLDivElement | null>;
   spotlightIdentity?: string;
@@ -24,7 +26,6 @@ interface MeetingStageProps {
 
 export default function MeetingStage({
   isDimmed,
-  displayName,
   isCaptionsOpen,
   captionsPanelRef,
   spotlightIdentity,
@@ -35,12 +36,10 @@ export default function MeetingStage({
     { onlySubscribed: false },
   );
   // The caption agent joins as a real (non-hidden) participant so its transcriptions are
-  // delivered, but it publishes no media. Its identity is the worker id (non-numeric), unlike
-  // real participants whose identity is their numeric user id — filter it out of the grid so it
-  // never shows as an empty tile.
+  // delivered, but it publishes no media — filter it out of the grid so it never shows as an
+  // empty tile.
   const cameraTracks = useMemo(
-    () => allCameraTracks.filter((t) => Number.isFinite(Number(t.participant.identity))
-      && t.participant.identity !== ""),
+    () => allCameraTracks.filter((t) => !t.participant.isAgent),
     [allCameraTracks],
   );
   const screenShareTracks = useTracks([Track.Source.ScreenShare], { onlySubscribed: false });
@@ -55,8 +54,14 @@ export default function MeetingStage({
     };
   }, [participants]);
 
+  const { localParticipant } = useLocalParticipant();
   const captionSegments = useLiveCaptions(
     (identity) => getTileInfo(identity).name,
+  );
+  // Coalesce raw ~2.5s chunks into rolling per-speaker turns (Google-Meet-style).
+  const captionLines = useMemo(
+    () => groupCaptionSegments(captionSegments),
+    [captionSegments],
   );
 
   const focusedTrack = useMemo(() => {
@@ -98,35 +103,13 @@ export default function MeetingStage({
           </GridLayout>
         )}
 
-        <div
-          className={`${styles["captions-section"]} ${isCaptionsOpen && styles.active}`}
-          id="captionsPanel"
-          ref={captionsPanelRef}
-        >
-          {captionSegments.length === 0 ? (
-            <div className={`${styles["message-row"]} ${styles.local}`}>
-              <div className={`${styles.avatar} ${styles["local-avatar"]}`}>
-                {displayName.charAt(0).toUpperCase()}
-              </div>
-              <div className={styles["message-content"]}>
-                <span className={styles["sender-name"]}>System</span>
-                <div className={styles["message-text"]}>
-                  Live captions will appear here when participants speak.
-                </div>
-              </div>
-            </div>
-          ) : (
-            captionSegments.map((seg) => (
-              <div key={seg.id} className={`${styles["message-row"]} ${styles.remote}`}>
-                <div className={styles.avatar}>{seg.speakerName.charAt(0).toUpperCase()}</div>
-                <div className={styles["message-content"]}>
-                  <span className={styles["sender-name"]}>{seg.speakerName}</span>
-                  <div className={styles["message-text"]}>{seg.text}</div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        <CaptionsPanel
+          isOpen={isCaptionsOpen}
+          lines={captionLines}
+          localIdentity={localParticipant.identity}
+          getTileInfo={getTileInfo}
+          panelRef={captionsPanelRef}
+        />
       </div>
     </TileInfoContext.Provider>
   );

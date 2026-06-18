@@ -63,10 +63,10 @@ async def _caption_track(
     callback: CaptionCallback,
 ) -> None:
     chunker = AudioChunker(chunk_samples=CONFIG.chunk_samples)
-    language = _participant_language(participant)
     speaker_user_id = _speaker_user_id(participant)
     logger.info(
-        "captioning track %s from %s (lang=%s)", track.sid, participant.identity, language
+        "captioning track %s from %s (lang=%s)",
+        track.sid, participant.identity, _participant_language(participant),
     )
 
     # AudioStream resamples + downmixes to 16kHz mono for us.
@@ -84,6 +84,9 @@ async def _caption_track(
                     continue
                 if not is_speech(chunk, CONFIG.vad_threshold):
                     continue
+                # Re-read per chunk so a mid-meeting spoken-language change (updated in the
+                # participant's LiveKit metadata) re-routes ASR to the right model immediately.
+                language = _participant_language(participant)
                 # Offload ASR to a thread: real models are blocking CPU work and would
                 # otherwise stall the event loop (and every other track + the LiveKit conn).
                 result = await asyncio.to_thread(transcriber.transcribe, chunk, language)

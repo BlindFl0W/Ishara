@@ -7,6 +7,7 @@ import {
   type TrackPublication,
 } from "livekit-client";
 import type { LiveCaptionSegment } from "../../../utils/captionSegments";
+import { parseParticipantMetadata } from "../../../utils/livekitMetadata";
 
 const MAX_SEGMENTS = 50;
 
@@ -39,6 +40,8 @@ export function useLiveCaptions(
       _publication?: TrackPublication,
     ) => {
       const identity = participant?.identity ?? "";
+      const spokenLanguageCode =
+        parseParticipantMetadata(participant?.metadata).spokenLanguageCode ?? null;
       setSegments((prev) => {
         const byId = new Map(prev.map((s) => [s.id, s]));
         for (const seg of received) {
@@ -48,6 +51,7 @@ export function useLiveCaptions(
             text: seg.text,
             speakerIdentity: identity,
             speakerName: resolveRef.current(identity) || "Participant",
+            spokenLanguageCode,
           });
         }
         return Array.from(byId.values()).slice(-MAX_SEGMENTS);

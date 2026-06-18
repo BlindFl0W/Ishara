@@ -431,9 +431,15 @@ function MeetingRoomInner({
   } = useMeetingBackendState(meetingCode);
 
   const displayName = backendDisplayName;
-  const remoteParticipants = useMemo(
-    () => livekitParticipants.filter((p): p is RemoteParticipant => p instanceof RemoteParticipant),
+  // The caption agent joins as a real participant (so its transcriptions reach browsers) but is
+  // not a human in the meeting — exclude it from the roster count and the participants list.
+  const humanParticipants = useMemo(
+    () => livekitParticipants.filter((p) => !p.isAgent),
     [livekitParticipants],
+  );
+  const remoteParticipants = useMemo(
+    () => humanParticipants.filter((p): p is RemoteParticipant => p instanceof RemoteParticipant),
+    [humanParticipants],
   );
   const waitingParticipants = useMemo(() => {
     const byUser = new Map<number, MeetingParticipantResponse>();
@@ -1077,7 +1083,7 @@ function MeetingRoomInner({
         time={time}
         meetingCode={meetingCode}
         title={meetingDetail?.title || "Meeting"}
-        participantCount={livekitParticipants.length}
+        participantCount={humanParticipants.length}
         onParticipantsClick={toggleParticipants}
         isHost={Boolean(isHost)}
         waitingParticipants={waitingParticipants}
@@ -1089,7 +1095,6 @@ function MeetingRoomInner({
       <div className={styles["main-content"]}>
         <MeetingStage
           isDimmed={Boolean(isDimmed)}
-          displayName={displayName}
           isCaptionsOpen={isCaptionsOpen}
           captionsPanelRef={captionsPanelRef}
           spotlightIdentity={spotlightIdentity}
