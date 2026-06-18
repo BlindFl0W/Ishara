@@ -121,3 +121,7 @@ livekit:
 # Meeting Configuration
 meeting:
   default-max-participants: 50  # SFU supports far more than the old mesh limit of 10
+
+# Service-to-service auth for the caption agent's persistence callback (/internal/**)
+worker:
+  secret: ${WORKER_SECRET:dev-worker-secret}

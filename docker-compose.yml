@@ -11,7 +11,7 @@ services:
     networks:
       - backend-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -31,7 +31,7 @@ services:
     networks:
       - backend-network
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: [ "CMD", "mc", "ready", "local" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -50,7 +50,7 @@ services:
     networks:
       - backend-network
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -65,7 +65,7 @@ services:
     networks:
       - backend-network
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -81,8 +81,8 @@ services:
     volumes:
       - ./livekit.yaml:/etc/livekit.yaml:ro
     ports:
-      - "7880:7880"   # HTTP + WebSocket API
-      - "7881:7881"   # RTC (WebRTC)
+      - "7880:7880" # HTTP + WebSocket API
+      - "7881:7881" # RTC (WebRTC)
       - "7882:7882/udp" # UDP WebRTC media
     depends_on:
       redis:
@@ -107,6 +107,7 @@ services:
       LIVEKIT_HOST: http://livekit:7880
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
+      WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
     ports:
       - "8080:8080"
     depends_on:
@@ -134,27 +135,43 @@ services:
     networks:
       - backend-network
 
-  # Mock caption agent — opt-in via the `captions` profile:
+  # Caption agent — opt-in via the `captions` profile:
   #   LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile captions up --build
   # Joins on backend-network and reaches LiveKit media via the host LAN IP that
   # LiveKit advertises (see LIVEKIT_NODE_IP on the livekit service).
+  # Defaults to mock ASR. For real models, build the image with the model deps and switch backend:
+  #   CAPTION_INSTALL_MODELS=true CAPTION_ASR_BACKEND=model docker compose --profile captions up --build
   caption-agent:
     build:
       context: ./ai/caption-agent
       dockerfile: Dockerfile
+      args:
+        INSTALL_MODELS: ${CAPTION_INSTALL_MODELS:-true}
     container_name: caption-agent
     environment:
       LIVEKIT_URL: ws://livekit:7880
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
-      ASR_BACKEND: mock
+      ASR_BACKEND: ${CAPTION_ASR_BACKEND:-model}
       CAPTION_CHUNK_SECONDS: "2.5"
       CAPTION_VAD_THRESHOLD: "0.01"
+      # Use the model weights from the mounted host HuggingFace cache and never hit the network
+      # (the in-container download is slow/flaky). Set CAPTION_HF_OFFLINE=0 to allow downloads,
+      # e.g. the first time you pull a model the host cache does not yet have.
+      HF_HUB_OFFLINE: ${CAPTION_HF_OFFLINE:-1}
+      # Persistence callback target (service-to-service, guarded by WORKER_SECRET).
+      SPRING_URL: http://backend:8080
+      WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
+    volumes:
+      # Reuse the host's HuggingFace cache so weights downloaded once on the host are not
+      # re-downloaded inside the container. The image runs as root, so the in-container cache is
+      # /root/.cache/huggingface. Override the host path with CAPTION_HF_CACHE if needed.
+      - ${CAPTION_HF_CACHE:-${USERPROFILE}/.cache/huggingface}:/root/.cache/huggingface
     depends_on:
       - livekit
     networks:
       - backend-network
-    profiles: ["captions"]
+    profiles: [ "captions" ]
 
 volumes:
   postgres-data:

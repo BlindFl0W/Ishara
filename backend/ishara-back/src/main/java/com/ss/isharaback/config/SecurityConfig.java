@@ -67,6 +67,11 @@ public class SecurityConfig {
                         // not our user JWT. See LiveKitWebhookController.
                         .requestMatchers("/api/livekit/webhook").permitAll()
 
+                        // Internal service-to-service endpoints (e.g. the caption agent's
+                        // persistence callback) — guarded by the X-Worker-Secret header in the
+                        // controller, not by a user JWT.
+                        .requestMatchers("/internal/**").permitAll()
+
                         // User endpoints
                         .requestMatchers(HttpMethod.GET, "/api/users/**").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/users/**").authenticated()

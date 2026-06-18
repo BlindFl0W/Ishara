@@ -6,9 +6,12 @@ captions. It subscribes to each speaker's audio track in the SFU, gates on energ
 (`lk.transcription`, rendered by the frontend via `useTranscriptions()`), attributed to the
 speaking participant.
 
-This is the **mock-first** slice: `ASR_BACKEND=mock` returns placeholder text so the whole
-pipeline can be exercised without model weights. Real models (faster-whisper EN, NeMo EGY),
-persistence, and translation are tracked in follow-up plans (see `docs/LIVE_CAPTIONS.md`).
+`ASR_BACKEND=mock` (the default) returns placeholder text so the whole pipeline can be exercised
+without model weights — used for dev/CI. `ASR_BACKEND=model` runs the real models, routed by the
+speaker's spoken language: **EN → faster-whisper `base.en`** (CPU int8), **EGY → NeMo
+EgypTalk-ASR-v2** (CPU-viable). Each model loads lazily on first use, so a room with only English
+speakers never pays the NeMo download/load. Translation across languages is a later slice (see
+`docs/LIVE_CAPTIONS.md`).
 
 **Demand gate:** the agent only transcribes while `room.metadata.captionsActive` is true. The
 backend sets that flag when at least one participant opens its captions panel (STOMP
@@ -16,22 +19,36 @@ backend sets that flag when at least one participant opens its captions panel (S
 period once the last watcher leaves. With no watchers the agent still joins, subscribes, and
 runs VAD, but produces no captions.
 
+**Persistence:** finalized utterances are batched and POSTed to
+`POST {SPRING_URL}/internal/meetings/{code}/captions` with an `X-Worker-Secret` header (one row
+per utterance: speaker, spoken language, text, spokenAt). This is decoupled from the live display
+path and best-effort — a backend outage drops rows but never stalls captions.
+
 ## Layout
 - `config.py` — env-driven config (`Config.from_env`)
 - `vad.py` — energy VAD (`is_speech`)
 - `audio_buffer.py` — per-track `AudioChunker`
-- `transcriber.py` — `Transcriber` protocol, `CaptionResult`, `MockTranscriber`, `build_transcriber`
-- `agent.py` — LiveKit worker entrypoint (per-track audio → VAD → chunk → transcribe → forward)
+- `transcriber.py` — `Transcriber` protocol, `CaptionResult`, `MockTranscriber`, `WhisperTranscriber`
+  (EN), `NemoTranscriber` (EGY), `RoutingTranscriber` (by spoken language), `build_transcriber`
+- `callback.py` — `CaptionCallback`: batches finalized utterances → Spring persistence endpoint
+- `agent.py` — LiveKit worker entrypoint (per-track audio → VAD → chunk → transcribe → forward → persist)
 - `tests/` — pytest unit tests for the pure logic
 
 ## Setup
 ```
 python -m venv .venv
-.venv/Scripts/python.exe -m pip install -r requirements.txt        # runtime
+.venv/Scripts/python.exe -m pip install -r requirements.txt        # runtime (mock)
 .venv/Scripts/python.exe -m pip install -r requirements-dev.txt    # tests
+.venv/Scripts/python.exe -m pip install -r requirements-model.txt  # real models (ASR_BACKEND=model)
 ```
+`requirements-model.txt` (faster-whisper, NeMo, torch, …) is kept separate so the default mock
+path stays light; install it only for `ASR_BACKEND=model`. In Docker, build the agent image with
+`--build-arg INSTALL_MODELS=true` to bake those deps in.
+
 Config is read from the repo-root `.env` (reusing `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET`) plus
-the knobs in `.env.example`.
+the knobs in `.env.example`. Model selection: `ASR_BACKEND` (`mock`|`model`), with optional
+overrides `WHISPER_MODEL_SIZE`, `WHISPER_DEVICE`, `WHISPER_COMPUTE_TYPE`, `WHISPER_BEAM_SIZE`,
+`NEMO_MODEL_ID`, `NEMO_MODEL_FILE`.
 
 ## Run
 ```

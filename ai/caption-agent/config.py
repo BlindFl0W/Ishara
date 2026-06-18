@@ -24,6 +24,15 @@ class Config:
     sample_rate: int
     chunk_seconds: float
     vad_threshold: float
+    spring_url: str
+    worker_secret: str
+    # Real-model knobs (used when asr_backend == "model"); ignored in mock mode.
+    whisper_model_size: str
+    whisper_device: str
+    whisper_compute_type: str
+    whisper_beam_size: int
+    nemo_model_id: str
+    nemo_model_file: str
 
     @property
     def chunk_samples(self) -> int:
@@ -39,4 +48,12 @@ class Config:
             sample_rate=SAMPLE_RATE,
             chunk_seconds=float(os.getenv("CAPTION_CHUNK_SECONDS", "2.5")),
             vad_threshold=float(os.getenv("CAPTION_VAD_THRESHOLD", "0.01")),
+            spring_url=os.getenv("SPRING_URL", "http://localhost:8080"),
+            worker_secret=os.getenv("WORKER_SECRET", "dev-worker-secret"),
+            whisper_model_size=os.getenv("WHISPER_MODEL_SIZE", "base.en"),
+            whisper_device=os.getenv("WHISPER_DEVICE", "cpu"),
+            whisper_compute_type=os.getenv("WHISPER_COMPUTE_TYPE", "int8"),
+            whisper_beam_size=int(os.getenv("WHISPER_BEAM_SIZE", "5")),
+            nemo_model_id=os.getenv("NEMO_MODEL_ID", "NAMAA-Space/EgypTalk-ASR-v2"),
+            nemo_model_file=os.getenv("NEMO_MODEL_FILE", "asr-egyptian-nemo-v2.0.nemo"),
         )

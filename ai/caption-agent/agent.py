@@ -14,8 +14,9 @@ from livekit.agents import (
 )
 
 from audio_buffer import AudioChunker
+from callback import CaptionCallback
 from config import Config
-from transcriber import build_transcriber
+from transcriber import Transcriber, build_transcriber
 from vad import is_speech
 
 logging.basicConfig(level=logging.INFO)
@@ -46,14 +47,24 @@ def _captions_active(room: rtc.Room) -> bool:
         return False
 
 
+def _speaker_user_id(participant: rtc.RemoteParticipant) -> int | None:
+    """Participant identity == backend user id; None if it is not numeric (e.g. an agent)."""
+    try:
+        return int(participant.identity)
+    except (TypeError, ValueError):
+        return None
+
+
 async def _caption_track(
     ctx: JobContext,
+    transcriber: Transcriber,
     participant: rtc.RemoteParticipant,
     track: rtc.Track,
+    callback: CaptionCallback,
 ) -> None:
-    transcriber = build_transcriber(CONFIG)
     chunker = AudioChunker(chunk_samples=CONFIG.chunk_samples)
     language = _participant_language(participant)
+    speaker_user_id = _speaker_user_id(participant)
     logger.info(
         "captioning track %s from %s (lang=%s)", track.sid, participant.identity, language
     )
@@ -73,11 +84,16 @@ async def _caption_track(
                     continue
                 if not is_speech(chunk, CONFIG.vad_threshold):
                     continue
-                result = transcriber.transcribe(chunk, language=language)
+                # Offload ASR to a thread: real models are blocking CPU work and would
+                # otherwise stall the event loop (and every other track + the LiveKit conn).
+                result = await asyncio.to_thread(transcriber.transcribe, chunk, language)
                 if result.text:
                     await _forward_caption(
                         ctx, participant, track, result.text, result.is_final
                     )
+                    # Persist finalized utterances (best-effort; off the display path).
+                    if result.is_final:
+                        callback.enqueue(speaker_user_id, language, result.text)
     except Exception:  # noqa: BLE001 - log and stop captioning this track
         logger.exception("captioning stopped for track %s", track.sid)
     finally:
@@ -114,13 +130,22 @@ async def entrypoint(ctx: JobContext) -> None:
         "caption agent joined room %s (backend=%s)", ctx.room.name, CONFIG.asr_backend
     )
 
+    # Persistence callback (one per meeting); closed when the job shuts down.
+    callback = CaptionCallback(CONFIG, ctx.room.name)
+    callback.start()
+    ctx.add_shutdown_callback(callback.aclose)
+
+    # One transcriber shared across all speaker tracks: real models load their weights once
+    # (lazily, per language) rather than per track. Mock is cheap either way.
+    transcriber = build_transcriber(CONFIG)
+
     # track_sid -> running captioning task: dedupes starts and enables teardown.
     captioning: dict[str, asyncio.Task] = {}
 
     def start_captioning(track: rtc.Track, participant: rtc.RemoteParticipant) -> None:
         if track.kind != rtc.TrackKind.KIND_AUDIO or track.sid in captioning:
             return
-        task = asyncio.create_task(_caption_track(ctx, participant, track))
+        task = asyncio.create_task(_caption_track(ctx, transcriber, participant, track, callback))
         captioning[track.sid] = task
         task.add_done_callback(lambda _t, sid=track.sid: captioning.pop(sid, None))
 
@@ -155,15 +180,17 @@ if __name__ == "__main__":
         WorkerOptions(
             entrypoint_fnc=entrypoint,
             # agent_name left empty => automatic dispatch to every room.
-            # hidden=True keeps the agent out of the participant roster, so it is
-            # not rendered as a tile and not counted. It still subscribes to audio
-            # and publishes transcription segments.
+            # NOTE: hidden=False. A hidden participant's published transcriptions are not
+            # delivered to other participants (hidden makes it invisible to the SFU's relay to
+            # peers), so with hidden=True the browser never receives any caption. The agent
+            # publishes no camera/mic track, so being visible only adds it to the roster; the
+            # frontend filters it out of the video grid by its non-numeric identity.
             permissions=WorkerPermissions(
                 can_publish=True,
                 can_subscribe=True,
                 can_publish_data=True,
                 can_update_metadata=False,
-                hidden=True,
+                hidden=False,
             ),
             ws_url=CONFIG.livekit_url,
             api_key=CONFIG.livekit_api_key,

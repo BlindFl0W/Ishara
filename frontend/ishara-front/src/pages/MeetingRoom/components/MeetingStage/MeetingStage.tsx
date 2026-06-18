@@ -30,9 +30,18 @@ export default function MeetingStage({
   spotlightIdentity,
   participants,
 }: MeetingStageProps) {
-  const cameraTracks = useTracks(
+  const allCameraTracks = useTracks(
     [{ source: Track.Source.Camera, withPlaceholder: true }],
     { onlySubscribed: false },
+  );
+  // The caption agent joins as a real (non-hidden) participant so its transcriptions are
+  // delivered, but it publishes no media. Its identity is the worker id (non-numeric), unlike
+  // real participants whose identity is their numeric user id — filter it out of the grid so it
+  // never shows as an empty tile.
+  const cameraTracks = useMemo(
+    () => allCameraTracks.filter((t) => Number.isFinite(Number(t.participant.identity))
+      && t.participant.identity !== ""),
+    [allCameraTracks],
   );
   const screenShareTracks = useTracks([Track.Source.ScreenShare], { onlySubscribed: false });
 
