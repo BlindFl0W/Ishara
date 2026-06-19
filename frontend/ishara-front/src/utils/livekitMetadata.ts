@@ -4,6 +4,9 @@ export interface ParticipantMetadata {
   captionLanguageCode?: string | null;
   /** The language the participant speaks; selects the ASR model for their audio. */
   spokenLanguageCode?: string | null;
+  /** True while this participant has the captions panel open; the agent delivers
+   * caption data only to participants with this flag set. */
+  captionsOpen?: boolean;
 }
 
 export interface RoomMetadata {

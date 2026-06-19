@@ -928,6 +928,18 @@ function MeetingRoomInner({
     setIsCaptionsOpen(open);
   }, []);
 
+  // Publish a per-user "captions open" flag in our LiveKit metadata. The agent reads it to
+  // deliver caption data only to participants who actually have the panel open (targeted
+  // publish_data), instead of broadcasting transcriptions to everyone.
+  const setLocalCaptionsOpen = useCallback(async (open: boolean) => {
+    const currentMeta = parseParticipantMetadata(localParticipant.metadata);
+    await localParticipant.setMetadata(JSON.stringify({ ...currentMeta, captionsOpen: open }));
+  }, [localParticipant]);
+
+  useEffect(() => {
+    void setLocalCaptionsOpen(isCaptionsOpen);
+  }, [isCaptionsOpen, setLocalCaptionsOpen]);
+
   // Signal caption demand to the backend while the panel is open: the agent only runs ASR
   // when at least one participant is watching. Unsubscribe on close/leave (cleanup); the
   // backend also drops us on STOMP disconnect, so a hard tab-close can't pin captions on.

@@ -24,6 +24,19 @@ logger = logging.getLogger("caption-agent")
 
 CONFIG = Config.from_env()
 
+# Build the transcriber once per worker process (not per job). Weights load lazily on first use,
+# so a process that handles several meetings keeps each model warm across them instead of paying
+# a cold reload every meeting. Construction is cheap; nothing loads until transcribe()/warmup().
+TRANSCRIBER = build_transcriber(CONFIG)
+
+
+def _warm(transcriber: Transcriber, language: str) -> None:
+    """Best-effort background model preload; the lazy path still covers first use on failure."""
+    try:
+        transcriber.warmup(language)
+    except Exception:  # noqa: BLE001 - warmup must never break captioning
+        logger.exception("model warmup failed for lang=%s", language)
+
 
 def _participant_language(participant: rtc.RemoteParticipant) -> str:
     """Read spokenLanguageCode from existing participant metadata; default 'en'"""
@@ -55,6 +68,23 @@ def _speaker_user_id(participant: rtc.RemoteParticipant) -> int | None:
         return None
 
 
+def _caption_watchers(room: rtc.Room) -> list[str]:
+    """Identities of participants who currently have their captions panel open.
+
+    Each client sets ``captionsOpen`` in its LiveKit metadata while watching; we deliver caption
+    data only to these identities so users with captions closed never receive the stream.
+    """
+    watchers: list[str] = []
+    for participant in room.remote_participants.values():
+        try:
+            meta = json.loads(participant.metadata or "{}")
+        except (json.JSONDecodeError, TypeError):
+            meta = {}
+        if meta.get("captionsOpen"):
+            watchers.append(participant.identity)
+    return watchers
+
+
 async def _caption_track(
     ctx: JobContext,
     transcriber: Transcriber,
@@ -64,6 +94,10 @@ async def _caption_track(
 ) -> None:
     chunker = AudioChunker(chunk_samples=CONFIG.chunk_samples)
     speaker_user_id = _speaker_user_id(participant)
+    # Track which language we've kicked off a background warmup for, so we preload the model once
+    # per language (and again if the speaker switches), not on every chunk.
+    warmed_lang: str | None = None
+    warm_tasks: set[asyncio.Task] = set()
     logger.info(
         "captioning track %s from %s (lang=%s)",
         track.sid, participant.identity, _participant_language(participant),
@@ -82,17 +116,25 @@ async def _caption_track(
             for chunk in chunker.push(samples):
                 if not _captions_active(ctx.room):
                     continue
-                if not is_speech(chunk, CONFIG.vad_threshold):
-                    continue
                 # Re-read per chunk so a mid-meeting spoken-language change (updated in the
                 # participant's LiveKit metadata) re-routes ASR to the right model immediately.
                 language = _participant_language(participant)
+                # As soon as captions are active for this track — even during silence — start
+                # loading this language's model in the background so the first caption isn't
+                # blocked by a cold model load. Fires once per language (re-fires on a switch).
+                if language != warmed_lang:
+                    warmed_lang = language
+                    wt = asyncio.create_task(asyncio.to_thread(_warm, transcriber, language))
+                    warm_tasks.add(wt)
+                    wt.add_done_callback(warm_tasks.discard)
+                if not is_speech(chunk, CONFIG.vad_threshold):
+                    continue
                 # Offload ASR to a thread: real models are blocking CPU work and would
                 # otherwise stall the event loop (and every other track + the LiveKit conn).
                 result = await asyncio.to_thread(transcriber.transcribe, chunk, language)
                 if result.text:
                     await _forward_caption(
-                        ctx, participant, track, result.text, result.is_final
+                        ctx, participant, result.text, result.is_final, language
                     )
                     # Persist finalized utterances (best-effort; off the display path).
                     if result.is_final:
@@ -106,25 +148,32 @@ async def _caption_track(
 async def _forward_caption(
     ctx: JobContext,
     participant: rtc.RemoteParticipant,
-    track: rtc.Track,
     text: str,
     is_final: bool,
+    language: str,
 ) -> None:
-    """Publish a transcription segment attributed to `participant` (lk.transcription)."""
-    segment = rtc.TranscriptionSegment(
-        id=uuid.uuid4().hex,
-        text=text,
-        start_time=0,
-        end_time=0,
-        language="",
-        final=is_final,
+    """Send one caption segment to only the participants watching captions.
+
+    Published as a JSON data message on the "captions" topic, targeted via
+    ``destination_identities`` so users with captions closed never receive it. The speaker
+    identity and spoken language travel in the payload because the data sender is the agent
+    (not the speaker). Skips entirely when nobody is watching.
+    """
+    watchers = _caption_watchers(ctx.room)
+    if not watchers:
+        return
+    payload = json.dumps(
+        {
+            "id": uuid.uuid4().hex,
+            "text": text,
+            "speakerIdentity": participant.identity,
+            "final": is_final,
+            "spokenLanguageCode": language or None,
+        }
+    ).encode("utf-8")
+    await ctx.room.local_participant.publish_data(
+        payload, reliable=True, destination_identities=watchers, topic="captions"
     )
-    transcription = rtc.Transcription(
-        participant_identity=participant.identity,
-        track_sid=track.sid,
-        segments=[segment],
-    )
-    await ctx.room.local_participant.publish_transcription(transcription)
 
 
 async def entrypoint(ctx: JobContext) -> None:
@@ -138,9 +187,9 @@ async def entrypoint(ctx: JobContext) -> None:
     callback.start()
     ctx.add_shutdown_callback(callback.aclose)
 
-    # One transcriber shared across all speaker tracks: real models load their weights once
-    # (lazily, per language) rather than per track. Mock is cheap either way.
-    transcriber = build_transcriber(CONFIG)
+    # Reuse the process-level transcriber so any model loaded for an earlier meeting in this
+    # worker stays warm for this one (shared across all speaker tracks; lazy per language).
+    transcriber = TRANSCRIBER
 
     # track_sid -> running captioning task: dedupes starts and enables teardown.
     captioning: dict[str, asyncio.Task] = {}

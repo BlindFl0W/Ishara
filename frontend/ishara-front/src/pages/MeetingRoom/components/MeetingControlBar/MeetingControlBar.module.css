@@ -136,6 +136,14 @@
   flex-shrink: 0 !important;
 }
 
+.menu-item i {
+  font-size: 18px;
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+  color: var(--g-100);
+}
+
 .menu-item:hover {
   background-color: var(--g-700) !important;
 }

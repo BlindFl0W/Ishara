@@ -51,6 +51,8 @@ interface MeetingControlBarProps {
   endMeeting: () => void;
   leaveMeeting: () => void;
   isHost: boolean;
+  /** UI-only placeholder for now — wired to a real flow later. */
+  onRequestSigning?: () => void;
 
   moreOptionsWrapperRef: React.RefObject<HTMLDivElement | null>;
   moreOptionsButtonRef: React.RefObject<HTMLButtonElement | null>;
@@ -93,6 +95,7 @@ export default function MeetingControlBar({
   endMeeting,
   leaveMeeting,
   isHost,
+  onRequestSigning = () => {},
   moreOptionsWrapperRef,
   moreOptionsButtonRef,
   moreMenuRef,
@@ -159,14 +162,6 @@ export default function MeetingControlBar({
           <DeviceSelectMenu kind="videoinput" disabled={isCamLocked} />
         </div>
 
-        {/* SPEAKER (audio output) */}
-        <DeviceSelectMenu
-          kind="audiooutput"
-          triggerClassName={styles["btn-icon"]}
-          triggerTooltip="Change speaker"
-          triggerIcon={<i className="fa-solid fa-volume-high"></i>}
-        />
-
         {/* SHARE SCREEN */}
         <button
           className={`${styles["btn-icon"]} ${styles["share-screen"]} ${styles["desktop-only"]} ${isScreenSharing && styles.clicked
@@ -226,14 +221,14 @@ export default function MeetingControlBar({
           {CaptionsIcon}
         </button>
 
-        {/* SETTINGS */}
+        {/* REQUEST SIGNING (UI-only placeholder) */}
         <button
-          className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${isSettingsOpen && styles.clicked
-            }`}
-          data-tooltip="Settings"
-          onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+          className={`${styles["btn-icon"]} ${styles["desktop-only"]}`}
+          data-tooltip="Request signing"
+          aria-label="Request signing"
+          onClick={onRequestSigning}
         >
-          {SettingsIcon}
+          <i className="fa-solid fa-hands-asl-interpreting"></i>
         </button>
 
         <div className={styles["separator"]} />
@@ -389,15 +384,41 @@ export default function MeetingControlBar({
               className={`${styles["hr-separator"]} ${styles["width-600"]}`}
             ></div>
 
+            {/* SPEAKER (audio output) */}
+            <DeviceSelectMenu
+              kind="audiooutput"
+              triggerClassName={styles["menu-item"]}
+              triggerTooltip="Speaker"
+              triggerIcon={
+                <>
+                  <i className="fa-solid fa-volume-high"></i>
+                  <span>Speaker</span>
+                </>
+              }
+            />
+
+            {/* LANGUAGE (spoken / caption / sign) */}
             <button
-              className={`${styles["menu-item"]} ${styles["width-600"]}`}
+              className={styles["menu-item"]}
               onClick={() => {
                 setIsSettingsOpen(!isSettingsOpen);
                 closeMenu();
               }}
             >
               {SettingsIcon}
-              <span>Settings</span>
+              <span>Language</span>
+            </button>
+
+            {/* REQUEST SIGNING (mobile fallback for the desktop-only bar button) */}
+            <button
+              className={`${styles["menu-item"]} ${styles["width-600"]}`}
+              onClick={() => {
+                onRequestSigning();
+                closeMenu();
+              }}
+            >
+              <i className="fa-solid fa-hands-asl-interpreting"></i>
+              <span>Request signing</span>
             </button>
           </div>
         </div>

@@ -16,6 +16,18 @@ services:
       timeout: 5s
       retries: 5
 
+  # Browser DB GUI for inspecting tables/rows. Open http://localhost:8081 and connect with
+  # System=PostgreSQL, Server=postgres, and the POSTGRES_USER/PASSWORD/DB from .env.
+  adminer:
+    image: adminer:latest
+    container_name: adminer
+    ports:
+      - "8081:8080"
+    depends_on:
+      - postgres
+    networks:
+      - backend-network
+
   minio:
     image: minio/minio
     container_name: minio-storage

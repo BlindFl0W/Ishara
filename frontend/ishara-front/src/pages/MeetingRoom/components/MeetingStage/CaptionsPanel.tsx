@@ -19,12 +19,54 @@ function isArabic(code: string | null | undefined): boolean {
   return c === "EGY" || c.startsWith("AR");
 }
 
+interface CaptionRowProps {
+  name: string;
+  text: string;
+  arabic: boolean;
+  avatarUrl: string | null;
+  colorBase: string;
+  initial: string;
+}
+
+/**
+ * One caption turn. Props are all primitives so `React.memo`'s shallow compare skips rows whose
+ * values haven't changed — e.g. while one speaker keeps talking, only the growing last row
+ * re-renders, not the whole list.
+ */
+const CaptionRow = React.memo(function CaptionRow({
+  name,
+  text,
+  arabic,
+  avatarUrl,
+  colorBase,
+  initial,
+}: CaptionRowProps) {
+  return (
+    <div className={`${styles["message-row"]} ${arabic ? styles.right : styles.left}`}>
+      <div className={styles.avatar} style={{ background: colorBase }}>
+        {avatarUrl ? (
+          <img src={avatarUrl} alt={name} className={styles["avatar-img"]} />
+        ) : (
+          initial
+        )}
+      </div>
+      <div className={styles["message-content"]}>
+        <span className={styles["sender-name"]}>{name}</span>
+        <div className={styles["message-text"]} dir={arabic ? "rtl" : "ltr"}>
+          {text}
+        </div>
+      </div>
+    </div>
+  );
+});
+
 /**
  * Presentational captions overlay (Google-Meet-style): one growing line per speaking turn,
  * aligned by spoken language — English on the left, Arabic on the right (RTL) — with the newest
  * line auto-scrolled into view. All grouping/identity logic lives upstream; this only renders.
+ * Memoized so unrelated stage re-renders (active speaker, track changes) don't touch it.
  */
-export default function CaptionsPanel({
+const CaptionsPanel = React.memo(function CaptionsPanel({
   isOpen,
   lines,
   localIdentity,
@@ -54,28 +96,22 @@ export default function CaptionsPanel({
           const { avatarUrl } = getTileInfo(line.speakerIdentity);
           const color = getAvatarColor(line.speakerIdentity);
           const name = isLocal ? "You" : line.speakerName || "Participant";
+          const initial = (line.speakerName || "?").charAt(0).toUpperCase();
           return (
-            <div
+            <CaptionRow
               key={line.id}
-              className={`${styles["message-row"]} ${arabic ? styles.right : styles.left}`}
-            >
-              <div className={styles.avatar} style={{ background: color.base }}>
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt={name} className={styles["avatar-img"]} />
-                ) : (
-                  (line.speakerName || "?").charAt(0).toUpperCase()
-                )}
-              </div>
-              <div className={styles["message-content"]}>
-                <span className={styles["sender-name"]}>{name}</span>
-                <div className={styles["message-text"]} dir={arabic ? "rtl" : "ltr"}>
-                  {line.text}
-                </div>
-              </div>
-            </div>
+              name={name}
+              text={line.text}
+              arabic={arabic}
+              avatarUrl={avatarUrl}
+              colorBase={color.base}
+              initial={initial}
+            />
           );
         })
       )}
     </div>
   );
-}
+});
+
+export default CaptionsPanel;

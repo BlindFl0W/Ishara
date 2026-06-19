@@ -26,15 +26,26 @@ function appendText(prev: string, next: string): string {
   return `${prev} ${next}`.replace(/\s+/g, " ").trim();
 }
 
+/** Normalizes a spoken-language code for comparison (`null`/`"en"`/`"EN"` all match). */
+function langKey(code: string | null | undefined): string {
+  return (code ?? "").toUpperCase();
+}
+
 /**
  * Group ordered raw segments into per-speaker turns. The line keeps growing with every word the
- * speaker says (no length cap). Pure and immutable — safe to call in a `useMemo` each render.
+ * speaker says (no length cap). A turn also breaks when the speaker's spoken language changes
+ * mid-meeting, so the new turn re-renders on the correct side immediately. Pure and immutable —
+ * safe to call in a `useMemo` each render.
  */
 export function groupCaptionSegments(segments: LiveCaptionSegment[]): CaptionLine[] {
   const lines: CaptionLine[] = [];
   for (const seg of segments) {
     const last = lines[lines.length - 1];
-    if (last && last.speakerIdentity === seg.speakerIdentity) {
+    if (
+      last &&
+      last.speakerIdentity === seg.speakerIdentity &&
+      langKey(last.spokenLanguageCode) === langKey(seg.spokenLanguageCode)
+    ) {
       lines[lines.length - 1] = { ...last, text: appendText(last.text, seg.text) };
     } else {
       lines.push({

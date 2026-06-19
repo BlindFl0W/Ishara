@@ -21,6 +21,10 @@ class CaptionResult:
 class Transcriber(Protocol):
     def transcribe(self, pcm: np.ndarray, language: str) -> CaptionResult: ...
 
+    def warmup(self, language: str) -> None:
+        """Preload the model for `language` so the first transcribe isn't blocked by a cold load."""
+        ...
+
 
 class MockTranscriber:
     """Returns placeholder text; logs the language so routing is observable."""
@@ -40,6 +44,9 @@ class MockTranscriber:
         self._i += 1
         logger.info("mock transcribe: lang=%s samples=%d", language, pcm.shape[0])
         return CaptionResult(text=f"{phrase} ({language})", is_final=True)
+
+    def warmup(self, language: str) -> None:
+        """No model to load."""
 
 
 class WhisperTranscriber:
@@ -80,6 +87,10 @@ class WhisperTranscriber:
             )
             text = " ".join(seg.text.strip() for seg in segments if seg.text.strip())
         return CaptionResult(text=text, is_final=True)
+
+    def warmup(self, language: str) -> None:
+        with self._lock:
+            self._ensure_model()
 
 
 class NemoTranscriber:
@@ -134,6 +145,10 @@ class NemoTranscriber:
                 os.remove(tmp_path)
         return CaptionResult(text=(result or "").strip(), is_final=True)
 
+    def warmup(self, language: str) -> None:
+        with self._lock:
+            self._ensure_model()
+
 
 class RoutingTranscriber:
     """Routes each chunk to the model for the speaker's spoken language (EN→whisper, EGY→NeMo).
@@ -169,6 +184,14 @@ class RoutingTranscriber:
         if code != "EN":
             logger.warning("unmodeled spoken language %r; routing to whisper-en", language)
         return self._whisper_transcriber().transcribe(pcm, language)
+
+    def warmup(self, language: str) -> None:
+        """Preload only the model for `language`, preserving the lazy-per-language behavior."""
+        code = (language or "").strip().upper()
+        if code == "EGY":
+            self._nemo_transcriber().warmup(language)
+        else:
+            self._whisper_transcriber().warmup(language)
 
 
 def build_transcriber(config: Config) -> Transcriber:

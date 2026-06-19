@@ -251,8 +251,8 @@
   height: 210px;
   opacity: 1;
   overflow-y: auto;
-  /* Wide horizontal inset; fully transparent — no banner background. */
-  padding: 10px clamp(48px, 22%, 600px);
+  /* Wide horizontal inset on desktop, shrinking with the viewport; fully transparent. */
+  padding: 10px clamp(16px, 18%, 600px);
   pointer-events: auto;
 }
 
@@ -386,6 +386,10 @@
   .focus-shell {
     order: 1;
   }
+
+  .captions-section.active {
+    padding: 8px clamp(12px, 8%, 64px);
+  }
 }
 
 @media (max-width: 600px) {
@@ -396,5 +400,9 @@
 
   .grid-layout {
     --lk-grid-gap: 4px;
+  }
+
+  .captions-section.active {
+    padding: 6px 10px;
   }
 }
