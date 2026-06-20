@@ -5,12 +5,12 @@ FROM python:3.10-slim AS builder
 
 WORKDIR /install
 
-COPY requirments.txt .
+COPY requirements.txt .
 
 # Install PyTorch CPU-only first (avoids pulling the 2 GB CUDA wheel),
 # then install the rest. Both use --no-cache-dir to keep layers lean.
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
-    pip install --no-cache-dir -r requirments.txt
+    pip install --no-cache-dir -r requirements.txt
 
 # ── Stage 2: runtime ──────────────────────────────────────────────────────────
 FROM python:3.10-slim
