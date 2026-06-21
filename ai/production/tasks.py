@@ -1,12 +1,12 @@
 import os
 import time
 import logging
-from celery.exceptions import SoftTimeLimitExceeded
+from celery.exceptions import Reject, Retry, SoftTimeLimitExceeded
 from celery.signals import worker_ready
 
 from celery_app import app
-from callback import post_callback
-from config import MODEL_CHECKPOINT, GLOSS2TEXT_CHECKPOINT
+from callback import post_callback, post_stage
+from config import MODEL_CHECKPOINT, GLOSS2TEXT_CHECKPOINT, MAX_VIDEO_FRAMES
 from minio_client import download_video
 from model_loader import load_model, load_gloss2text_model
 from video_processor import extract_features
@@ -21,19 +21,41 @@ logger = logging.getLogger(__name__)
 # is synchronous and blocks task consumption until loading is complete.
 _model = _idx2word = None
 _g2t_model = _g_vocab = _t_vocab = None
+# True only once BOTH models have loaded. If loading fails the worker stays up (so the error is
+# visible in its logs) but every task fails fast instead of silently looping on a None model.
+_models_loaded = False
+_model_load_error = None
 
 
 @worker_ready.connect
 def load_models_on_startup(sender, **kwargs):
-    global _model, _idx2word, _g2t_model, _g_vocab, _t_vocab
+    global _model, _idx2word, _g2t_model, _g_vocab, _t_vocab, _models_loaded, _model_load_error
 
-    logger.info("Loading Conformer model at worker startup...")
-    _model, _idx2word = load_model(MODEL_CHECKPOINT)
-    logger.info("Model loaded successfully.")
+    try:
+        logger.info("Loading Conformer model at worker startup...")
+        _model, _idx2word = load_model(MODEL_CHECKPOINT)
+        logger.info("Model loaded successfully.")
 
-    logger.info("Loading Gloss-to-Text model at worker startup...")
-    _g2t_model, _g_vocab, _t_vocab = load_gloss2text_model(GLOSS2TEXT_CHECKPOINT)
-    logger.info("Gloss-to-Text model loaded successfully.")
+        logger.info("Loading Gloss-to-Text model at worker startup...")
+        _g2t_model, _g_vocab, _t_vocab = load_gloss2text_model(GLOSS2TEXT_CHECKPOINT)
+        logger.info("Gloss-to-Text model loaded successfully.")
+
+        _models_loaded = True
+    except Exception as exc:
+        # Don't crash the worker (a dead container with no restart policy just leaves jobs stuck);
+        # instead stay up and reject every job fast with a clear FATAL log + FAILED callback.
+        _model_load_error = str(exc)
+        logger.critical(
+            "FATAL: model checkpoints failed to load (%s). The worker will reject every job until "
+            "the weights exist at the configured paths — see ai/production/assets/README.md.",
+            exc, exc_info=True,
+        )
+
+
+def _fail(translation_id, message):
+    """Post a terminal FAILED callback, then dead-letter the message (no requeue, no retry)."""
+    post_callback(translation_id, {"status": "FAILED", "errorMessage": message})
+    raise Reject(message, requeue=False)
 
 
 @app.task(
@@ -42,30 +64,53 @@ def load_models_on_startup(sender, **kwargs):
     max_retries=3,
     default_retry_delay=30,
 )
-def process_translation(self, translationId, videoObjectKey, sourceLanguageCode, targetLanguageCode):
-    logger.info(f"Processing translation job: id={translationId}, video={videoObjectKey}, {sourceLanguageCode}->{targetLanguageCode}")
-    
+def process_translation(self, translationId, videoObjectKey, sourceLanguageCode, targetLanguageCode, schemaVersion=1):
+    # schemaVersion mirrors TranslationMessage.CURRENT_SCHEMA_VERSION on the backend; accepted (and
+    # ignored for v1) so the contract is explicit and forward-compatible. See README "Job contract".
+    logger.info(f"Processing translation job: id={translationId}, video={videoObjectKey}, {sourceLanguageCode}->{targetLanguageCode} (schema v{schemaVersion})")
+
+    # Fail fast if the models never loaded: retrying cannot help, and re-running extraction would
+    # waste minutes per attempt (the 'EXTRACTING → RECOGNIZING → EXTRACTING' loop on a None model).
+    if not _models_loaded:
+        logger.error(f"Rejecting translation id={translationId}: models not loaded ({_model_load_error})")
+        _fail(translationId, "Translation service is temporarily unavailable (model not loaded).")
+
     video_path = None
     try:
-        # Step 1: Download video from MinIO to a local temp file
-        video_path = download_video(videoObjectKey)
+        # Transient phase — download from MinIO. A storage/network hiccup here is worth retrying.
+        post_stage(translationId, "EXTRACTING")
+        try:
+            video_path = download_video(videoObjectKey)
+        except Exception as exc:
+            logger.warning(f"Transient download failure for id={translationId} "
+                           f"(attempt {self.request.retries + 1}): {exc}")
+            raise self.retry(exc=exc, countdown=30)
 
+        # Deterministic phase — extract → recognize → translate. A failure here won't fix itself on a
+        # replay, so it fails the job immediately (dead-letters) instead of looping the whole pipeline.
         t_start = time.time()
 
-        # Step 2: Video → model-ready features (T, 172)
+        # Video → model-ready features (T, 172)
         features = extract_features(video_path)
 
-        # Step 3: Conformer → gloss string + blank ratio
+        # Guard: reject overly long clips before the heavy models run.
+        if len(features) > MAX_VIDEO_FRAMES:
+            logger.warning(f"Video too long for id={translationId}: {len(features)} > {MAX_VIDEO_FRAMES} frames")
+            _fail(translationId, "The video is too long. Please upload a shorter clip.")
+
+        # Conformer → gloss string + blank ratio
+        post_stage(translationId, "RECOGNIZING")
         gloss_string, blank_ratio = run_inference_on_chunk(features, _model, _idx2word)
         logger.info(f"Conformer result: glosses='{gloss_string}' | blank_ratio={blank_ratio:.1%}")
 
-        # Step 4: Gloss string → natural text
+        # Gloss string → natural text
+        post_stage(translationId, "TRANSLATING")
         translated_text = translate_glosses(gloss_string, _g2t_model, _g_vocab, _t_vocab)
         logger.info(f"Gloss-to-text result: '{translated_text}'")
 
         processing_time_ms = int((time.time() - t_start) * 1000)
         glosses = gloss_string.split() if gloss_string else []
-        
+
         result = {
             "status": "COMPLETED",
             "translatedText": translated_text,
@@ -76,32 +121,25 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
 
         logger.info(f"Inference complete for id={translationId}: glosses={glosses}")
         post_callback(translationId, result)
-        
+
+    except (Reject, Retry):
+        # _fail() / self.retry() already decided the outcome — let Celery act on it.
+        raise
+
     except SoftTimeLimitExceeded as exc:
         logger.warning(f"Soft time limit exceeded for translation id={translationId}, retrying...")
         try:
             self.retry(exc=exc, countdown=60)
         except Exception as retry_exc:
-            # Send failure callback if we ran out of retries
-            post_callback(translationId, {
-                "status": "FAILED",
-                "errorMessage": f"Time limit exceeded: {str(retry_exc)}"
-            })
-            raise retry_exc
-            
+            # Out of retries: fail and dead-letter to translation.dlq for inspection.
+            _fail(translationId, f"Time limit exceeded: {retry_exc}")
+
     except Exception as exc:
-        logger.error(f"Error processing translation id={translationId}: {str(exc)}")
-        if self.request.retries >= self.max_retries:
-            # We reached max retries, report failure to backend
-            post_callback(translationId, {
-                "status": "FAILED",
-                "errorMessage": str(exc)
-            })
-        else:
-            try:
-                self.retry(exc=exc, countdown=30)
-            except Exception as retry_exc:
-                raise retry_exc
+        # Deterministic processing error (bad/corrupt video, model/data mismatch, …). Do NOT replay
+        # the whole pipeline — fail the job and dead-letter it instead of looping.
+        logger.error(f"Non-retryable processing error for translation id={translationId}: {exc}")
+        _fail(translationId, f"Could not process the video: {exc}")
+
     finally:
         # Always clean up the temp video file
         if video_path and os.path.exists(video_path):

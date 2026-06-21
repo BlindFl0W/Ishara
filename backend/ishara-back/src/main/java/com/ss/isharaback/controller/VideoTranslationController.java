@@ -2,50 +2,55 @@ package com.ss.isharaback.controller;
 
 import com.ss.isharaback.dto.response.ApiResponse;
 import com.ss.isharaback.dto.response.PageResponse;
-import com.ss.isharaback.dto.translation.TranslationRequest;
+import com.ss.isharaback.dto.translation.InitUploadRequest;
+import com.ss.isharaback.dto.translation.InitUploadResponse;
 import com.ss.isharaback.dto.translation.TranslationResponse;
 import com.ss.isharaback.model.enums.TranslationStatus;
-import com.ss.isharaback.service.VideoTranslationService;
+import com.ss.isharaback.service.translation.TranslationLifecycleService;
+import com.ss.isharaback.service.translation.TranslationQueryService;
+import com.ss.isharaback.service.translation.TranslationUploadService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/translations")
 @RequiredArgsConstructor
 public class VideoTranslationController {
 
-    private final VideoTranslationService translationService;
+    private final TranslationUploadService uploadService;
+    private final TranslationLifecycleService lifecycleService;
+    private final TranslationQueryService queryService;
 
     /**
-     * Upload a video and start async translation.
-     * Returns immediately with PROCESSING status and a translation ID.
-     * The frontend should poll GET /api/translations/{id} for updates.
+     * Step 1 of the direct-upload flow: validate metadata and reserve a translation, returning a
+     * presigned URL the browser PUTs the video to directly (MinIO), bypassing the backend.
      */
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<TranslationResponse>> translate(
+    @PostMapping("/init")
+    public ResponseEntity<ApiResponse<InitUploadResponse>> initUpload(
             @AuthenticationPrincipal UserDetails userDetails,
-            @RequestParam("video") MultipartFile video,
-            @RequestParam("sourceLanguage") String sourceLanguageCode,
-            @RequestParam("targetLanguage") String targetLanguageCode,
-            @RequestParam(value = "videoTitle", required = false) String videoTitle) {
+            @Valid @RequestBody InitUploadRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Upload initialized",
+                uploadService.initUpload(request, userDetails.getUsername())));
+    }
 
-        TranslationRequest request = TranslationRequest.builder()
-                .userEmail(userDetails.getUsername())
-                .video(video)
-                .sourceLanguageCode(sourceLanguageCode)
-                .targetLanguageCode(targetLanguageCode)
-                .videoTitle(videoTitle)
-                .build();
-
-        return ResponseEntity.ok(ApiResponse.success("Translation submitted", translationService.translate(request)));
+    /**
+     * Step 2 of the direct-upload flow: confirm the browser finished uploading, then enqueue the
+     * job. Returns the translation with QUEUED status; the client subscribes over WebSocket for
+     * status updates.
+     */
+    @PostMapping("/{id}/commit")
+    public ResponseEntity<ApiResponse<TranslationResponse>> commitUpload(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success("Upload committed",
+                uploadService.commitUpload(id, userDetails.getUsername())));
     }
 
     /**
@@ -56,7 +61,7 @@ public class VideoTranslationController {
             @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success("Translation retrieved",
-                translationService.getById(id, userDetails.getUsername())));
+                queryService.getById(id, userDetails.getUsername())));
     }
 
     /**
@@ -80,7 +85,7 @@ public class VideoTranslationController {
 
         return ResponseEntity.ok(ApiResponse.success(
                 "Translation history retrieved",
-                translationService.getHistoryForUser(userDetails.getUsername(), status, pageable)
+                queryService.getHistoryForUser(userDetails.getUsername(), status, pageable)
         ));
     }
 
@@ -93,7 +98,20 @@ public class VideoTranslationController {
             @PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Translation retry submitted",
-                translationService.retryTranslation(id, userDetails.getUsername())
+                lifecycleService.retryTranslation(id, userDetails.getUsername())
+        ));
+    }
+
+    /**
+     * Cancel an in-progress translation.
+     */
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<ApiResponse<TranslationResponse>> cancel(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Translation cancelled",
+                lifecycleService.cancelTranslation(id, userDetails.getUsername())
         ));
     }
 
@@ -104,7 +122,7 @@ public class VideoTranslationController {
     public ResponseEntity<ApiResponse<Void>> delete(
             @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable Long id) {
-        translationService.deleteTranslation(id, userDetails.getUsername());
+        lifecycleService.deleteTranslation(id, userDetails.getUsername());
         return ResponseEntity.ok(ApiResponse.success("Translation deleted", null));
     }
 }

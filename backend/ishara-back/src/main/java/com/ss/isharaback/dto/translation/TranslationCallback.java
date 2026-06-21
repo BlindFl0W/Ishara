@@ -17,4 +17,6 @@ public class TranslationCallback {
     private List<String> glosses;
     private Long processingTimeMs;
     private String errorMessage;
+    /** Stable id for this logical delivery; reused across the worker's HTTP retries for dedupe. */
+    private String deliveryId;
 }

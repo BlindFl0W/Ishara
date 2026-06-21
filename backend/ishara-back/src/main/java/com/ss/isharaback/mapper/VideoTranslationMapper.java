@@ -25,6 +25,7 @@ public class VideoTranslationMapper {
                 .createdAt(t.getCreatedAt())
                 .errorMessage(t.getErrorMessage())
                 .processingTimeMs(t.getProcessingTimeMs())
+                .stage(t.getStage())
                 .build();
     }
 }

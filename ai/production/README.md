@@ -36,6 +36,32 @@ tasks.py                  ← Celery task (orchestrator)
 
 ---
 
+## Job contract (backend → worker)
+
+The Spring backend has no Celery client; `TranslationProducer` hand-builds a **Celery v1** message
+and publishes it to `translation.exchange` / `translation.process`. The worker (`task_protocol=1`)
+consumes it. The two sides share this contract — keep them in lockstep:
+
+| Envelope field | Value |
+|---|---|
+| `task` | `ishara_worker.tasks.process_translation` |
+| `id` | random UUID (Celery task id) |
+| `args` | `[]` (empty — everything is in `kwargs`) |
+| `kwargs` | the job payload below |
+
+| `kwargs` key | Maps to `process_translation(...)` param |
+|---|---|
+| `schemaVersion` | `schemaVersion` (currently `1`) |
+| `translationId` | `translationId` |
+| `videoObjectKey` | `videoObjectKey` |
+| `sourceLanguageCode` | `sourceLanguageCode` |
+| `targetLanguageCode` | `targetLanguageCode` |
+
+Bump `TranslationMessage.CURRENT_SCHEMA_VERSION` (backend) when the shape changes. Both
+`tests/test_contract.py` (worker) and `TranslationJobContractTest` (backend) guard this against drift.
+
+---
+
 ## Prerequisites
 
 | Requirement | Version |

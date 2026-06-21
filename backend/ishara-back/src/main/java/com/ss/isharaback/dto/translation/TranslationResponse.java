@@ -26,4 +26,6 @@ public class TranslationResponse {
     private OffsetDateTime createdAt;
     private String errorMessage;
     private Long processingTimeMs;
+    /** Current worker stage while PROCESSING (EXTRACTING / RECOGNIZING / TRANSLATING); null otherwise. */
+    private String stage;
 }

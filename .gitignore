@@ -1,4 +1,9 @@
 .idea
+.vscode
+.agent
+.claude
+.gemini
+graphify-out
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

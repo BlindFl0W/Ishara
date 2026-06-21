@@ -70,10 +70,21 @@ spring:
 
 # MinIO Object Storage Configuration
 minio:
+  # In-cluster endpoint used for server-side ops (put/get/stat/remove).
   endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  # Browser-reachable endpoint used ONLY to sign presigned upload/download URLs. Must match the
+  # host the browser actually PUTs/GETs to (the SigV4 signature is host-bound). Defaults to the
+  # MinIO port published on the host; set to the public/proxy origin in production.
+  external-endpoint: ${MINIO_EXTERNAL_ENDPOINT:http://localhost:9000}
   access-key: ${MINIO_ACCESS_KEY:minioadmin}
   secret-key: ${MINIO_SECRET_KEY:minioadmin}
   bucket-name: ${MINIO_BUCKET:ishara-videos}
+  # Signing region for presigned URLs. Must match MinIO's region (default us-east-1) or the browser
+  # PUT/GET is rejected with SignatureDoesNotMatch. Set explicitly so presigning needs no network call.
+  region: ${MINIO_REGION:us-east-1}
+  presign:
+    # Lifetime of a presigned upload URL — long enough to PUT a large file on a slow link.
+    put-ttl-seconds: ${MINIO_PRESIGN_PUT_TTL_SECONDS:600}
 
 # Logging Configuration
 logging:
@@ -120,5 +131,33 @@ meeting:
     stun-urls: stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302
 
 worker:
-  secret: ${WORKER_SECRET:change_me}
+  # No default — the app fails fast at startup if this is unset/blank/"change_me"
+  # (TranslationCallbackController#validateSecret). Internal webhooks are HMAC-verified with it.
+  secret: ${WORKER_SECRET}
+  signature:
+    # Max allowed clock skew (seconds) between the worker's X-Timestamp and the server — replay guard.
+    max-skew-seconds: ${WORKER_SIGNATURE_MAX_SKEW_SECONDS:300}
+
+# Async video-translation pipeline
+translation:
+  timeout:
+    # A non-terminal translation idle longer than this is force-failed by the sweeper. Keep it
+    # comfortably above the worker hard limit (TASK_HARD_LIMIT≈360s) plus upload/queue wait.
+    threshold-seconds: ${TRANSLATION_TIMEOUT_THRESHOLD_SECONDS:900}
+    sweep-interval-ms: ${TRANSLATION_TIMEOUT_SWEEP_INTERVAL_MS:60000}
+  quota:
+    max-concurrent: ${TRANSLATION_MAX_CONCURRENT:3}        # in-progress jobs per user
+    max-per-day: ${TRANSLATION_MAX_PER_DAY:50}             # uploads per user per 24h
+    max-bytes-per-day: ${TRANSLATION_MAX_BYTES_PER_DAY:2147483648}  # 2 GiB per user per 24h
+  rate-limit:
+    capacity: ${TRANSLATION_RATE_CAPACITY:5}               # init requests per window
+    refill-period-seconds: ${TRANSLATION_RATE_REFILL_SECONDS:60}
+  # Reclaim storage by deleting the source video once a translation completes (opt-in; off so a
+  # completed translation's video remains available). FAILED rows keep their video for retry.
+  delete-video-after-complete: ${TRANSLATION_DELETE_VIDEO_AFTER_COMPLETE:false}
+
+# CORS: comma-separated allowed origin patterns. "*" for dev; pin to app origins in production.
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:*}
 

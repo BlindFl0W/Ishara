@@ -45,6 +45,10 @@ public class VideoTranslation extends BaseEntity {
     @Column(name = "video_path", length = 255)
     private String videoPath;
 
+    /** Declared upload size in bytes (set at init); used for per-user daily byte quotas. */
+    @Column(name = "size_bytes")
+    private Long sizeBytes;
+
     @Column(name = "translated_text", columnDefinition = "TEXT")
     private String translatedText;
 
@@ -63,11 +67,18 @@ public class VideoTranslation extends BaseEntity {
     @Column(name = "processing_time_ms")
     private Long processingTimeMs;
 
+    /** Delivery id of the result callback that set the terminal status — used to ignore duplicates. */
+    @Column(name = "result_delivery_id", length = 64)
+    private String resultDeliveryId;
+
+    /** Current processing stage reported by the worker (e.g. EXTRACTING, RECOGNIZING, TRANSLATING). */
+    @Column(name = "stage", length = 32)
+    private String stage;
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof VideoTranslation)) return false;
-        VideoTranslation that = (VideoTranslation) o;
+        if (!(o instanceof VideoTranslation that)) return false;
         return id != null && id.equals(that.id);
     }
 

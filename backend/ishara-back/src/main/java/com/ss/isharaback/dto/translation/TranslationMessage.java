@@ -15,6 +15,13 @@ import java.io.Serializable;
 @AllArgsConstructor
 @Builder
 public class TranslationMessage implements Serializable {
+
+    /** Current job-contract version. Bump when the kwargs shape changes; the worker keys off it. */
+    public static final int CURRENT_SCHEMA_VERSION = 1;
+
+    @Builder.Default
+    private int schemaVersion = CURRENT_SCHEMA_VERSION;
+
     private Long translationId;
     private String videoObjectKey;
     private String sourceLanguageCode;

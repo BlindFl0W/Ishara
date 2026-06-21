@@ -17,6 +17,9 @@ WORKER_SECRET = os.getenv("WORKER_SECRET", "ishara_secret_key_123")
 TASK_SOFT_LIMIT = int(os.getenv("TASK_SOFT_LIMIT", "300"))
 TASK_HARD_LIMIT = int(os.getenv("TASK_HARD_LIMIT", "360"))
 
+# Reject clips longer than this many extracted frames (~24 fps) before running the heavy models.
+MAX_VIDEO_FRAMES = int(os.getenv("MAX_VIDEO_FRAMES", "3600"))
+
 # MinIO object storage (for downloading uploaded videos)
 MINIO_ENDPOINT = os.getenv("MINIO_ENDPOINT", "localhost:9000")
 MINIO_ACCESS_KEY = os.getenv("MINIO_ACCESS_KEY", "minioadmin")

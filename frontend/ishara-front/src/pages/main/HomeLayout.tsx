@@ -1,22 +1,29 @@
 import { Outlet } from 'react-router-dom';
 import Sidebar from './sidebar/Sidebar.tsx';
 import styles from './Home.module.css';
-import { useTranslationNotifications } from '../../hooks/useTranslationNotifications.ts';
+import { TranslationLiveProvider, useTranslationLive } from '../../contexts/TranslationLiveContext.tsx';
 import TranslationToast from '../../components/toast/TranslationToast.tsx';
+
+/** Renders the translation toast feed from the live context (must be a child of the provider). */
+function TranslationToastHost() {
+  const { notifications, dismiss } = useTranslationLive();
+  return <TranslationToast notifications={notifications} onDismiss={dismiss} />;
+}
 
 export default function HomeLayout() {
   const token = localStorage.getItem('accessToken');
-  const { notifications, dismiss } = useTranslationNotifications(token);
 
   return (
-    <div className={styles['app-container']}>
-      <Sidebar />
-      
-      <main className={styles['main-content']}>
-        <Outlet /> 
-      </main>
+    <TranslationLiveProvider token={token}>
+      <div className={styles['app-container']}>
+        <Sidebar />
 
-      <TranslationToast notifications={notifications} onDismiss={dismiss} />
-    </div>
+        <main className={styles['main-content']}>
+          <Outlet />
+        </main>
+
+        <TranslationToastHost />
+      </div>
+    </TranslationLiveProvider>
   );
-}
+}

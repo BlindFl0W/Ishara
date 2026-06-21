@@ -1,4 +1,4 @@
-import type { TranslationNotification } from '../../hooks/useTranslationNotifications';
+import type { TranslationNotification } from '../../contexts/TranslationLiveContext';
 import styles from './TranslationToast.module.css';
 
 interface Props {

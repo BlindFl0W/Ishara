@@ -1,26 +1,42 @@
+import axios from 'axios';
 import { apiClient } from './api';
-import type { TranslationResponse, PageResponse, HistoryParams } from '../types/translation.types';
+import type {
+  TranslationResponse, PageResponse, HistoryParams,
+  InitUploadRequest, InitUploadResponse,
+} from '../types/translation.types';
 
 export const translationService = {
-  translate: async (
+  /**
+   * Step 1: reserve a translation and get a presigned URL for a direct-to-MinIO upload.
+   */
+  initUpload: async (request: InitUploadRequest): Promise<InitUploadResponse> => {
+    const response = await apiClient.post<InitUploadResponse>('/translations/init', request);
+    return response.data;
+  },
+
+  /**
+   * Step 2: PUT the video bytes straight to MinIO using the presigned URL. This bypasses the
+   * backend entirely — a plain axios call with no auth header and no apiClient interceptors.
+   * The resolved {@code contentType} is sent as the PUT Content-Type header so the stored
+   * object gets the correct MIME type (fixes AVI/MOV commit failures).
+   */
+  uploadToPresigned: async (
+    uploadUrl: string,
     video: File,
-    sourceLanguage: string,
-    targetLanguage: string,
-    videoTitle: string,
+    contentType: string,
     onUploadProgress?: (progressEvent: { loaded: number; total?: number }) => void
-  ): Promise<TranslationResponse> => {
-    const formData = new FormData();
-    formData.append('video', video);
-    formData.append('sourceLanguage', sourceLanguage);
-    formData.append('targetLanguage', targetLanguage);
+  ): Promise<void> => {
+    await axios.put(uploadUrl, video, {
+      headers: { 'Content-Type': contentType },
+      onUploadProgress,
+    });
+  },
 
-    if (videoTitle) formData.append('videoTitle', videoTitle);
-
-    const response = await apiClient.uploadFile<TranslationResponse>(
-      '/translations',
-      formData,
-      onUploadProgress
-    );
+  /**
+   * Step 3: confirm the upload completed so the backend verifies the object and enqueues the job.
+   */
+  commitUpload: async (id: number): Promise<TranslationResponse> => {
+    const response = await apiClient.post<TranslationResponse>(`/translations/${id}/commit`);
     return response.data;
   },
 
@@ -46,6 +62,11 @@ export const translationService = {
 
   retryTranslation: async (id: number): Promise<TranslationResponse> => {
     const response = await apiClient.post<TranslationResponse>(`/translations/${id}/retry`);
+    return response.data;
+  },
+
+  cancelTranslation: async (id: number): Promise<TranslationResponse> => {
+    const response = await apiClient.post<TranslationResponse>(`/translations/${id}/cancel`);
     return response.data;
   },
 

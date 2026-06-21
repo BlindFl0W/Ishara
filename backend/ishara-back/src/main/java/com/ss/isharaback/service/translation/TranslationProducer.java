@@ -1,4 +1,4 @@
-package com.ss.isharaback.service;
+package com.ss.isharaback.service.translation;
 
 import com.ss.isharaback.config.RabbitMQConfig;
 import com.ss.isharaback.dto.translation.CeleryMessage;
