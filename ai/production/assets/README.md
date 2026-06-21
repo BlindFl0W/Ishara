@@ -22,11 +22,31 @@ The production environment utilizes two primary deep learning models:
 
 ---
 
-## Download Instructions
+## How the weights are provisioned
 
-Download the model checkpoint files from the Kaggle links listed above, place them in this directory (`ai/production/assets/`), and rename them as:
-* Rename `epoch_0677.pt` to `MODEL_CHECKPOINT.pt`
-* Rename `gloss2text_complete.pt` to `GLOSS2TEXT_CHECKPOINT.pt`
+The weights are **fetched automatically** from the public Hugging Face repo
+[`A-m-r/GP_Ishara_models`](https://huggingface.co/A-m-r/GP_Ishara_models) (folder `video_upload/`)
+— no manual placement is required. The Kaggle links above are the original training output.
+
+| Environment | How it arrives | Re-download? |
+|---|---|---|
+| **Local** (`celery -A celery_app worker`) | `config.py` downloads into `ai/production/assets/video_upload/` on the **first run** if absent | No — cached on disk afterwards |
+| **Docker** | Baked into the image at **build time** (`Dockerfile` `RUN huggingface_hub`) | No — present in the image; survives restart and recreation |
+
+`config.py` uses a *download-only-if-missing* check, so a file already on disk (local cache or
+baked image) is used directly with no network call.
+
+### Manual download (fallback / offline)
+
+If you need to place files by hand, download from the Kaggle links above and rename into
+`ai/production/assets/video_upload/`:
+* `epoch_0677.pt` → `MODEL_CHECKPOINT.pt`
+* `gloss2text_complete.pt` → `GLOSS2TEXT_CHECKPOINT.pt`
+
+### Pinning a version
+
+Both `config.py` and the Docker build float on `HF_REVISION=main`. To lock an exact version,
+set `HF_REVISION=<commit-sha>` (env locally, or `--build-arg HF_REVISION=<sha>` for Docker).
 
 ---
 

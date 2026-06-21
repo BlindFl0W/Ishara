@@ -104,6 +104,9 @@ services:
     build:
       context: ./ai/production
       dockerfile: Dockerfile
+      args:
+        # HF revision whose weights are baked into the image (float: main).
+        HF_REVISION: main
     container_name: ishara-ai-worker
     env_file:
       - .env
@@ -112,13 +115,8 @@ services:
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672//
       SPRING_URL: http://backend:8080
       MINIO_ENDPOINT: minio:9000
-      # Checkpoint paths inside the container (mounted volume)
-      MODEL_CHECKPOINT: /app/assets/MODEL_CHECKPOINT.pt
-      GLOSS2TEXT_CHECKPOINT: /app/assets/GLOSS2TEXT_CHECKPOINT.pt
-    volumes:
-      # Mount the local assets folder (containing .pt files) as read-only.
-      # The model weights are never baked into the image.
-      - ./ai/production/assets:/app/assets:ro
+      # Model weights are baked into the image at build time (see ai/production/Dockerfile).
+      ASSETS_DIR: /app/assets
     depends_on:
       rabbitmq:
         condition: service_healthy

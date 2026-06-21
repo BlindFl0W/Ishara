@@ -18,7 +18,7 @@ tasks.py                  ← Celery task (orchestrator)
 ├── minio_client.py       ← Video download from MinIO object storage
 ├── callback.py           ← HTTP result callback to the Spring backend
 ├── celery_app.py         ← Celery app & broker configuration
-└── config.py             ← Environment variable loading
+└── config.py             ← Environment config · resolves model weights (Hugging Face Hub)
 ```
 
 ### Translation Pipeline
@@ -67,17 +67,16 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 3. Download model checkpoints
+### 3. Model checkpoints (automatic)
 
-> ⚠️ The model weight files are **not** committed to the repository.
-> Full download instructions are in [`assets/README.md`](assets/README.md).
-
-In short — download both checkpoints from Kaggle and place them in `assets/`:
-
-| File to download | Rename to |
-|---|---|
-| `epoch_0677.pt` | `assets/MODEL_CHECKPOINT.pt` |
-| `gloss2text_complete.pt` | `assets/GLOSS2TEXT_CHECKPOINT.pt` |
+> ✅ No manual step needed. The weights are fetched from the public Hugging Face repo
+> [`A-m-r/GP_Ishara_models`](https://huggingface.co/A-m-r/GP_Ishara_models) (`video_upload/`).
+>
+> * **Local:** `config.py` downloads them into `assets/video_upload/` on the **first run** (cached afterwards).
+> * **Docker:** they are baked into the image at **build time** — no runtime download.
+>
+> Floats on `HF_REVISION=main`; pin with `HF_REVISION=<sha>`. See [`assets/README.md`](assets/README.md)
+> for details and the manual/offline fallback.
 
 ### 4. Configure environment variables
 
@@ -93,9 +92,10 @@ MINIO_ACCESS_KEY=minioadmin
 MINIO_SECRET_KEY=minioadmin
 MINIO_BUCKET=ishara-videos
 
-# Optional — defaults to assets/ if not set
-MODEL_CHECKPOINT=/path/to/MODEL_CHECKPOINT.pt
-GLOSS2TEXT_CHECKPOINT=/path/to/GLOSS2TEXT_CHECKPOINT.pt
+# AI model weights (Hugging Face Hub) — see step 3
+HF_REPO=A-m-r/GP_Ishara_models
+HF_REVISION=main
+# ASSETS_DIR=   # optional — defaults to assets/ if not set
 ```
 
 ---

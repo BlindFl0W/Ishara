@@ -33,9 +33,14 @@ WORKDIR /app
 # Copy application source code
 COPY . .
 
-# Model checkpoints are NOT baked into the image — they are mounted at runtime
-# via a Docker volume (see docker-compose.yml).
-# Expected mount point: /app/assets/
+# Bake the model weights into the image at build time so containers never need
+# to download them at runtime (survives restart AND container recreation).
+# The revision floats on `main` by default; override with --build-arg HF_REVISION=<sha>.
+ARG HF_REVISION=main
+ENV HF_REPO=A-m-r/GP_Ishara_models \
+    HF_REVISION=${HF_REVISION} \
+    ASSETS_DIR=/app/assets
+RUN python -c "from huggingface_hub import hf_hub_download; [hf_hub_download(repo_id='A-m-r/GP_Ishara_models', filename=f, revision='$HF_REVISION', local_dir='/app/assets') for f in ('video_upload/MODEL_CHECKPOINT.pt', 'video_upload/GLOSS2TEXT_CHECKPOINT.pt')]"
 
 # Use --pool=solo to avoid C++ thread/fork issues with MediaPipe and PyTorch.
 CMD ["celery", "-A", "celery_app", "worker", "--loglevel=info", "--pool=solo"]
