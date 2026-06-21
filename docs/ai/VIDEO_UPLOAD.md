@@ -193,3 +193,14 @@ These values must agree across `docker-compose.yml`, the backend `application.ym
 - MinIO bucket `ishara-videos`, plus endpoint / access / secret keys.
 - RabbitMQ exchange `translation.exchange`, queue `translation.queue`, routing key `translation.process`.
 - Celery task name `ishara_worker.tasks.process_translation`.
+
+### Model weights provisioning
+
+The Conformer and gloss-to-text checkpoints are **not in git**. They are fetched from the public
+Hugging Face repo `A-m-r/GP_Ishara_models` (`video_upload/`):
+
+- **Local worker:** `config.py` downloads them into `ai/production/assets/video_upload/` on the first run (cached afterwards).
+- **Docker:** baked into the image at **build time** — no runtime download, survives restart and recreation.
+- Version floats on `HF_REVISION=main`; pin to a commit SHA (env, or `--build-arg HF_REVISION=<sha>`) for reproducibility.
+
+See [`../../ai/production/assets/README.md`](../../ai/production/assets/README.md).
