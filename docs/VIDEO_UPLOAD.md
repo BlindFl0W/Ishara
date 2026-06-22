@@ -140,7 +140,7 @@ sequenceDiagram
     API->>MQ: enqueue job (afterCommit)
     API-->>U: 200 { status: QUEUED } — subscribe over WS
 
-    MQ->>W: deliver (prefetch=1, acks_late; scale via replicas)
+    MQ->>W: deliver (prefetch=1, acks_late&#59; scale via replicas)
     W->>API: POST /internal/.../stage EXTRACTING (HMAC)
     API-->>U: STOMP stage push (stepper)
     W->>S3: download → temp file
@@ -149,8 +149,8 @@ sequenceDiagram
     W->>API: POST /internal/.../complete (HMAC body + deliveryId)
     API->>API: verify signature + timestamp, dedupe by deliveryId
     API->>DB: COMPLETED / FAILED (+ text, glosses, time)
-    API-->>U: STOMP push (primary; reconcile fetch only as fallback)
-    Note over API,DB: Timeout sweeper fails rows stuck > threshold; DLQ captures poison messages
+    API-->>U: STOMP push (primary&#59; reconcile fetch only as fallback)
+    Note over API,DB: Timeout sweeper fails rows stuck > threshold&#59; DLQ captures poison messages
 ```
 
 ### 2.4 Features delivered
