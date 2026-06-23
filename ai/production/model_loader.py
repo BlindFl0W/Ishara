@@ -12,6 +12,10 @@ load_model(checkpoint_path)
 load_gloss2text_model(checkpoint_path)
     Load the GlossToTextTransformer and its vocabularies from a checkpoint.
     Returns (model, g_vocab, t_vocab).
+
+load_signbart_model(checkpoint_path)
+    Load the SignBart ASL model from a rich checkpoint.
+    Returns (model, idx2gloss).
 """
 
 import logging
@@ -20,6 +24,7 @@ import torch
 
 from conformer_model import SignLanguageConformer, DEVICE as CONFORMER_DEVICE
 from gloss_to_text_model import GlossToTextTransformer, Vocabulary, DEVICE as G2T_DEVICE
+from signbart_model import SignBart, DEVICE as SIGNBART_DEVICE
 
 logger = logging.getLogger(__name__)
 
@@ -111,3 +116,64 @@ def load_gloss2text_model(checkpoint_path: str):
         f"gloss_vocab={g_vocab.n_words}, text_vocab={t_vocab.n_words}"
     )
     return model, g_vocab, t_vocab
+
+
+# ── SignBart loader ───────────────────────────────────────────────────────────
+
+def load_signbart_model(checkpoint_path: str):
+    """
+    Load the SignBart ASL model from a rich checkpoint.
+
+    Expects the checkpoint to be a dict with keys:
+        model_state_dict : OrderedDict — model weights
+        label_map        : dict        — gloss_string → class_index
+        cfg              : dict        — architecture hyperparameters
+        best_val_acc     : float       — best validation accuracy (informational)
+
+    Returns
+    -------
+    (model, idx2gloss)
+        model     : SignBart in eval mode, placed on DEVICE.
+        idx2gloss : dict mapping class index → ASL gloss string.
+
+    Returns (None, None) if the checkpoint file is not found, so callers
+    can degrade gracefully without crashing the worker.
+    """
+    logger.info(f"Loading SignBart checkpoint: {checkpoint_path}")
+    try:
+        ckpt = torch.load(checkpoint_path, map_location=SIGNBART_DEVICE, weights_only=False)
+    except FileNotFoundError:
+        logger.error(
+            f"SignBart checkpoint not found at {checkpoint_path}. "
+            "Please download it first (see assets/README.md)."
+        )
+        return None, None
+
+    cfg       = ckpt["cfg"]
+    label_map = ckpt["label_map"]   # gloss_string → class_index
+
+    model = SignBart(
+        K=cfg.get("K", 83),
+        d_model=cfg["d_model"],
+        ff_dim=cfg["ff_dim"],
+        n_heads=cfg["n_heads"],
+        num_enc=cfg["num_enc"],
+        num_dec=cfg["num_dec"],
+        num_classes=cfg["num_classes"],
+        max_len=cfg["max_len"],
+        dropout=cfg["dropout"],
+    )
+    model.load_state_dict(ckpt["model_state_dict"])
+    model.to(SIGNBART_DEVICE)
+    model.eval()
+
+    # Invert label_map: index → gloss string
+    idx2gloss = {v: k for k, v in label_map.items()}
+
+    best_val_acc = ckpt.get("best_val_acc", None)
+    logger.info(
+        f"SignBart loaded: {len(idx2gloss)} ASL classes"
+        + (f" | Best Val Acc: {best_val_acc * 100:.2f}%" if best_val_acc is not None else "")
+        + f" | device={SIGNBART_DEVICE}"
+    )
+    return model, idx2gloss

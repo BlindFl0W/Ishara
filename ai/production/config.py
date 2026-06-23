@@ -55,3 +55,5 @@ def _resolve_checkpoint(filename: str) -> str:
 
 MODEL_CHECKPOINT      = _resolve_checkpoint("video_upload/MODEL_CHECKPOINT.pt")
 GLOSS2TEXT_CHECKPOINT = _resolve_checkpoint("video_upload/GLOSS2TEXT_CHECKPOINT.pt")
+SIGNBART_CHECKPOINT   = _resolve_checkpoint("video_upload/SIGNBART_ASL_MODEL.pth")
+
