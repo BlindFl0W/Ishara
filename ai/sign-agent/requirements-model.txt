@@ -1,0 +1,7 @@
+# Real model dependencies — install only when SIGN_BACKEND=model.
+# These are intentionally NOT in requirements.txt so the mock/skeleton image stays lean.
+#
+# torch>=2.0.0
+# (conformer model checkpoint: ai/demo/realtime_conformer/assets/epoch_0677.pt)
+#
+# Uncomment and pin exact versions once the real Translator implementation is added.

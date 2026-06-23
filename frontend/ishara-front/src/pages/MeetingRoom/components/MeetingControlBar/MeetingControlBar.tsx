@@ -51,8 +51,10 @@ interface MeetingControlBarProps {
   endMeeting: () => void;
   leaveMeeting: () => void;
   isHost: boolean;
-  /** UI-only placeholder for now — wired to a real flow later. */
-  onRequestSigning?: () => void;
+  /** True while sign-keypoint publishing is active; drives the button active state. */
+  isSigningActive?: boolean;
+  /** Toggle sign-keypoint publishing on/off (replaces the old no-op onRequestSigning). */
+  onToggleSigning?: () => void;
 
   moreOptionsWrapperRef: React.RefObject<HTMLDivElement | null>;
   moreOptionsButtonRef: React.RefObject<HTMLButtonElement | null>;
@@ -95,7 +97,8 @@ export default function MeetingControlBar({
   endMeeting,
   leaveMeeting,
   isHost,
-  onRequestSigning = () => {},
+  isSigningActive = false,
+  onToggleSigning = () => {},
   moreOptionsWrapperRef,
   moreOptionsButtonRef,
   moreMenuRef,
@@ -221,12 +224,13 @@ export default function MeetingControlBar({
           {CaptionsIcon}
         </button>
 
-        {/* REQUEST SIGNING (UI-only placeholder) */}
+        {/* SIGN LANGUAGE (toggleable — active state mirrors captions button) */}
         <button
-          className={`${styles["btn-icon"]} ${styles["desktop-only"]}`}
-          data-tooltip="Request signing"
-          aria-label="Request signing"
-          onClick={onRequestSigning}
+          className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${isSigningActive ? styles.clicked : ""}`}
+          data-tooltip={isSigningActive ? "Stop signing" : "Start signing"}
+          aria-label={isSigningActive ? "Stop signing" : "Start signing"}
+          aria-pressed={isSigningActive}
+          onClick={onToggleSigning}
         >
           <i className="fa-solid fa-hands-asl-interpreting"></i>
         </button>
@@ -409,16 +413,16 @@ export default function MeetingControlBar({
               <span>Language</span>
             </button>
 
-            {/* REQUEST SIGNING (mobile fallback for the desktop-only bar button) */}
+            {/* SIGN LANGUAGE (mobile fallback) */}
             <button
-              className={`${styles["menu-item"]} ${styles["width-600"]}`}
+              className={`${styles["menu-item"]} ${styles["width-600"]} ${isSigningActive ? styles.clicked : ""}`}
               onClick={() => {
-                onRequestSigning();
+                onToggleSigning();
                 closeMenu();
               }}
             >
               <i className="fa-solid fa-hands-asl-interpreting"></i>
-              <span>Request signing</span>
+              <span>{isSigningActive ? "Stop signing" : "Start signing"}</span>
             </button>
           </div>
         </div>

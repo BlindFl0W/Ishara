@@ -1,0 +1,302 @@
+import asyncio
+import json
+import logging
+import uuid
+
+import numpy as np
+from livekit import rtc
+from livekit.agents import (
+    AutoSubscribe,
+    JobContext,
+    WorkerOptions,
+    WorkerPermissions,
+    cli,
+)
+
+from callback import SignCallback
+from config import Config
+from constants import (
+    BATCH_HEADER_SIZE,
+    FEATURE_DIM,
+    KEYPOINT_TOPIC,
+    SIGN_TEXT_TOPIC,
+    SIGNER_TAG,
+)
+from keypoint_buffer import KeypointBuffer
+from translator import Translator, build_translator
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("sign-agent")
+
+CONFIG = Config.from_env()
+
+# Build the translator once per worker process so any model loaded for an earlier
+# meeting stays warm across meetings. Construction is cheap; nothing loads until
+# translate()/warmup() is first called.
+TRANSLATOR: Translator = build_translator(CONFIG)
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _caption_watchers(room: rtc.Room) -> list[str]:
+    """Identities of participants who have their captions panel open.
+
+    Reuses the same ``captionsOpen`` metadata flag set by the frontend for
+    speech captions.  When the signer broadcasts ``signing-ctrl {action:start}``,
+    all clients set ``captionsOpen=true``, so they automatically appear here.
+    """
+    watchers: list[str] = []
+    for participant in room.remote_participants.values():
+        try:
+            meta = json.loads(participant.metadata or "{}")
+        except (json.JSONDecodeError, TypeError):
+            meta = {}
+        if meta.get("captionsOpen"):
+            watchers.append(participant.identity)
+    return watchers
+
+
+def _signer_user_id(identity: str) -> int | None:
+    """Participant identity == backend user id; None if non-numeric (e.g. an agent)."""
+    try:
+        return int(identity)
+    except (TypeError, ValueError):
+        return None
+
+
+def _decode_keypoint_batch(data: bytes) -> tuple[int, np.ndarray] | None:
+    """Parse the binary Float32Array batch from the wire.
+
+    Layout (little-endian float32):
+        [0]           = seq         (monotonic batch counter)
+        [1]           = frameCount  N
+        [2 .. 2+N*172) = N × FEATURE_DIM floats, row-major (172 = 86 kp × 2 coords)
+
+    Returns (seq, frames_array) where frames_array has shape (N, FEATURE_DIM),
+    or None on any parse error.
+    """
+    floats_count = len(data) // 4
+    if floats_count < BATCH_HEADER_SIZE + FEATURE_DIM:
+        logger.warning("keypoint batch too short: %d bytes", len(data))
+        return None
+
+    all_floats = np.frombuffer(data, dtype="<f4")   # little-endian float32
+    seq = int(all_floats[0])
+    n_frames = int(all_floats[1])
+    expected = BATCH_HEADER_SIZE + n_frames * FEATURE_DIM
+    if floats_count < expected:
+        logger.warning(
+            "keypoint batch truncated: header says %d frames but only %d floats present",
+            n_frames, floats_count,
+        )
+        return None
+
+    frames = all_floats[BATCH_HEADER_SIZE : expected].reshape(n_frames, FEATURE_DIM).copy()
+    return seq, frames
+
+
+async def _forward_sign_text(
+    room: rtc.Room,
+    signer_identity: str,
+    text: str,
+    seq: int,
+    is_final: bool,
+) -> None:
+    """Publish one sign-text result to all participants who have captions open.
+
+    The payload mirrors the ``CaptionDataMessage`` shape used by the caption agent
+    so ``useLiveCaptions`` can merge it into the same panel.  ``signerTag`` tells
+    the frontend to append ``[ArSL]`` to the signer's display name.
+    """
+    watchers = _caption_watchers(room)
+    if not watchers:
+        return
+
+    payload = json.dumps(
+        {
+            "id": uuid.uuid4().hex,
+            "text": text,
+            "speakerIdentity": signer_identity,
+            "signerTag": SIGNER_TAG,
+            "final": is_final,
+            "seq": seq,
+        }
+    ).encode("utf-8")
+
+    await room.local_participant.publish_data(
+        payload,
+        reliable=True,
+        destination_identities=watchers,
+        topic=SIGN_TEXT_TOPIC,
+    )
+    logger.debug(
+        "sign-text '%s' from %s → %d watcher(s)", text, signer_identity, len(watchers)
+    )
+
+
+# ── Per-signer worker ─────────────────────────────────────────────────────────
+
+async def _signer_worker(
+    ctx: JobContext,
+    identity: str,
+    buffer: KeypointBuffer,
+    translator: Translator,
+    callback: SignCallback,
+    new_batch_event: asyncio.Event,
+    stop_event: asyncio.Event,
+) -> None:
+    """Coroutine that drains one signer's KeypointBuffer and runs inference.
+
+    Single-in-flight rule: if a translation is already running for this signer,
+    the new window is dropped (counted in logs) rather than queued.  This keeps
+    the output fresh (always from the latest window) instead of falling behind.
+    """
+    in_flight = False
+    dropped_windows = 0
+    seq = 0
+
+    while not stop_event.is_set():
+        # Wait until a new batch arrives or the signer disconnects.
+        try:
+            await asyncio.wait_for(new_batch_event.wait(), timeout=1.0)
+        except asyncio.TimeoutError:
+            continue
+        new_batch_event.clear()
+
+        window = buffer.ready_window()
+        if window is None:
+            continue
+
+        if in_flight:
+            dropped_windows += 1
+            logger.debug(
+                "signer %s: dropping window (inference in flight) — total dropped: %d",
+                identity, dropped_windows,
+            )
+            continue
+
+        in_flight = True
+        seq += 1
+        current_seq = seq
+        current_window = window
+
+        async def _run_inference(w: np.ndarray, s: int) -> None:
+            nonlocal in_flight
+            try:
+                result = await asyncio.to_thread(translator.translate, w)
+                if result.text:
+                    await _forward_sign_text(
+                        ctx.room, identity, result.text, s, result.is_final
+                    )
+                    if result.is_final:
+                        callback.enqueue(_signer_user_id(identity), result.text)
+            except Exception:  # noqa: BLE001 — never crash the worker loop
+                logger.exception("sign inference failed for signer %s", identity)
+            finally:
+                in_flight = False
+
+        asyncio.create_task(_run_inference(current_window, current_seq))
+
+    logger.info(
+        "signer %s worker stopped (total dropped windows: %d)", identity, dropped_windows
+    )
+
+
+# ── Entrypoint ────────────────────────────────────────────────────────────────
+
+async def entrypoint(ctx: JobContext) -> None:
+    # No video/audio subscription — we only need data channel messages.
+    await ctx.connect(auto_subscribe=AutoSubscribe.SUBSCRIBE_NONE)
+    logger.info(
+        "sign-agent joined room %s (backend=%s)", ctx.room.name, CONFIG.sign_backend
+    )
+
+    callback = SignCallback(CONFIG, ctx.room.name)
+    callback.start()
+    ctx.add_shutdown_callback(callback.aclose)
+
+    translator = TRANSLATOR
+
+    # Per-signer state: buffer + asyncio coordination primitives + running task.
+    signer_buffers: dict[str, KeypointBuffer] = {}
+    signer_events: dict[str, asyncio.Event] = {}     # signals new batch to worker
+    signer_stops: dict[str, asyncio.Event] = {}      # signals worker to exit
+    signer_tasks: dict[str, asyncio.Task] = {}
+
+    def _get_or_create_signer(identity: str) -> tuple[KeypointBuffer, asyncio.Event]:
+        if identity not in signer_buffers:
+            buf = KeypointBuffer(CONFIG, signer_identity=identity)
+            new_batch = asyncio.Event()
+            stop = asyncio.Event()
+            signer_buffers[identity] = buf
+            signer_events[identity] = new_batch
+            signer_stops[identity] = stop
+            task = asyncio.create_task(
+                _signer_worker(ctx, identity, buf, translator, callback, new_batch, stop)
+            )
+            signer_tasks[identity] = task
+            logger.info("sign-agent: started worker for signer %s", identity)
+        return signer_buffers[identity], signer_events[identity]
+
+    def _teardown_signer(identity: str) -> None:
+        if identity in signer_stops:
+            signer_stops[identity].set()
+            signer_stops.pop(identity, None)
+        if identity in signer_tasks:
+            signer_tasks[identity].cancel()
+            signer_tasks.pop(identity, None)
+        signer_buffers.pop(identity, None)
+        signer_events.pop(identity, None)
+        logger.info("sign-agent: torn down signer %s", identity)
+
+    @ctx.room.on("data_received")
+    def on_data_received(
+        data: rtc.DataPacket,
+    ) -> None:
+        topic = data.topic
+        participant = data.participant
+
+        # Ignore the signing-ctrl broadcast — it is handled browser-side only.
+        if topic != KEYPOINT_TOPIC:
+            return
+        if participant is None:
+            return
+
+        identity = participant.identity
+        result = _decode_keypoint_batch(bytes(data.data))
+        if result is None:
+            return
+
+        _, frames = result
+        buf, new_batch_event = _get_or_create_signer(identity)
+        buf.push(frames)
+        new_batch_event.set()
+
+    @ctx.room.on("participant_disconnected")
+    def on_participant_disconnected(participant: rtc.RemoteParticipant) -> None:
+        _teardown_signer(participant.identity)
+
+    logger.info("sign-agent ready — listening for sign-keypoints")
+
+
+if __name__ == "__main__":
+    cli.run_app(
+        WorkerOptions(
+            entrypoint_fnc=entrypoint,
+            # agent_name left empty => automatic dispatch to every room.
+            # NOTE: hidden=False is required.  A hidden participant's published data
+            # is not delivered to other participants by the SFU relay to peers, so
+            # with hidden=True no browser would ever receive sign-text messages.
+            # (Same footgun documented in caption-agent/agent.py.)
+            permissions=WorkerPermissions(
+                can_publish=True,
+                can_subscribe=True,
+                can_publish_data=True,
+                can_update_metadata=False,
+                hidden=False,
+            ),
+            ws_url=CONFIG.livekit_url,
+            api_key=CONFIG.livekit_api_key,
+            api_secret=CONFIG.livekit_api_secret,
+        )
+    )

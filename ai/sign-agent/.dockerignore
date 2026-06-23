@@ -1,0 +1,11 @@
+# also the .dockerignore
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+tests/
+.env
+*.egg-info/
+dist/
+.pytest_cache/
