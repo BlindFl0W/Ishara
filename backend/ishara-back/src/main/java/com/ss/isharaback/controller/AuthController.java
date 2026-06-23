@@ -54,4 +54,11 @@ public class AuthController {
         UserResponse user = authService.getCurrentUser();
         return ResponseEntity.ok(ApiResponse.success(user));
     }
-}
+
+    @PostMapping("/oauth/google")
+    public ResponseEntity<ApiResponse<LoginResponse>> googleLogin(
+            @Valid @RequestBody GoogleLoginRequest request) {
+        LoginResponse response = authService.authenticateWithGoogle(request);
+        return ResponseEntity.ok(ApiResponse.success("Google login successful", response));
+    }
+}

@@ -17,4 +17,5 @@ public class UserProfileResponse {
     private String role;
     private String organization;
     private String avatarUrl;
+    private boolean hasPassword;
 }

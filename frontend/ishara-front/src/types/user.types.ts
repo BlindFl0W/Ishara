@@ -6,6 +6,7 @@ export interface UserProfileResponse {
   role?: string;
   organization?: string;
   avatarUrl?: string;
+  hasPassword: boolean;
 }
 
 export interface UserUpdateRequest {
@@ -20,4 +21,9 @@ export interface UserSummaryResponse {
   name: string;
   email: string;
   avatarUrl: string | null;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword?: string;
+  newPassword: string;
 }

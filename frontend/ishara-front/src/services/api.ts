@@ -41,7 +41,8 @@ class ApiClient {
         if (error.response?.status === 401) {
           // Skip for auth endpoints
           if (originalRequest?.url?.includes('/auth/login') ||
-            originalRequest?.url?.includes('/auth/register')) {
+            originalRequest?.url?.includes('/auth/register') ||
+            originalRequest?.url?.includes('/auth/oauth/google')) {
             return Promise.reject(error);
           }
 

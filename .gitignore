@@ -5,6 +5,7 @@
 .agent
 GEMINI.md
 graphify-out
+CLAUDE.md
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

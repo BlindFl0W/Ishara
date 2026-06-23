@@ -59,6 +59,7 @@ public class UserMapper {
                 .role(user.getRole())
                 .organization(user.getOrganization())
                 .avatarUrl(avatarUrl)
+                .hasPassword(user.getPasswordHash() != null)
                 .build();
     }
 

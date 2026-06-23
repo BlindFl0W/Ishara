@@ -3,13 +3,16 @@ package com.ss.isharaback.service;
 import com.ss.isharaback.dto.auth.LoginRequest;
 import com.ss.isharaback.dto.auth.LoginResponse;
 import com.ss.isharaback.dto.auth.RefreshTokenRequest;
+import com.ss.isharaback.dto.auth.GoogleLoginRequest;
 import com.ss.isharaback.dto.user.UserRegistrationRequest;
 import com.ss.isharaback.dto.user.UserResponse;
 import com.ss.isharaback.exception.InvalidCredentialsException;
 import com.ss.isharaback.exception.UnauthorizedException;
 import com.ss.isharaback.mapper.UserMapper;
 import com.ss.isharaback.model.User;
+import com.ss.isharaback.security.GoogleTokenVerifier;
 import com.ss.isharaback.security.JwtTokenProvider;
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +37,7 @@ public class AuthService {
     private final UserService userService;
     private final UserMapper userMapper;
     private final UserDetailsService userDetailsService;
+    private final GoogleTokenVerifier googleTokenVerifier;
 
     @Value("${jwt.expiration}")
     private Long jwtExpiration;
@@ -195,4 +199,32 @@ public class AuthService {
         String email = authentication.getName();
         return userService.getUserByEmail(email);
     }
-}
+    /**
+     * Authenticate via a verified Google ID token: find-or-create the user, then issue
+     * the same JWT LoginResponse as a normal login.
+     */
+    public LoginResponse authenticateWithGoogle(GoogleLoginRequest request) {
+        GoogleIdToken.Payload payload = googleTokenVerifier.verify(request.getIdToken());
+
+        String email = payload.getEmail();
+        String googleId = payload.getSubject();
+        String name = (String) payload.get("name");
+        String picture = (String) payload.get("picture");
+
+        User user = userService.findOrCreateGoogleUser(email, name, googleId, picture);
+
+        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
+        String accessToken = jwtTokenProvider.generateToken(userDetails);
+        String refreshToken = jwtTokenProvider.generateRefreshToken(user.getEmail());
+
+        log.info("User authenticated via Google: {}", email);
+
+        return LoginResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .tokenType("Bearer")
+                .expiresIn(jwtExpiration / 1000)
+                .user(userMapper.toResponse(user))
+                .build();
+    }
+}

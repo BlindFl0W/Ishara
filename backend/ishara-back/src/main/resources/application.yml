@@ -125,3 +125,13 @@ meeting:
 # Service-to-service auth for the caption agent's persistence callback (/internal/**)
 worker:
   secret: ${WORKER_SECRET:dev-worker-secret}
+
+# Google OAuth (Sign in with Google) — only the client id is needed (ID-token verification)
+google:
+  oauth:
+    client-id: ${GOOGLE_CLIENT_ID:}
+
+# Default language assigned to accounts created via Google (must exist in data.sql)
+app:
+  oauth:
+    default-language-code: EN

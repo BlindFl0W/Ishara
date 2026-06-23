@@ -9,6 +9,7 @@ import {useState} from "react";
 import {authService} from "../../services/auth.service.ts";
 import type {AxiosError} from "axios";
 import type {ErrorResponse} from "../../types/api.types.ts";
+import GoogleSignInButton from "../../components/GoogleSignInButton.tsx";
 
 const loginSchema = z.object({
   email: z.email("Please enter a valid email address"),
@@ -137,6 +138,11 @@ export default function Login() {
           )}
         </button>
       </form>
+
+      <div className={styles.divider}>or</div>
+      <div className={styles['google-btn-wrapper']}>
+        <GoogleSignInButton onError={setApiError} />
+      </div>
 
       <p className={styles['auth-footer']}>
         Don't have an account? 
