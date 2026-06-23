@@ -18,6 +18,8 @@ load_signbart_model(checkpoint_path)
     Returns (model, idx2gloss).
 """
 
+import os
+import json
 import logging
 
 import torch
@@ -120,7 +122,7 @@ def load_gloss2text_model(checkpoint_path: str):
 
 # ── SignBart loader ───────────────────────────────────────────────────────────
 
-def load_signbart_model(checkpoint_path: str):
+def load_signbart_model(checkpoint_path: str, vocab_path: str = None):
     """
     Load the SignBart ASL model from a rich checkpoint.
 
@@ -149,8 +151,59 @@ def load_signbart_model(checkpoint_path: str):
         )
         return None, None
 
-    cfg       = ckpt["cfg"]
-    label_map = ckpt["label_map"]   # gloss_string → class_index
+    # Check if the checkpoint is a rich checkpoint or raw state dict
+    if isinstance(ckpt, dict) and "cfg" in ckpt:
+        # Rich checkpoint format
+        cfg       = ckpt["cfg"]
+        label_map = ckpt["label_map"]
+        state_dict = ckpt["model_state_dict"]
+        idx2gloss = {v: k for k, v in label_map.items()}
+    else:
+        # Raw state dict format (like best_signbart_v2.pth / SIGNBART_ASL_MODEL.pth)
+        logger.info("SignBart checkpoint is a raw state dict. Loading default WLASL-300 configuration...")
+        
+        # Default WLASL-300 hyperparameters matching the training notebook
+        cfg = {
+            "K": 83,
+            "d_model": 128,
+            "ff_dim": 512,
+            "n_heads": 4,
+            "num_enc": 2,
+            "num_dec": 2,
+            "num_classes": 300,
+            "max_len": 128,
+            "dropout": 0.1
+        }
+        state_dict = ckpt
+
+        # Attempt to load vocab mapping from JSON
+        # Look in the specified vocab_path first, then same directory as checkpoint, etc.
+        vocab_paths = []
+        if vocab_path:
+            vocab_paths.append(vocab_path)
+        vocab_paths.extend([
+            os.path.join(os.path.dirname(checkpoint_path), "wlasl_300_vocab.json"),
+            os.path.join(os.path.dirname(os.path.dirname(checkpoint_path)), "wlasl_300_vocab.json"),
+            "/app/wlasl_300_vocab.json",
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "wlasl_300_vocab.json")
+        ])
+        
+        idx2gloss = None
+        for path in vocab_paths:
+            if os.path.exists(path):
+                try:
+                    with open(path, "r", encoding="utf-8") as f:
+                        vocab_data = json.load(f)
+                    # Convert keys to int (json keys are strings)
+                    idx2gloss = {int(k): v for k, v in vocab_data["idx2gloss"].items()}
+                    logger.info(f"Loaded ASL vocabulary mapping from {path}")
+                    break
+                except Exception as e:
+                    logger.warning(f"Failed to read vocab from {path}: {e}")
+
+        if idx2gloss is None:
+            logger.error("Could not find or load wlasl_300_vocab.json to map indices to words!")
+            return None, None
 
     model = SignBart(
         K=cfg.get("K", 83),
@@ -163,14 +216,12 @@ def load_signbart_model(checkpoint_path: str):
         max_len=cfg["max_len"],
         dropout=cfg["dropout"],
     )
-    model.load_state_dict(ckpt["model_state_dict"])
+    
+    model.load_state_dict(state_dict)
     model.to(SIGNBART_DEVICE)
     model.eval()
 
-    # Invert label_map: index → gloss string
-    idx2gloss = {v: k for k, v in label_map.items()}
-
-    best_val_acc = ckpt.get("best_val_acc", None)
+    best_val_acc = ckpt.get("best_val_acc", None) if isinstance(ckpt, dict) else None
     logger.info(
         f"SignBart loaded: {len(idx2gloss)} ASL classes"
         + (f" | Best Val Acc: {best_val_acc * 100:.2f}%" if best_val_acc is not None else "")

@@ -6,7 +6,7 @@ from celery.signals import worker_ready
 
 from celery_app import app
 from callback import post_callback, post_stage
-from config import MODEL_CHECKPOINT, GLOSS2TEXT_CHECKPOINT, SIGNBART_CHECKPOINT, MAX_VIDEO_FRAMES
+from config import MODEL_CHECKPOINT, GLOSS2TEXT_CHECKPOINT, SIGNBART_CHECKPOINT, SIGNBART_VOCAB, MAX_VIDEO_FRAMES
 from minio_client import download_video
 from model_loader import load_model, load_gloss2text_model, load_signbart_model
 from video_processor import extract_all_features
@@ -58,7 +58,7 @@ def load_models_on_startup(sender, **kwargs):
     # SignBart is optional: a failure here is logged but does NOT block job processing.
     try:
         logger.info("Loading SignBart model at worker startup...")
-        _signbart_model, _signbart_idx2gloss = load_signbart_model(SIGNBART_CHECKPOINT)
+        _signbart_model, _signbart_idx2gloss = load_signbart_model(SIGNBART_CHECKPOINT, SIGNBART_VOCAB)
         logger.info("SignBart model loaded successfully.")
     except Exception as exc:
         logger.warning(
@@ -114,40 +114,45 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
             logger.warning(f"Video too long for id={translationId}: {len(conformer_features)} > {MAX_VIDEO_FRAMES} frames")
             _fail(translationId, "The video is too long. Please upload a shorter clip.")
 
-        # Conformer → gloss string + blank ratio
-        post_stage(translationId, "RECOGNIZING")
-        gloss_string, blank_ratio = run_inference_on_chunk(conformer_features, _model, _idx2word)
-        logger.info(f"Conformer result: glosses='{gloss_string}' | blank_ratio={blank_ratio:.1%}")
+        source_lang = str(sourceLanguageCode).strip().upper()
+        if source_lang == "ARSL":
+            # Conformer → gloss string + blank ratio
+            post_stage(translationId, "RECOGNIZING")
+            gloss_string, blank_ratio = run_inference_on_chunk(conformer_features, _model, _idx2word)
+            logger.info(f"Conformer result: glosses='{gloss_string}' | blank_ratio={blank_ratio:.1%}")
 
-        # SignBart → ASL gloss (parallel recognizer, best-effort)
-        asl_gloss = ""
-        if _signbart_model is not None:
-            try:
-                asl_gloss = run_signbart_inference(signbart_keypoints, _signbart_model, _signbart_idx2gloss)
-                logger.info(f"SignBart result: '{asl_gloss}'")
-            except Exception as sb_exc:
-                logger.warning(f"SignBart inference failed for id={translationId} (non-fatal): {sb_exc}")
+            # Gloss string → natural text
+            post_stage(translationId, "TRANSLATING")
+            translated_text = translate_glosses(gloss_string, _g2t_model, _g_vocab, _t_vocab)
+            logger.info(f"Gloss-to-text result: '{translated_text}'")
+
+            glosses = gloss_string.split() if gloss_string else []
+        elif source_lang == "ASL":
+            if _signbart_model is None:
+                _fail(translationId, "ASL model (SignBart) is not loaded on this worker.")
+
+            # SignBart → ASL gloss
+            post_stage(translationId, "RECOGNIZING")
+            asl_gloss = run_signbart_inference(signbart_keypoints, _signbart_model, _signbart_idx2gloss)
+            logger.info(f"SignBart result: '{asl_gloss}'")
+
+            # For ASL, the gloss word itself is also the translated text
+            glosses = [asl_gloss] if asl_gloss else []
+            translated_text = asl_gloss
         else:
-            logger.debug(f"SignBart not loaded, skipping ASL recognition for id={translationId}")
-
-        # Gloss string → natural text
-        post_stage(translationId, "TRANSLATING")
-        translated_text = translate_glosses(gloss_string, _g2t_model, _g_vocab, _t_vocab)
-        logger.info(f"Gloss-to-text result: '{translated_text}'")
+            _fail(translationId, f"Unsupported source language code: {sourceLanguageCode}")
 
         processing_time_ms = int((time.time() - t_start) * 1000)
-        glosses = gloss_string.split() if gloss_string else []
 
         result = {
             "status": "COMPLETED",
             "translatedText": translated_text,
             "glosses": glosses,
-            "aslGlosses": [asl_gloss] if asl_gloss else [],
             "processingTimeMs": processing_time_ms,
             "errorMessage": None,
         }
 
-        logger.info(f"Inference complete for id={translationId}: glosses={glosses} | aslGloss='{asl_gloss}'")
+        logger.info(f"Inference complete for id={translationId}: source_lang={sourceLanguageCode} | glosses={glosses} | translatedText='{translated_text}'")
         post_callback(translationId, result)
 
     except (Reject, Retry):

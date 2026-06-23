@@ -40,7 +40,7 @@ ARG HF_REVISION=main
 ENV HF_REPO=A-m-r/GP_Ishara_models \
     HF_REVISION=${HF_REVISION} \
     ASSETS_DIR=/app/assets
-RUN python -c "from huggingface_hub import hf_hub_download; [hf_hub_download(repo_id='A-m-r/GP_Ishara_models', filename=f, revision='$HF_REVISION', local_dir='/app/assets') for f in ('video_upload/MODEL_CHECKPOINT.pt', 'video_upload/GLOSS2TEXT_CHECKPOINT.pt', 'video_upload/SIGNBART_ASL_MODEL.pth')]"
+RUN python -c "from huggingface_hub import hf_hub_download; [hf_hub_download(repo_id='A-m-r/GP_Ishara_models', filename=f, revision='$HF_REVISION', local_dir='/app/assets') for f in ('video_upload/MODEL_CHECKPOINT.pt', 'video_upload/GLOSS2TEXT_CHECKPOINT.pt', 'video_upload/SIGNBART_ASL.pth', 'video_upload/wlasl_300_vocab.json')]"
 
 # Use --pool=solo to avoid C++ thread/fork issues with MediaPipe and PyTorch.
 CMD ["celery", "-A", "celery_app", "worker", "--loglevel=info", "--pool=solo"]
