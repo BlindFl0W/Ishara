@@ -1,0 +1,16 @@
+# Ishara Real-Time Conformer Demo — Requirements
+# ================================================
+
+# Core ML
+torch>=2.0.0
+numpy>=1.24.0
+
+# Computer Vision & Pose Estimation
+opencv-python>=4.8.0
+mediapipe>=0.10.14
+
+# Arabic Text Rendering
+Pillow>=10.0.0
+arabic-reshaper>=3.0.0
+python-bidi>=0.6.0
+scipy>=1.10.0
