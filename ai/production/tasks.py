@@ -91,6 +91,7 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
         t_start = time.time()
 
         # Video → model-ready features (T, 172)
+        post_stage(translationId, "RECOGNIZING")
         features = extract_features(video_path)
 
         # Guard: reject overly long clips before the heavy models run.
@@ -99,7 +100,6 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
             _fail(translationId, "The video is too long. Please upload a shorter clip.")
 
         # Conformer → gloss string + blank ratio
-        post_stage(translationId, "RECOGNIZING")
         gloss_string, blank_ratio = run_inference_on_chunk(features, _model, _idx2word)
         logger.info(f"Conformer result: glosses='{gloss_string}' | blank_ratio={blank_ratio:.1%}")
 

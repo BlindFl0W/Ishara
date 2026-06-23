@@ -1,6 +1,7 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { translationService } from "../../services/translation.service";
 import type { TranslationResponse, TranslationStatus, HistoryParams, PageResponse } from "../../types/translation.types";
+import { useTranslationLive } from "../../contexts/TranslationLiveContext";
 import styles from "./History.module.css";
 import { useNavigate } from "react-router-dom";
 
@@ -36,17 +37,10 @@ export default function History() {
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
   const [currentPage, setCurrentPage] = useState(0);
 
-  // Action states
-  const [retryingIds, setRetryingIds] = useState<Set<number>>(new Set());
-  const [deletingId, setDeletingId] = useState<number | null>(null);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
-  const [copiedId, setCopiedId] = useState<number | null>(null);
-
-  // Polling for retried translations
-  const [pollingIds, setPollingIds] = useState<Set<number>>(new Set());
-  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
   const navigate = useNavigate();
+
+  // Live WS push channel — History sits inside HomeLayout's TranslationLiveProvider.
+  const { statusById } = useTranslationLive();
 
   const fetchHistory = useCallback(async () => {
     setIsLoading(true);
@@ -73,56 +67,11 @@ export default function History() {
     fetchHistory();
   }, [fetchHistory]);
 
-  // Poll retried translations every 3 seconds until they finish
-  useEffect(() => {
-    if (pollingIds.size === 0) {
-      if (pollingRef.current) {
-        clearInterval(pollingRef.current);
-        pollingRef.current = null;
-      }
-      return;
-    }
-
-    const poll = async () => {
-      const finishedIds: number[] = [];
-
-      for (const id of pollingIds) {
-        try {
-          const result = await translationService.getTranslation(id);
-          if (result.status === 'COMPLETED' || result.status === 'FAILED') {
-            finishedIds.push(id);
-            // Update the card in the list
-            setPageData(prev => {
-              if (!prev) return prev;
-              return {
-                ...prev,
-                content: prev.content.map(t => t.translationId === id ? result : t),
-              };
-            });
-          }
-        } catch {
-          // Silently ignore polling errors
-        }
-      }
-
-      if (finishedIds.length > 0) {
-        setPollingIds(prev => {
-          const next = new Set(prev);
-          finishedIds.forEach(id => next.delete(id));
-          return next;
-        });
-      }
-    };
-
-    pollingRef.current = setInterval(poll, 3000);
-
-    return () => {
-      if (pollingRef.current) {
-        clearInterval(pollingRef.current);
-        pollingRef.current = null;
-      }
-    };
-  }, [pollingIds]);
+  // Action states
+  const [retryingIds, setRetryingIds] = useState<Set<number>>(new Set());
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const toggleExpand = (id: number) => {
     setExpandedId(prev => prev === id ? null : id);
@@ -140,8 +89,7 @@ export default function History() {
           content: prev.content.map(t => t.translationId === id ? updated : t),
         };
       });
-      // Start polling for this translation
-      setPollingIds(prev => new Set(prev).add(id));
+      // No setPollingIds — the live WS push channel handles subsequent status updates.
     } catch {
       setError("Failed to retry translation.");
     } finally {
@@ -202,7 +150,8 @@ export default function History() {
     setCurrentPage(0);
   };
 
-  const translations = pageData?.content ?? [];
+  // Overlay live WS pushes onto the fetched page so statuses update in-place.
+  const translations = (pageData?.content ?? []).map(t => statusById[t.translationId] ?? t);
 
   if (isLoading && !pageData) {
     return <div className={styles.loading}><div className={styles.spinner} /></div>;

@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Handles the create/write path for video translations.
  * <p>
- * Responsibilities: {@code initUpload}, {@code commitUpload}, {@code reconcileFromStorageEvent},
+ * Responsibilities: {@code initUpload}, {@code commitUpload}, {@code reconcilePendingUpload},
  * and the private {@code queuePendingTranslation} helper. All other concerns are delegated to
  * focused collaborators.
  */
@@ -101,40 +101,47 @@ public class TranslationUploadService {
     public TranslationResponse commitUpload(Long translationId, String userEmail) {
         VideoTranslation translation = accessGuard.loadOwned(translationId, userEmail);
 
-        if (translation.getStatus() != TranslationStatus.PENDING) {
-            throw new IllegalStateException("Upload already committed or not in a committable state");
+        switch (translation.getStatus()) {
+            case PENDING -> queuePendingTranslation(translation);
+            case QUEUED  -> log.info("Commit no-op — already QUEUED (recovery sweep won the race): id={}", translationId);
+            default      -> throw new IllegalStateException("Upload already processed or not in a committable state");
         }
-
-        queuePendingTranslation(translation);
         log.info("Upload committed: id={}, user={}", translationId, userEmail);
 
         return mapper.toResponse(translation);
     }
 
     /**
-     * Storage-event backstop (pairs with the presigned direct upload). When MinIO reports an object
-     * was created but the client never called commit (e.g. the tab closed after the PUT), this
-     * finds the matching still-PENDING row and queues it — so an abandoned commit doesn't strand the
-     * translation until the timeout sweeper fails it. Idempotent: only acts on PENDING rows.
+     * Recovery backstop for an abandoned commit. Called by {@link TranslationTimeoutSweeper} for
+     * PENDING rows old enough that a normal {@code /commit} would already have happened (the tab was
+     * closed after the PUT). If the object is actually in storage it is queued; otherwise the row is
+     * left PENDING for the timeout sweep to fail.
+     * <p>
+     * This runs on a periodic schedule rather than a real-time MinIO event, so it only ever touches
+     * rows the happy path has finished with — there is no race with {@code /commit} (and the atomic
+     * claim in {@link #queuePendingTranslation} guards the rare slow-upload overlap anyway).
      */
     @Transactional
-    public void reconcileFromStorageEvent(String objectKey) {
-        translationRepository.findByVideoPathAndStatus(objectKey, TranslationStatus.PENDING)
+    public void reconcilePendingUpload(Long id) {
+        translationRepository.findById(id)
+                .filter(t -> t.getStatus() == TranslationStatus.PENDING)
                 .ifPresent(translation -> {
                     try {
                         queuePendingTranslation(translation);
-                        log.info("Reconciled abandoned upload via storage event: id={}, key={}",
-                                translation.getId(), objectKey);
+                        log.info("Recovered abandoned upload via sweep: id={}", id);
                     } catch (InvalidFileException e) {
-                        // Object not ready/invalid — leave PENDING; the sweeper handles it if it never commits.
-                        log.warn("Storage-event reconcile skipped for key={}: {}", objectKey, e.getMessage());
+                        // Object not in storage yet — leave PENDING; the timeout sweep fails it if it never lands.
+                        log.debug("Recovery skipped for id={}: {}", id, e.getMessage());
                     }
                 });
     }
 
     /**
-     * Verifies the stored object, flips the row to QUEUED, and enqueues the job after commit.
-     * Shared by the client commit path and the storage-event backstop.
+     * Verifies the stored object then atomically claims the row (PENDING→QUEUED) and enqueues the job
+     * after commit. Shared by the client commit path and the recovery sweep.
+     *
+     * <p>The PENDING→QUEUED flip is a compare-and-set ({@link VideoTranslationRepository#markQueuedIfPending}),
+     * so if two paths ever race only one wins the claim and enqueues — the loser is a no-op.
      */
     private void queuePendingTranslation(VideoTranslation translation) {
         StoredObject object = minioStorageService.statObject(translation.getVideoPath())
@@ -142,8 +149,14 @@ public class TranslationUploadService {
                         "Uploaded video not found in storage — the upload may not have completed"));
         uploadValidator.validateStoredObject(object);
 
+        int claimed = translationRepository.markQueuedIfPending(translation.getId());
+        // Reflect the committed state on the managed entity (for the commit response / job message)
+        // whether we won the claim — the row is QUEUED either way.
         translation.setStatus(TranslationStatus.QUEUED);
-        translationRepository.save(translation);
+        if (claimed == 0) {
+            log.info("Skip enqueue — already queued by another path: id={}", translation.getId());
+            return;
+        }
         jobPublisher.enqueueAfterCommit(translation);
     }
 }
