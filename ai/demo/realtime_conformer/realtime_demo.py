@@ -56,6 +56,12 @@ DEFAULT_CHECKPOINT = os.path.join(
     "checkpoints_pose_challenge", "epoch_0677.pt",
 )
 
+FALLBACK_CHECKPOINT = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "..", "assets", "signlanguageconformer.pt"
+)
+
+
 GESTURE_RECOGNIZER_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "..", "..", "models", "gesture_recognizer.task"
@@ -509,12 +515,20 @@ def main():
     TARGET_W, TARGET_H = 960, 720   # display window target (aspect preserved)
     # ══════════════════════════════════════════════════════════════
 
-    if not os.path.isfile(DEFAULT_CHECKPOINT):
-        print(f"Error: Checkpoint not found at {DEFAULT_CHECKPOINT}")
-        sys.exit(1)
+    checkpoint_path = DEFAULT_CHECKPOINT
+    if not os.path.isfile(checkpoint_path):
+        print(f"Warning: Primary checkpoint not found at {DEFAULT_CHECKPOINT}")
+        if os.path.isfile(FALLBACK_CHECKPOINT):
+            print(f"Using fallback checkpoint: {FALLBACK_CHECKPOINT}")
+            checkpoint_path = FALLBACK_CHECKPOINT
+        else:
+            print("Error: Neither primary nor fallback checkpoint found.")
+            print(f"Primary tried: {DEFAULT_CHECKPOINT}")
+            print(f"Fallback tried: {FALLBACK_CHECKPOINT}")
+            sys.exit(1)
 
     print("Loading model...")
-    model, idx2word = load_model(DEFAULT_CHECKPOINT)
+    model, idx2word = load_model(checkpoint_path)
 
     print(f"\nOpening camera {CAMERA_SOURCE}...")
     cap = cv2.VideoCapture(CAMERA_SOURCE)
