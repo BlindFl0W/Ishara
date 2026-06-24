@@ -109,7 +109,7 @@ class MockTranslator:
 class ConformerTranslator:
     """Real Isharah-1000 Conformer (sign→gloss) + Gloss→Text Transformer.
 
-    Behaviour (see docs/REALTIME_SIGN_MODEL_PLAN.md):
+    Behaviour (see docs/REALTIME_SIGN_MODEL.md):
 
     * **KD-1/KD-7** — checkpoints are provisioned download-if-missing from the
       *public* HF repo via ``provision.ensure_local`` (no token), then loaded once.

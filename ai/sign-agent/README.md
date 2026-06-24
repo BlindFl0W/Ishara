@@ -150,14 +150,22 @@ sign-agent:
 
 ---
 
-## Next slice — real model
+## Real model (`SIGN_BACKEND=model`)
 
-Swap `MockTranslator` for the real Isharah-1000 Conformer behind the
-`Translator` protocol:
+The real Isharah-1000 Conformer (sign→gloss) + Gloss→Text Transformer is
+implemented behind the `Translator` protocol as `ConformerTranslator`. Checkpoints
+are provisioned download-if-missing from the public HF repo `A-m-r/GP_Ishara_models`
+(`video_upload/`) at agent startup, then loaded per worker subprocess. See
+[`docs/REALTIME_SIGN_MODEL.md`](../../docs/REALTIME_SIGN_MODEL.md) for the full
+write-up (provisioning, gating/debounce, full-pipeline logging, config).
 
-1. Add `torch` to `requirements-model.txt`.
-2. Implement `ConformerTranslator` in `translator.py` loading `epoch_0677.pt`.
-3. Set `SIGN_BACKEND=model` in the environment.
-4. For the frontend: replace `_buildMockFrame()` in `useSignKeypointPublisher.ts`
-   with real MediaPipe Holistic output at 24 FPS with body-centric normalisation
-   matching `normalise_sequence()` in `test_video_inference.py`.
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-model.txt
+# set SIGN_BACKEND=model in .env, then:
+.venv\Scripts\python.exe agent.py dev
+```
+
+**Remaining for end-to-end real output:** the frontend still publishes mock
+keypoints — replace `_buildMockFrame()` in `useSignKeypointPublisher.ts` with real
+MediaPipe Holistic at 24 FPS + body-centric normalisation matching
+`normalise_sequence()` in `test_video_inference.py`.
