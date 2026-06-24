@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { translationService } from "../../services/translation.service";
 import type { TranslationResponse, TranslationStatus, HistoryParams, PageResponse } from "../../types/translation.types";
 import { useTranslationLive } from "../../contexts/TranslationLiveContext";
+import { TranslationActions } from "../../components/TranslationActions";
 import styles from "./History.module.css";
 import { useNavigate } from "react-router-dom";
 
@@ -71,7 +72,6 @@ export default function History() {
   const [retryingIds, setRetryingIds] = useState<Set<number>>(new Set());
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
-  const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const toggleExpand = (id: number) => {
     setExpandedId(prev => prev === id ? null : id);
@@ -122,21 +122,6 @@ export default function History() {
     } finally {
       setDeletingId(null);
     }
-  };
-
-  const handleCopy = async (text: string, id: number) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
-    }
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
   };
 
   // --- Filter/Sort handlers ---
@@ -217,7 +202,6 @@ export default function History() {
               const isExpanded = expandedId === t.translationId;
               const isRetrying = retryingIds.has(t.translationId);
               const isDeleting = deletingId === t.translationId;
-              const isCopied = copiedId === t.translationId;
 
               return (
                 <article
@@ -265,32 +249,15 @@ export default function History() {
                       {t.status === 'COMPLETED' && (
                         <>
                           <div className={styles['body-header']}>
-                            <button
-                              className={styles['copy-btn']}
-                              onClick={() => handleCopy(t.translatedText ?? '', t.translationId)}
-                            >
-                              {isCopied ? (
-                                <>
-                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <polyline points="20 6 9 17 4 12"></polyline>
-                                  </svg>
-                                  Copied!
-                                </>
-                              ) : (
-                                <>
-                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                                  </svg>
-                                  Copy
-                                </>
-                              )}
-                            </button>
+                            <TranslationActions text={t.translatedText ?? ''} languageCode={t.targetLanguageCode} />
                           </div>
                           <p className={styles['result-text']}>{t.translatedText}</p>
                           {t.sourceText && t.sourceText !== t.translatedText && (
                             <div className={styles['source-text-block']}>
-                              <h4 className={styles['source-text-title']}>Original (Arabic)</h4>
+                              <div className={styles['body-header']}>
+                                <h4 className={styles['source-text-title']}>Original (Arabic)</h4>
+                                <TranslationActions text={t.sourceText} languageCode={t.sourceLanguageCode ?? 'ar'} />
+                              </div>
                               <p className={styles['source-text']}>{t.sourceText}</p>
                             </div>
                           )}

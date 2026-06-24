@@ -73,4 +73,9 @@ export const translationService = {
   deleteTranslation: async (id: number): Promise<void> => {
     await apiClient.delete<void>(`/translations/${id}`);
   },
+
+  synthesizeSpeech: async (text: string, languageCode: string): Promise<string> => {
+    const response = await apiClient.post<string>('/translations/tts', { text, languageCode });
+    return response.data;
+  },
 };

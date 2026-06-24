@@ -167,3 +167,8 @@ app:
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:*}
 
+# Google Cloud APIs (Translation, TTS)
+google:
+  cloud:
+    api-key: ${GOOGLE_TRANSLATE_API_KEY:}
+

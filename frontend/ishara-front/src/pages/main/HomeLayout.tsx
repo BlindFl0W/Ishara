@@ -2,7 +2,7 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from './sidebar/Sidebar.tsx';
 import styles from './Home.module.css';
 import { TranslationLiveProvider, useTranslationLive } from '../../contexts/TranslationLiveContext.tsx';
-import TranslationToast from '../../components/toast/TranslationToast.tsx';
+import TranslationToast from '../../styles/TranslationToast.tsx';
 
 /** Renders the translation toast feed from the live context (must be a child of the provider). */
 function TranslationToastHost() {
