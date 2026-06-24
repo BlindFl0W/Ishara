@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { Link, Outlet } from 'react-router-dom';
 import styles from './Upload.module.css';
 import FormInput from '../../components/FormInput';
+import SearchableSelect from '../../components/SearchableSelect';
 import { useLanguages } from '../../contexts/LanguageContext';
 import { authService } from '../../services/auth.service';
 import { useUploadQueue } from './hooks/useUploadQueue';
@@ -40,7 +41,7 @@ export default function Upload() {
 
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const { register, handleSubmit, reset: resetForm } = useForm<UploadFormData>({
+  const { register, handleSubmit, reset: resetForm, control } = useForm<UploadFormData>({
     defaultValues: { signLanguage: '', outputLanguage: '', videoTitle: '' },
   });
 
@@ -101,19 +102,35 @@ export default function Upload() {
               placeholder="Give your video a name..."
               registration={register('videoTitle')}
             />
-            <FormInput
-              id="sign-language"
-              label="Sign language"
-              type="select"
-              options={langsLoading ? [] : signLanguageOptions}
-              registration={register('signLanguage')}
+            <Controller
+              name="signLanguage"
+              control={control}
+              render={({ field: { value, onChange, onBlur } }) => (
+                <SearchableSelect
+                  id="sign-language"
+                  label="Sign language"
+                  options={langsLoading ? [] : signLanguageOptions}
+                  value={value}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  disabled={langsLoading}
+                />
+              )}
             />
-            <FormInput
-              id="output-language"
-              label="Output Language"
-              type="select"
-              options={langsLoading ? [] : outputLanguageOptions}
-              registration={register('outputLanguage')}
+            <Controller
+              name="outputLanguage"
+              control={control}
+              render={({ field: { value, onChange, onBlur } }) => (
+                <SearchableSelect
+                  id="output-language"
+                  label="Output Language"
+                  options={langsLoading ? [] : outputLanguageOptions}
+                  value={value}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  disabled={langsLoading}
+                />
+              )}
             />
 
             <div className={styles['form-actions']}>
