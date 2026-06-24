@@ -38,7 +38,7 @@ public class UserService {
     /**
      * Register a new user
      */
-    public UserResponse register(UserRegistrationRequest request) {
+    public User register(UserRegistrationRequest request) {
         log.info("Registering new user with email: {}", request.getEmail());
 
         // Check if email already exists
@@ -61,7 +61,7 @@ public class UserService {
         user = setPreferredLanguages(user, request);
 
         log.info("User registered successfully with ID: {}", user.getId());
-        return userMapper.toResponse(user);
+        return userRepository.save(user);
     }
 
     /**
@@ -220,6 +220,7 @@ public class UserService {
                                 if (existing.getGoogleId() == null) {
                                     existing.setGoogleId(googleId);
                                 }
+                                existing.setEmailVerified(true);
                                 return existing;
                             }))
                     .orElseGet(() -> createGoogleUser(email, name, googleId));
@@ -259,6 +260,7 @@ public class UserService {
                 .name(displayName)
                 .googleId(googleId)
                 .passwordHash(null)
+                .emailVerified(true)
                 .preferredCaptionLanguage(defaultLanguage)
                 .preferredSpokenLanguage(defaultLanguage)
                 .build();

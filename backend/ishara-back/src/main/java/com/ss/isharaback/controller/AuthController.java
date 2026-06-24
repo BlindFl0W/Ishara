@@ -19,12 +19,27 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<LoginResponse>> register(
+    public ResponseEntity<ApiResponse<RegistrationResponse>> register(
             @Valid @RequestBody UserRegistrationRequest request) {
-        LoginResponse response = authService.register(request);
+        RegistrationResponse response = authService.register(request);
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(ApiResponse.success("User registered successfully", response));
+                .body(ApiResponse.success("User registered successfully. Verification required.", response));
+    }
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<ApiResponse<LoginResponse>> verifyEmail(
+            @Valid @RequestBody VerifyEmailRequest request) {
+        LoginResponse response = authService.verifyEmail(request);
+        return ResponseEntity.ok(ApiResponse.success("Email verified successfully", response));
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<ApiResponse<ResendVerificationResponse>> resendVerification(
+            @Valid @RequestBody ResendVerificationRequest request) {
+        ResendVerificationResponse response = authService.resendVerification(request);
+        return ResponseEntity.ok(ApiResponse.success(
+                "Verification code sent if account exists and is unverified", response));
     }
 
     @PostMapping("/login")

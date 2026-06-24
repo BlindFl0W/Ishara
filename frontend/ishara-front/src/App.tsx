@@ -4,6 +4,7 @@ import Landing from './pages/landing/Landing'
 import Login from './pages/auth/Login.tsx'
 import Register from './pages/auth/Register.tsx'
 import ForgotPassword from './pages/auth/ForgotPassword.tsx'
+import VerifyEmail from './pages/auth/VerifyEmail.tsx'
 import HomeLayout from './pages/main/HomeLayout.tsx'
 import JoinMeeting from './pages/JoinMeeting/JoinMeeting.tsx';
 import MeetingRoom from './pages/MeetingRoom/MeetingRoom.tsx';
@@ -33,6 +34,7 @@ function App() {
       <Route path='/login' element={<Login />} />
       <Route path='/register' element={<Register />} />
       <Route path='/forgot-password' element={<ForgotPassword />} />
+      <Route path='/verify-email' element={<VerifyEmail />} />
 
       {/* Protected routes */}
       <Route element={<ProtectedRoute />}>

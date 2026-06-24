@@ -1,14 +1,21 @@
 import { apiClient } from './api';
-import type {RegisterRequest, LoginRequest, AuthResponse, User} from '../types/auth.types';
+import type {RegisterRequest, LoginRequest, AuthResponse, User, RegistrationResponse, ResendVerificationResponse, VerifyEmailRequest} from '../types/auth.types';
 
 export const authService = {
-  register: async (data: RegisterRequest): Promise<AuthResponse> => {
-    const response = await apiClient.post<AuthResponse>('/auth/register', data);
+  register: async (data: RegisterRequest): Promise<RegistrationResponse> => {
+    const response = await apiClient.post<RegistrationResponse>('/auth/register', data);
+    return response.data;
+  },
 
-    // Store tokens
+  verifyEmail: async (data: VerifyEmailRequest): Promise<AuthResponse> => {
+    const response = await apiClient.post<AuthResponse>('/auth/verify-email', data);
     localStorage.setItem('accessToken', response.data.accessToken);
     localStorage.setItem('refreshToken', response.data.refreshToken);
+    return response.data;
+  },
 
+  resendVerification: async (email: string): Promise<ResendVerificationResponse> => {
+    const response = await apiClient.post<ResendVerificationResponse>('/auth/resend-verification', { email });
     return response.data;
   },
 

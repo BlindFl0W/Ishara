@@ -54,6 +54,11 @@ export default function Login() {
     } catch (error) {
       const axiosError = error as AxiosError<ErrorResponse>;
 
+      if (axiosError.response?.status === 403) {
+        navigate(`/verify-email?email=${encodeURIComponent(data.email)}`);
+        return;
+      }
+
       if (axiosError.response?.data) {
         const errorData = axiosError.response.data;
 

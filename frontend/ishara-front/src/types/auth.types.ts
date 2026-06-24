@@ -42,3 +42,18 @@ export interface AuthResponse {
   expiresIn: number;
   user: User;
 }
+
+export interface VerifyEmailRequest {
+  email: string;
+  code: string;
+}
+
+export interface RegistrationResponse {
+  email: string;
+  verificationRequired: boolean;
+  resendInSeconds: number;
+}
+
+export interface ResendVerificationResponse {
+  resendInSeconds: number;
+}

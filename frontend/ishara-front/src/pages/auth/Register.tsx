@@ -76,7 +76,8 @@ export default function Register() {
       const response = await authService.register(registerData);
       console.log("Registration successful:", response);
       localStorage.setItem('fontSize', data.fontSize);
-      navigate('/home');
+      localStorage.setItem('otpResendAt:' + data.email, String(Date.now() + (response.resendInSeconds ?? 60) * 1000));
+      navigate(`/verify-email?email=${encodeURIComponent(data.email)}`);
 
     } catch (error) {
       const axiosError = error as AxiosError<ErrorResponse>;
