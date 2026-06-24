@@ -21,6 +21,7 @@ import {
 } from "livekit-client";
 import { useSignKeypointPublisher } from "./hooks/useSignKeypointPublisher";
 import { useMediaPipeHolistic } from "./hooks/useMediaPipeHolistic";
+import { useSignSegmentControl } from "./hooks/useSignSegmentControl";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import styles from "./MeetingRoom.module.css";
 
@@ -468,8 +469,12 @@ function MeetingRoomInner({
   // Mount MediaPipe Holistic processor eagerly to load scripts from CDN
   const { rawKpRef, frameQueueRef, isReady: isMediaPipeReady } = useMediaPipeHolistic(cameraTrack);
 
-  // Mount the real keypoint publisher — emits only while isSigningActive=true.
-  useSignKeypointPublisher(isSigningActive, cameraTrack, rawKpRef, frameQueueRef);
+  // Manual SPACE-key segmentation control (inert unless VITE_SIGN_SEGMENTATION=manual).
+  const { recordingRef: segmentRecordingRef } = useSignSegmentControl(isSigningActive);
+
+  // Mount the real keypoint publisher — emits while isSigningActive (continuous mode)
+  // or only while a SPACE-key utterance is recording (manual mode).
+  useSignKeypointPublisher(isSigningActive, cameraTrack, rawKpRef, frameQueueRef, segmentRecordingRef);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [signLanguageCode, setSignLanguageCode] = useState(initialSignLanguageCode ?? "");
   const [captionLanguageCode, setCaptionLanguageCode] = useState(initialCaptionLanguageCode ?? "");

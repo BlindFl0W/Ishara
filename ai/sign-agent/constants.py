@@ -8,6 +8,7 @@
 KEYPOINT_TOPIC     = "sign-keypoints"   # client → agent  (lossy binary Float32Array batches)
 SIGN_TEXT_TOPIC    = "sign-text"        # agent → watchers (reliable JSON, merged into captions panel)
 SIGNING_CTRL_TOPIC = "signing-ctrl"     # client → all clients (reliable JSON, browser-only broadcast)
+SIGN_SEGMENT_TOPIC = "sign-segment"     # client → agent  (reliable JSON, utterance boundaries)
 
 # ── Keypoint / feature layout ─────────────────────────────────────────────────
 #
@@ -61,7 +62,7 @@ BATCH_HEADER_SIZE = 2       # header floats before frame data begins
 #
 TARGET_FPS     = 24         # camera / extraction frame rate (matches training pipeline)
 WINDOW_SECONDS = 5.0        # model input window length   → 5.0 × 24 = 120 frames
-STRIDE_SECONDS = 1.0        # window emission cadence     → 0.1 × 24 ≈ 2–3 frames/stride
+STRIDE_SECONDS = 1.0        # window emission cadence     → 1.0 × 24 = 24 frames/stride
 
 # Convenience: pre-computed frame counts at TARGET_FPS
 WINDOW_FRAMES = int(TARGET_FPS * WINDOW_SECONDS)   # 120
@@ -69,6 +70,16 @@ STRIDE_FRAMES = max(1, int(TARGET_FPS * STRIDE_SECONDS))  # 2
 
 # Default config assumed_fps (mirrors TARGET_FPS; override via SIGN_ASSUMED_FPS env var)
 ASSUMED_FPS = TARGET_FPS   # 24
+
+# ── Manual (SPACE-key) segmentation ──────────────────────────────────────────
+#
+# These constants are shared by the server (agent.py, keypoint_buffer.py) and
+# the frontend (useSignSegmentControl.ts). Do NOT change without updating both.
+#
+SEGMENT_ACTION_START = "start"  # payload action value — opens an utterance
+SEGMENT_ACTION_END   = "end"    # payload action value — closes an utterance
+MIN_SEGMENT_FRAMES   = 4        # skip inference on shorter utterances (matches demo n<4)
+MAX_SEGMENT_SECONDS  = 20.0     # hard cap on one accumulated utterance (drop-oldest beyond)
 
 # ── Result payload keys (sign-text JSON) ──────────────────────────────────────
 # { "id": "<hex>", "text": "<gloss>", "speakerIdentity": "<userId>",

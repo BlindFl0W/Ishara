@@ -19,6 +19,10 @@ from constants import (
     BATCH_HEADER_SIZE,
     FEATURE_DIM,
     KEYPOINT_TOPIC,
+    MIN_SEGMENT_FRAMES,
+    SEGMENT_ACTION_END,
+    SEGMENT_ACTION_START,
+    SIGN_SEGMENT_TOPIC,
     SIGN_TEXT_TOPIC,
     SIGNER_TAG,
 )
@@ -151,28 +155,44 @@ async def _signer_worker(
     callback: SignCallback,
     new_batch_event: asyncio.Event,
     stop_event: asyncio.Event,
+    manual: bool = False,
 ) -> None:
     """Coroutine that drains one signer's KeypointBuffer and runs inference.
 
     Single-in-flight rule: if a translation is already running for this signer,
     the new window is dropped (counted in logs) rather than queued.  This keeps
     the output fresh (always from the latest window) instead of falling behind.
+
+    In **manual** mode the trigger is an utterance ``end`` marker: the worker takes
+    the whole accumulated segment (``take_segment``) and runs one finalizing
+    inference (``is_segment=True``) instead of the stride-based sliding window.
     """
     in_flight = False
     dropped_windows = 0
     seq = 0
 
     while not stop_event.is_set():
-        # Wait until a new batch arrives or the signer disconnects.
+        # Wait until a new batch / segment-end arrives or the signer disconnects.
         try:
             await asyncio.wait_for(new_batch_event.wait(), timeout=1.0)
         except asyncio.TimeoutError:
             continue
         new_batch_event.clear()
 
-        window = buffer.ready_window()
-        if window is None:
-            continue
+        if manual:
+            window = buffer.take_segment()
+            if window is None:
+                continue
+            if window.shape[0] < MIN_SEGMENT_FRAMES:
+                logger.info(
+                    "signer %s: segment too short (%d < %d frames) — skipping inference",
+                    identity, window.shape[0], MIN_SEGMENT_FRAMES,
+                )
+                continue
+        else:
+            window = buffer.ready_window()
+            if window is None:
+                continue
 
         if in_flight:
             dropped_windows += 1
@@ -187,10 +207,10 @@ async def _signer_worker(
         current_seq = seq
         current_window = window
 
-        async def _run_inference(w: np.ndarray, s: int) -> None:
+        async def _run_inference(w: np.ndarray, s: int, is_seg: bool) -> None:
             nonlocal in_flight
             try:
-                result = await asyncio.to_thread(translator.translate, w)
+                result = await asyncio.to_thread(translator.translate, w, is_seg)
                 if result.text:
                     await _forward_sign_text(
                         ctx.room, identity, result.text, s, result.is_final
@@ -202,7 +222,7 @@ async def _signer_worker(
             finally:
                 in_flight = False
 
-        asyncio.create_task(_run_inference(current_window, current_seq))
+        asyncio.create_task(_run_inference(current_window, current_seq, manual))
 
     logger.info(
         "signer %s worker stopped (total dropped windows: %d)", identity, dropped_windows
@@ -239,7 +259,10 @@ async def entrypoint(ctx: JobContext) -> None:
             signer_events[identity] = new_batch
             signer_stops[identity] = stop
             task = asyncio.create_task(
-                _signer_worker(ctx, identity, buf, translator, callback, new_batch, stop)
+                _signer_worker(
+                    ctx, identity, buf, translator, callback, new_batch, stop,
+                    manual=CONFIG.sign_segmentation == "manual",
+                )
             )
             signer_tasks[identity] = task
             logger.info("sign-agent: started worker for signer %s", identity)
@@ -262,11 +285,28 @@ async def entrypoint(ctx: JobContext) -> None:
     ) -> None:
         topic = data.topic
         participant = data.participant
-
-        # Ignore the signing-ctrl broadcast — it is handled browser-side only.
-        if topic != KEYPOINT_TOPIC:
-            return
         if participant is None:
+            return
+
+        # Utterance boundaries (manual SPACE-key segmentation) — reliable JSON.
+        # Open/close the signer's segment so only in-segment frames accumulate.
+        if topic == SIGN_SEGMENT_TOPIC:
+            try:
+                msg = json.loads(bytes(data.data))
+            except (json.JSONDecodeError, TypeError, ValueError):
+                return
+            buf, new_batch_event = _get_or_create_signer(participant.identity)
+            action = msg.get("action")
+            if action == SEGMENT_ACTION_START:
+                buf.mark_segment_start()
+            elif action == SEGMENT_ACTION_END:
+                buf.mark_segment_end()
+                new_batch_event.set()   # wake the worker to run inference now
+            return
+
+        # Keypoint batches (lossy binary) — the only other topic we consume.
+        # The signing-ctrl broadcast is handled browser-side only and ignored here.
+        if topic != KEYPOINT_TOPIC:
             return
 
         identity = participant.identity

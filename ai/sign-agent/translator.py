@@ -36,7 +36,7 @@ class SignResult:
 
 
 class Translator(Protocol):
-    def translate(self, window: np.ndarray) -> SignResult:
+    def translate(self, window: np.ndarray, is_segment: bool = False) -> SignResult:
         """Translate one window of keypoints (shape: T × 172) into a SignResult.
 
         The window contains body-centric-normalised (x, y) coordinates,
@@ -45,6 +45,10 @@ class Translator(Protocol):
           rows 21-41   left hand  (21 landmarks)
           rows 42-60   lips       (19 landmarks)
           rows 61-85   body pose  (25 landmarks)
+
+        ``is_segment`` marks the window as one complete SPACE-key utterance (manual
+        segmentation), so implementations should finalize immediately rather than
+        running cross-window stability debounce.
         """
         ...
 
@@ -73,7 +77,8 @@ class MockTranslator:
         self._delay = delay_seconds
         self._rng = random.Random()
 
-    def translate(self, window: np.ndarray) -> SignResult:
+    def translate(self, window: np.ndarray, is_segment: bool = False) -> SignResult:
+        # is_segment is irrelevant to the mock — it always returns a final gloss.
         T, D = window.shape
         assert D == FEATURE_DIM, (
             f"MockTranslator: expected window width {FEATURE_DIM}, got {D}. "
@@ -176,7 +181,7 @@ class ConformerTranslator:
         if self._g2t is None:
             logger.warning("Gloss→Text model unavailable; full-pipeline logging disabled")
 
-    def translate(self, window: np.ndarray) -> SignResult:
+    def translate(self, window: np.ndarray, is_segment: bool = False) -> SignResult:
         from conformer_model import run_inference_on_chunk
 
         with self._lock:
@@ -186,6 +191,13 @@ class ConformerTranslator:
             # KD-4: drop empty / low-confidence (mostly-blank) windows.
             if not gloss or blank_ratio > self._blank_max:
                 return SignResult(text="", is_final=False)
+
+            # Manual segmentation: one window == one complete utterance. Skip the
+            # cross-window stability debounce and finalize immediately.
+            if is_segment:
+                self._last_gloss = None
+                self._stable_count = 0
+                return self._finalize(gloss, blank_ratio)
 
             # KD-4: stability debounce over the overlapping window stream.
             if gloss == self._last_gloss:
@@ -197,17 +209,19 @@ class ConformerTranslator:
             if self._stable_count < self._stable_n:
                 return SignResult(text=gloss, is_final=False)
 
-            # KD-3: finalized gloss → run the full pipeline and LOG the natural text.
-            # The client stream still carries the gloss (text streaming is deferred).
-            if self._log_g2t and self._g2t is not None:
-                from gloss_to_text_model import translate_glosses
-                text = translate_glosses(gloss, self._g2t, self._g_vocab, self._t_vocab)
-                logger.info(
-                    "sign full-pipeline: gloss=%r → text=%r (blank=%.2f)",
-                    gloss, text, blank_ratio,
-                )
+            return self._finalize(gloss, blank_ratio)
 
-            return SignResult(text=gloss, is_final=True)
+    def _finalize(self, gloss: str, blank_ratio: float) -> SignResult:
+        """KD-3: on a finalized gloss, run the full pipeline and LOG the natural text.
+        The client stream still carries the gloss (text streaming is deferred)."""
+        if self._log_g2t and self._g2t is not None:
+            from gloss_to_text_model import translate_glosses
+            text = translate_glosses(gloss, self._g2t, self._g_vocab, self._t_vocab)
+            logger.info(
+                "sign full-pipeline: gloss=%r → text=%r (blank=%.2f)",
+                gloss, text, blank_ratio,
+            )
+        return SignResult(text=gloss, is_final=True)
 
     def warmup(self) -> None:
         with self._lock:

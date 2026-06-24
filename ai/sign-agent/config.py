@@ -12,7 +12,7 @@ if os.path.exists(_dotenv_path):
 else:
     load_dotenv()
 
-from constants import ASSUMED_FPS, TARGET_FPS, WINDOW_SECONDS, STRIDE_SECONDS  # noqa: E402
+from constants import ASSUMED_FPS, MAX_SEGMENT_SECONDS, TARGET_FPS, WINDOW_SECONDS, STRIDE_SECONDS  # noqa: E402
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,10 @@ class Config:
     sign_stability_windows: int     # emit a gloss as final after this many stable repeats
     sign_log_gloss2text: bool       # run + log gloss→text on finalized glosses
 
+    # ── Manual (SPACE-key) segmentation ──────────────────────────────────────
+    sign_segmentation: str           # "continuous" | "manual" (SIGN_SEGMENTATION env var)
+    sign_max_segment_seconds: float  # hard cap on one utterance (drop-oldest beyond)
+
     # ── Derived frame counts ──────────────────────────────────────────────────
     @property
     def window_frames(self) -> int:
@@ -56,6 +60,11 @@ class Config:
     def max_buffer_frames(self) -> int:
         """Hard cap on the rolling frame buffer (drop-oldest when exceeded)."""
         return int(self.assumed_fps * self.max_window_buffer_seconds)
+
+    @property
+    def max_segment_frames(self) -> int:
+        """Hard cap on one manual utterance in frames (drop-oldest when exceeded)."""
+        return int(self.assumed_fps * self.sign_max_segment_seconds)
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -79,4 +88,6 @@ class Config:
             sign_blank_ratio_max=float(os.getenv("SIGN_BLANK_RATIO_MAX", "0.99")),
             sign_stability_windows=int(os.getenv("SIGN_STABILITY_WINDOWS", "3")),
             sign_log_gloss2text=os.getenv("SIGN_LOG_GLOSS2TEXT", "1").lower() in ("1", "true", "yes"),
+            sign_segmentation=os.getenv("SIGN_SEGMENTATION", "continuous"),
+            sign_max_segment_seconds=float(os.getenv("SIGN_MAX_SEGMENT_SECONDS", str(MAX_SEGMENT_SECONDS))),
         )

@@ -6,8 +6,14 @@ import type { RawKeypoints } from "./useMediaPipeHolistic";
 // ── Wire-contract constants (must match ai/sign-agent/constants.py) ───────────
 const KEYPOINT_TOPIC = "sign-keypoints";
 const FEATURE_DIM = 172;         // 86 keypoints × (x, y) — body-centric normalised
-const BATCH_INTERVAL_MS = 100;   // emit every ~100ms → ~2–3 frames per batch at 24 fps
-const FRAMES_PER_BATCH = 2;      // simulate ~24 fps: 2 frames per 100ms batch
+const BATCH_INTERVAL_MS = 100;   // emit every ~100ms
+
+// Segmentation mode — must match the server's SIGN_SEGMENTATION.
+//   "manual"  → SPACE-key push-to-segment: stream REAL frames only, while recording.
+//   otherwise → continuous sliding-window stream (the default; pads to keep the
+//               server window fed).
+const SEGMENTATION_MODE: "continuous" | "manual" =
+  import.meta.env.VITE_SIGN_SEGMENTATION === "manual" ? "manual" : "continuous";
 
 function computeCropParams(w: number, h: number) {
   const crop = Math.min(w, h);
@@ -98,11 +104,27 @@ export function assembleIsharah(rawKp: RawKeypoints): Float32Array {
   return normed;
 }
 
+/** Pack a variable-length batch of normalised frames into the wire format:
+ *  [seq, frameCount, ...frame0(172), ...frame1(172), ...].  The server's
+ *  _decode_keypoint_batch reads frameCount, so N may vary per batch. */
+function packBatch(seq: number, frames: Float32Array[]): Uint8Array {
+  const n = frames.length;
+  const buf = new Float32Array(2 + n * FEATURE_DIM);
+  buf[0] = seq;
+  buf[1] = n;
+  for (let i = 0; i < n; i++) {
+    buf.set(frames[i], 2 + i * FEATURE_DIM);
+  }
+  return new Uint8Array(buf.buffer);
+}
+
 export function useSignKeypointPublisher(
   active: boolean,
   cameraTrack: LocalVideoTrack | undefined,
   _rawKpRef: RefObject<RawKeypoints | null>,
-  frameQueueRef: RefObject<RawKeypoints[]>
+  frameQueueRef: RefObject<RawKeypoints[]>,
+  // Manual mode only: true while a SPACE-key utterance is being recorded.
+  segmentRecordingRef?: RefObject<boolean>,
 ): void {
   const room = useRoomContext();
   const seqRef = useRef(0);
@@ -111,18 +133,45 @@ export function useSignKeypointPublisher(
   useEffect(() => {
     if (!active || !room) return;
 
-    const BATCH_FLOATS = 2 + FRAMES_PER_BATCH * FEATURE_DIM;
     let seq = seqRef.current;
 
     // Reset last frame ref when publisher starts/stops
     lastFrameRef.current = null;
 
-    const id = window.setInterval(() => {
-      if (!room.localParticipant) return;
+    // ── Manual (SPACE-key) segmentation: send only REAL captured frames, and only
+    // while an utterance is being recorded. No zeros, no LAST_FRAME padding, no
+    // fixed 2-per-batch — the server accumulates exactly what was signed (SD-8).
+    const emitManual = (s: number) => {
+      const queue = frameQueueRef.current;
+      const recording = !!segmentRecordingRef?.current;
+      if (!recording) {
+        if (queue) queue.length = 0; // drop pre-roll so the next segment starts clean
+        return;
+      }
+      if (!queue || queue.length === 0) return; // nothing captured this tick
 
-      seq = (seq + 1) & 0xffffff; // wrap at 24-bit to stay in float32 precision
-      seqRef.current = seq;
+      const isCameraActive = !!cameraTrack && !cameraTrack.isMuted;
+      if (!isCameraActive) {
+        queue.length = 0; // camera dropped mid-segment: don't pad with zeros
+        return;
+      }
 
+      const frames: Float32Array[] = [];
+      while (queue.length > 0) {
+        frames.push(assembleIsharah(queue.shift()!));
+      }
+      if (s % 50 === 0) {
+        console.log(`[Publisher/manual] seq=${s} | sent ${frames.length} real frame(s)`);
+      }
+      room.localParticipant.publishData(packBatch(s, frames), {
+        reliable: false,
+        topic: KEYPOINT_TOPIC,
+      });
+    };
+
+    // ── Continuous sliding-window stream (default): pad to a steady 2 frames/batch
+    // so the server's window stays fed (zeros on cam-off flush a stale translation).
+    const emitContinuous = (s: number) => {
       const queue = frameQueueRef.current;
       const isCameraActive = !!cameraTrack && !cameraTrack.isMuted;
 
@@ -167,27 +216,34 @@ export function useSignKeypointPublisher(
       }
 
       // Debug log every 50 batches (~5 seconds)
-      if (seq % 50 === 0) {
+      if (s % 50 === 0) {
         const sample = Array.from(f1.slice(0, 6)).map(v => v.toFixed(3));
         console.log(
-          `[Publisher] seq=${seq} | camActive=${isCameraActive} | ` +
+          `[Publisher] seq=${s} | camActive=${isCameraActive} | ` +
           `qLen=${queue?.length ?? 0} | source=${source} | ` +
           `track.muted=${cameraTrack?.isMuted} | sample=[${sample.join(', ')}]`
         );
       }
 
-      const buf = new Float32Array(BATCH_FLOATS);
-      buf[0] = seq;
-      buf[1] = FRAMES_PER_BATCH;
-      buf.set(f1, 2);
-      buf.set(f2, 2 + FEATURE_DIM);
+      room.localParticipant.publishData(packBatch(s, [f1, f2]), {
+        reliable: false,
+        topic: KEYPOINT_TOPIC,
+      });
+    };
 
-      room.localParticipant.publishData(
-        new Uint8Array(buf.buffer),
-        { reliable: false, topic: KEYPOINT_TOPIC },
-      );
+    const id = window.setInterval(() => {
+      if (!room.localParticipant) return;
+
+      seq = (seq + 1) & 0xffffff; // wrap at 24-bit to stay in float32 precision
+      seqRef.current = seq;
+
+      if (SEGMENTATION_MODE === 'manual') {
+        emitManual(seq);
+      } else {
+        emitContinuous(seq);
+      }
     }, BATCH_INTERVAL_MS);
 
     return () => window.clearInterval(id);
-  }, [active, room, cameraTrack, frameQueueRef]);
+  }, [active, room, cameraTrack, frameQueueRef, segmentRecordingRef]);
 }
