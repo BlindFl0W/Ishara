@@ -49,8 +49,7 @@ POSE_LANDMARK_COUNT = 25
 
 DEFAULT_CHECKPOINT = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
-    "..", "..", "isharah-1000-conformer-pose-dataset-keypoints-pytorch-default-v1",
-    "checkpoints_pose_challenge", "epoch_0677.pt",
+    "..", "assets", "signlanguageconformer.pt",
 )
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
