@@ -21,6 +21,8 @@ import arabic_reshaper
 from bidi.algorithm import get_display
 
 import mediapipe as mp
+from mediapipe.tasks import python
+from mediapipe.tasks.python import vision
 
 # Fix Windows console encoding for Arabic text output
 if sys.stdout and hasattr(sys.stdout, "reconfigure"):
@@ -47,14 +49,16 @@ POSE_LANDMARK_COUNT = 25
 HOLD_FRAMES = 8
 COOLDOWN_FRAMES = 45
 
-TIPS = [8, 12, 16, 20]  # Index, Middle, Ring, Pinky
-PIPS = [6, 10, 14, 18]
-
 # Change path to checkpoint accordingly
 DEFAULT_CHECKPOINT = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "..", "..", "isharah-1000-conformer-pose-dataset-keypoints-pytorch-default-v1",
     "checkpoints_pose_challenge", "epoch_0677.pt",
+)
+
+GESTURE_RECOGNIZER_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "..", "..", "models", "gesture_recognizer.task"
 )
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -338,26 +342,22 @@ def resample_to_24fps(keypoints: np.ndarray, timestamps_ms: np.ndarray) -> np.nd
 # ║              GESTURE DETECTION                                     ║
 # ╚══════════════════════════════════════════════════════════════════════╝
 
-def detect_gesture(results):
-    lm = results.right_hand_landmarks
-    if not lm or len(lm.landmark) < 21:
-        return None
-    extended = [lm.landmark[t].y < lm.landmark[p].y for t, p in zip(TIPS, PIPS)]
-    if all(extended): return "OPEN_PALM"
-    if not any(extended): return "CLOSED_FIST"
-    return None
-
 class GestureTrigger:
     def __init__(self):
         self.history = []
         self.cooldown = 0
 
-    def update(self, results):
+    def update(self, gesture_name):
         if self.cooldown > 0:
             self.cooldown -= 1
             return None
 
-        g = detect_gesture(results)
+        g = None
+        if gesture_name == "Closed_Fist":
+            g = "CLOSED_FIST"
+        elif gesture_name == "Open_Palm":
+            g = "OPEN_PALM"
+
         self.history.append(g)
         if len(self.history) > HOLD_FRAMES:
             self.history.pop(0)
@@ -504,7 +504,7 @@ def main():
     # ╚══════════════════════════════════════════════════════════════╝
     #   Camo Studio / iVCam / DroidCam: 1 (or 2, 3 …)
     #   Built-in webcam: 0
-    CAMERA_SOURCE = 1
+    CAMERA_SOURCE = 0
 
     TARGET_W, TARGET_H = 960, 720   # display window target (aspect preserved)
     # ══════════════════════════════════════════════════════════════
@@ -531,6 +531,17 @@ def main():
         min_detection_confidence=0.5,
         min_tracking_confidence=0.5,
     )
+
+    print("Initialising MediaPipe Gesture Recognizer...")
+    if not os.path.isfile(GESTURE_RECOGNIZER_PATH):
+        print(f"Error: Gesture Recognizer model file not found at {GESTURE_RECOGNIZER_PATH}")
+        sys.exit(1)
+        
+    with open(GESTURE_RECOGNIZER_PATH, "rb") as f:
+        model_data = f.read()
+    base_options = python.BaseOptions(model_asset_buffer=model_data)
+    options = vision.GestureRecognizerOptions(base_options=base_options)
+    gesture_recognizer = vision.GestureRecognizer.create_from_options(options)
 
     # ── State ──
     trigger          = GestureTrigger()
@@ -574,16 +585,17 @@ def main():
 
             fh, fw = frame.shape[:2]
 
-            # ── MediaPipe ──
+            # ── MediaPipe Gesture Recognizer (Option B) ──
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            rgb.flags.writeable = False
-            mp_results = holistic.process(rgb)
-            rgb.flags.writeable = True
-
-            draw_skeleton(frame, mp_results)
+            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            recognition_result = gesture_recognizer.recognize(mp_image)
+            
+            top_gesture = "None"
+            if recognition_result.gestures and len(recognition_result.gestures) > 0:
+                top_gesture = recognition_result.gestures[0][0].category_name
 
             # ── Gesture trigger ──
-            event = trigger.update(mp_results)
+            event = trigger.update(top_gesture)
 
             if event == "START" and not recording and not processing:
                 recording = True
@@ -649,9 +661,18 @@ def main():
                         print(f"  → Blank : {blank:.1%}")
                         print(f"  → Frames: {len(sliced_frames)}")
 
+            # ── MediaPipe Holistic (Conditional Execution) ──
+            mp_results = None
+            if recording:
+                rgb.flags.writeable = False
+                mp_results = holistic.process(rgb)
+                rgb.flags.writeable = True
+                if mp_results is not None:
+                    draw_skeleton(frame, mp_results)
+
             # ── Collect frames while recording ──
             is_waiting = False
-            if recording:
+            if recording and mp_results is not None:
                 elapsed = time.time() - recording_start_time
                 is_waiting = (elapsed < 0.5)
                 kp = extract_86_keypoints(mp_results, fw, fh)
@@ -679,6 +700,7 @@ def main():
     finally:
         cap.release()
         holistic.close()
+        gesture_recognizer.close()
         cv2.destroyAllWindows()
         print("\n✓ Done.\n")
 
