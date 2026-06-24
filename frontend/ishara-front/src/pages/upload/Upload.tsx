@@ -1,16 +1,18 @@
-import { Fragment, useEffect } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Outlet } from 'react-router-dom';
 import styles from './Upload.module.css';
 import FormInput from '../../components/FormInput';
 import { useLanguages } from '../../contexts/LanguageContext';
 import { authService } from '../../services/auth.service';
-import { useVideoUpload } from './hooks/useVideoUpload';
+import { useUploadQueue } from './hooks/useUploadQueue';
 import { UploadDropzone } from './components/UploadDropzone';
 import { UploadProgress } from './components/UploadProgress';
 import { ProcessingStepper } from './components/ProcessingStepper';
 import { TranslationResultCard } from './components/TranslationResultCard';
 import { TranslationErrorCard } from './components/TranslationErrorCard';
+import { UploadQueue } from './components/UploadQueue';
+import type { TranslationResponse, UploadEntry } from '../../types/translation.types';
 
 interface UploadFormData {
   signLanguage: string;
@@ -21,22 +23,23 @@ interface UploadFormData {
 export default function Upload() {
   const { signLanguages, spokenLanguages, isLoading: langsLoading } = useLanguages();
   const {
-    file,
-    result,
-    error,
-    isLoading,
-    uploadProgress,
-    isUploading,
-    isProcessing,
-    currentStatus,
-    validationError,
-    setValidationError,
-    handleFileDrop,
-    handleFileRemove,
-    handleSubmit: submitUpload,
-    handleRetry,
-    handleCancel,
-  } = useVideoUpload();
+    entries,
+    focusedEntry,
+    focusedId,
+    readyCount,
+    hasQueue,
+    statusFor,
+    addFiles,
+    startQueue,
+    setEntryTitle,
+    setFocus,
+    cancel,
+    retry,
+    remove,
+    reset,
+  } = useUploadQueue();
+
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const { register, handleSubmit, reset: resetForm } = useForm<UploadFormData>({
     defaultValues: { signLanguage: '', outputLanguage: '', videoTitle: '' },
@@ -63,97 +66,189 @@ export default function Upload() {
   const signLanguageOptions = signLanguages.map(l => ({ value: l.code, label: l.name }));
   const outputLanguageOptions = spokenLanguages.map(l => ({ value: l.code, label: l.name }));
 
+  const onStart = (data: UploadFormData) => {
+    // The optional title only makes sense for a single video; multi-batch titles default to filenames.
+    const readyEntries = entries.filter(e => e.phase === 'ready');
+    if (readyEntries.length === 1 && data.videoTitle.trim()) {
+      setEntryTitle(readyEntries[0].localId, data.videoTitle.trim());
+    }
+    startQueue(data.signLanguage, data.outputLanguage);
+  };
+
   return (
     <Fragment>
       <div className={styles['header-section']}>
         <h1 className={styles['header-title']}>Video Translation</h1>
         <p className={styles.subheading}>
-          Upload a video to translate sign language to text and speech.
+          Upload one or more videos to translate sign language to text and speech.
         </p>
       </div>
 
-      <section className={styles['upload-card']}>
-        <UploadDropzone
-          file={file}
-          isLoading={isLoading}
-          validationError={validationError}
-          onFileDrop={handleFileDrop}
-          onFileRemove={handleFileRemove}
-          onValidationError={setValidationError}
-        />
-
-        {isUploading && <UploadProgress progress={uploadProgress} />}
-
-        <hr className={styles.divider} />
-
-        {/* Form */}
-        <form onSubmit={handleSubmit(submitUpload)} className={styles['form-grid']}>
-          <FormInput
-            id="video-title"
-            label="Video Title (Optional)"
-            type="text"
-            placeholder={file ? file.name : 'Give your video a name...'}
-            registration={register('videoTitle')}
-          />
-          <FormInput
-            id="sign-language"
-            label="Sign language"
-            type="select"
-            options={langsLoading ? [] : signLanguageOptions}
-            registration={register('signLanguage')}
-          />
-          <FormInput
-            id="output-language"
-            label="Output Language"
-            type="select"
-            options={langsLoading ? [] : outputLanguageOptions}
-            registration={register('outputLanguage')}
+      <section className={styles['upload-layout']}>
+        <div className={styles['upload-card']}>
+          <UploadDropzone
+            validationError={validationError}
+            onFilesDrop={addFiles}
+            onValidationError={setValidationError}
           />
 
-          <div className={styles['form-actions']}>
-            <button
-              type="submit"
-              id="start-translation-btn"
-              className={`${styles.btn} ${styles['btn--primary']} ${styles['btn--block']}`}
-              disabled={!file || isLoading || langsLoading || isProcessing}
-            >
-              {isLoading || isProcessing ? 'Translating...' : 'Start Translation'}
-            </button>
+          <hr className={styles.divider} />
 
-            <Link to="history" className={`${styles.btn} ${styles['btn--history']}`}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-              </svg>
-              View History
-            </Link>
-          </div>
-        </form>
+          <form onSubmit={handleSubmit(onStart)} className={styles['form-grid']}>
+            <FormInput
+              id="video-title"
+              label="Video Title (Optional, single video)"
+              type="text"
+              placeholder="Give your video a name..."
+              registration={register('videoTitle')}
+            />
+            <FormInput
+              id="sign-language"
+              label="Sign language"
+              type="select"
+              options={langsLoading ? [] : signLanguageOptions}
+              registration={register('signLanguage')}
+            />
+            <FormInput
+              id="output-language"
+              label="Output Language"
+              type="select"
+              options={langsLoading ? [] : outputLanguageOptions}
+              registration={register('outputLanguage')}
+            />
 
-        {/* Processing state — live stage stepper driven by WebSocket pushes */}
-        {isProcessing && (
-          <ProcessingStepper currentStatus={currentStatus} onCancel={handleCancel} />
-        )}
+            <div className={styles['form-actions']}>
+              <button
+                type="submit"
+                id="start-translation-btn"
+                className={`${styles.btn} ${styles['btn--primary']} ${styles['btn--block']}`}
+                disabled={readyCount === 0 || langsLoading}
+              >
+                {readyCount > 1 ? `Start Translation (${readyCount})` : 'Start Translation'}
+              </button>
 
-        {/* Submit error */}
-        {error && (
-          <div className={styles['result-error']}>
-            <p>{error}</p>
-          </div>
-        )}
+              <Link to="history" className={`${styles.btn} ${styles['btn--history']}`}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                View History
+              </Link>
+            </div>
+          </form>
 
-        {/* Completed result */}
-        {result?.status === 'COMPLETED' && (
-          <TranslationResultCard result={result} />
-        )}
+          <CurrentDetail
+            entry={focusedEntry}
+            status={focusedEntry ? statusFor(focusedEntry) : null}
+            showStartOver={!hasQueue}
+            onCancel={cancel}
+            onRetry={retry}
+            onReset={reset}
+          />
+        </div>
 
-        {/* Failed result */}
-        {result?.status === 'FAILED' && (
-          <TranslationErrorCard result={result} onRetry={handleRetry} />
+        {hasQueue && (
+          <UploadQueue
+            entries={entries}
+            focusedId={focusedId}
+            statusFor={statusFor}
+            onFocus={setFocus}
+            onCancel={cancel}
+            onRetry={retry}
+            onRemove={remove}
+          />
         )}
       </section>
 
       <Outlet />
     </Fragment>
   );
+}
+
+interface CurrentDetailProps {
+  entry: UploadEntry | null;
+  status: TranslationResponse | null;
+  showStartOver: boolean;
+  onCancel: (localId: string) => void;
+  onRetry: (localId: string) => void;
+  onReset: () => void;
+}
+
+/** The main-container detail region: the live stage/result of the focused entry. */
+function CurrentDetail({ entry, status, showStartOver, onCancel, onRetry, onReset }: CurrentDetailProps) {
+  if (!entry) return null;
+
+  switch (entry.phase) {
+    case 'ready':
+      return <p className={styles['detail-hint']}>Ready to translate — click “Start Translation”.</p>;
+
+    case 'pending':
+      return <p className={styles['detail-hint']}>Waiting for a free slot…</p>;
+
+    case 'uploading':
+      return <UploadProgress progress={entry.uploadProgress} />;
+
+    case 'committing':
+      return <p className={styles['detail-hint']}>Finalizing upload…</p>;
+
+    case 'tracking':
+      return <ProcessingStepper currentStatus={status} onCancel={() => onCancel(entry.localId)} />;
+
+    case 'error':
+      return (
+        <div className={styles['result-error']}>
+          <p>{entry.error ?? 'Upload failed. Please try again.'}</p>
+          <div className={styles['detail-actions']}>
+            <button
+              type="button"
+              className={`${styles.btn} ${styles['btn--primary']}`}
+              onClick={() => onRetry(entry.localId)}
+            >
+              Try Again
+            </button>
+            {showStartOver && (
+              <button type="button" className={`${styles.btn} ${styles['btn--cancel']}`} onClick={onReset}>
+                Start Over
+              </button>
+            )}
+          </div>
+        </div>
+      );
+
+    case 'done':
+      if (status?.status === 'COMPLETED') {
+        return (
+          <Fragment>
+            <TranslationResultCard result={status} />
+            {showStartOver && (
+              <button type="button" className={`${styles.btn} ${styles['btn--history']}`} onClick={onReset}>
+                Translate another
+              </button>
+            )}
+          </Fragment>
+        );
+      }
+      if (status?.status === 'FAILED') {
+        return (
+          <Fragment>
+            <TranslationErrorCard result={status} onRetry={() => onRetry(entry.localId)} />
+            {showStartOver && (
+              <button type="button" className={`${styles.btn} ${styles['btn--history']}`} onClick={onReset}>
+                Start Over
+              </button>
+            )}
+          </Fragment>
+        );
+      }
+      return (
+        <Fragment>
+          <p className={styles['detail-hint']}>Translation cancelled.</p>
+          {showStartOver && (
+            <button type="button" className={`${styles.btn} ${styles['btn--history']}`} onClick={onReset}>
+              Start Over
+            </button>
+          )}
+        </Fragment>
+      );
+  }
 }

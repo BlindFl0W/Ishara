@@ -22,6 +22,8 @@
   display: flex;
   flex-direction: column;
   gap: 32px;
+  flex: 1 1 440px;
+  min-width: 0;
   max-width: 800px;
 }
 
@@ -365,6 +367,16 @@
 }
 
 /* --- Processing stage stepper --- */
+.stepper-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: center;
+  margin-bottom: 12px;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
 .stage-stepper {
   display: flex;
   align-items: center;
@@ -491,4 +503,243 @@
   border-color: var(--color-primary-600);
   color: var(--color-primary-600);
   background: rgba(79, 70, 229, 0.05);
+}
+
+/* --- Two-column layout: upload card + queue panel --- */
+.upload-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+/* --- Current-detail hints --- */
+.detail-hint {
+  font-size: 14px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 16px 0;
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* --- Queue panel --- */
+.queue-panel {
+  flex: 1 1 320px;
+  min-width: 280px;
+  max-width: 800px;
+  max-height: 640px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-self: stretch;
+}
+
+.queue-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.queue-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.queue-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-app);
+  border: 1px solid var(--border-muted);
+  border-radius: 20px;
+  padding: 2px 10px;
+}
+
+.queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: auto;
+  overflow-y: auto;
+  /* room for the scrollbar so cards don't sit flush against it */
+  padding-right: 4px;
+}
+
+/* --- Queue card --- */
+.queue-card {
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.queue-card:hover {
+  border-color: var(--border-muted);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.queue-card--focused {
+  border-color: var(--color-primary-600);
+  background: rgba(79, 70, 229, 0.06);
+}
+
+.queue-card-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.icon-box {
+  background-color: var(--bg-card);
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.queue-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+
+.queue-card-title {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queue-card-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* --- Status badges (shared visual language with the History page) --- */
+.badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.badge--ready {
+  background: rgba(148, 163, 184, 0.15);
+  color: #94a3b8;
+}
+
+.badge--waiting {
+  background: rgba(148, 163, 184, 0.15);
+  color: #cbd5e1;
+}
+
+.badge--uploading {
+  background: rgba(79, 70, 229, 0.15);
+  color: #a5b4fc;
+}
+
+.badge--queued {
+  background: rgba(234, 179, 8, 0.12);
+  color: #fde68a;
+}
+
+.badge--processing {
+  background: rgba(234, 179, 8, 0.15);
+  color: #facc15;
+}
+
+.badge--completed {
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+}
+
+.badge--failed {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+
+.badge--cancelled {
+  background: rgba(148, 163, 184, 0.12);
+  color: #94a3b8;
+}
+
+/* --- Inline upload progress on a card --- */
+.queue-progress {
+  width: 100%;
+  height: 5px;
+  background: var(--bg-card);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.queue-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary-600), var(--color-primary-700));
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+/* --- Per-card actions --- */
+.queue-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.queue-action {
+  background: transparent;
+  border: 1px solid var(--border-muted);
+  color: var(--text-muted);
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.queue-action:hover {
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.05);
+}
+
+.queue-action--retry:hover {
+  border-color: var(--color-primary-600);
+  color: var(--color-primary-600);
+  background: rgba(79, 70, 229, 0.05);
+}
+
+/* On narrow screens the queue drops below the upload card and spans full width. */
+@media (max-width: 700px) {
+  .queue-panel {
+    max-width: none;
+    width: 100%;
+  }
 }
