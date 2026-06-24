@@ -40,6 +40,14 @@ def _make_config(
         mock_delay_seconds=0.0,
         spring_url="http://localhost:8080",
         worker_secret="secret",
+        sign_model_repo="A-m-r/GP_Ishara_models",
+        sign_model_revision="main",
+        sign_model_folder="realtime_sign",
+        sign_model_file="MODEL_CHECKPOINT.pt",
+        sign_gloss2text_file="GLOSS2TEXT_CHECKPOINT.pt",
+        sign_blank_ratio_max=0.85,
+        sign_stability_windows=3,
+        sign_log_gloss2text=True,
     )
 
 

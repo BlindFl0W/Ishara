@@ -23,7 +23,7 @@ from constants import (
     SIGNER_TAG,
 )
 from keypoint_buffer import KeypointBuffer
-from translator import Translator, build_translator
+from translator import ConformerTranslator, Translator, build_translator
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("sign-agent")
@@ -34,6 +34,12 @@ CONFIG = Config.from_env()
 # meeting stays warm across meetings. Construction is cheap; nothing loads until
 # translate()/warmup() is first called.
 TRANSLATOR: Translator = build_translator(CONFIG)
+
+
+def _prewarm(_proc) -> None:
+    """Load the model before the first job so the first signer doesn't eat the
+    cold start (KD-6). No-op for the mock backend."""
+    TRANSLATOR.warmup()
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -280,9 +286,18 @@ async def entrypoint(ctx: JobContext) -> None:
 
 
 if __name__ == "__main__":
+    # Provision model weights at agent startup (download-if-missing), so the slow
+    # download happens now — not on the first meeting join. Download only; the
+    # actual model load stays in _prewarm (per job subprocess). No-op for mock.
+    if isinstance(TRANSLATOR, ConformerTranslator):
+        logger.info("checking/provisioning sign models at startup…")
+        TRANSLATOR.provision()
+        logger.info("sign models present — ready to start")
+
     cli.run_app(
         WorkerOptions(
             entrypoint_fnc=entrypoint,
+            prewarm_fnc=_prewarm,
             # agent_name left empty => automatic dispatch to every room.
             # NOTE: hidden=False is required.  A hidden participant's published data
             # is not delivered to other participants by the SFU relay to peers, so

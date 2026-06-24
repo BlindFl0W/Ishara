@@ -1,5 +1,6 @@
 import logging
 import random
+import threading
 import time
 from dataclasses import dataclass
 from typing import Protocol
@@ -105,15 +106,120 @@ class MockTranslator:
         logger.info("mock translator warmed up (no-op)")
 
 
+class ConformerTranslator:
+    """Real Isharah-1000 Conformer (sign→gloss) + Gloss→Text Transformer.
+
+    Behaviour (see docs/REALTIME_SIGN_MODEL_PLAN.md):
+
+    * **KD-1/KD-7** — checkpoints are provisioned download-if-missing from the
+      *public* HF repo via ``provision.ensure_local`` (no token), then loaded once.
+    * **KD-2** — the incoming window is already body-centric-normalised ``(T, 172)``;
+      no MediaPipe / no re-normalisation here.  ``translate`` does only
+      tensor → Conformer → CTC greedy decode.
+    * **KD-4** — high-blank windows are gated out (``is_final=False``); a gloss is
+      only marked final once it repeats across ``stability_windows`` windows, which
+      collapses the ~98%-overlap duplicate stream.
+    * **KD-3** — the *full* pipeline is exercised: on a finalized gloss the
+      gloss→text model runs and its natural-Arabic output is **logged** for
+      validation.  The client data stream still carries the raw gloss.
+
+    Lazy load + a per-instance lock (KD-6): the model loads on first ``translate``
+    or an explicit ``warmup``; the lock serialises the shared model across the
+    per-signer worker threads that call in via ``asyncio.to_thread``.
+    """
+
+    def __init__(self, config: Config):
+        self._cfg = config
+        self._blank_max = config.sign_blank_ratio_max
+        self._stable_n = config.sign_stability_windows
+        self._log_g2t = config.sign_log_gloss2text
+        self._lock = threading.Lock()
+
+        self._model = None
+        self._idx2word = None
+        self._g2t = None
+        self._g_vocab = None
+        self._t_vocab = None
+
+        # Stability tracking (KD-4).
+        self._last_gloss: str | None = None
+        self._stable_count = 0
+
+    def provision(self) -> tuple[str, str]:
+        """Ensure both checkpoints are on disk (download-if-missing); return their paths.
+
+        Download only — no torch import, no model load. Safe to call at agent
+        startup so the (slow) download happens before any meeting rather than on
+        the first join.
+        """
+        from provision import ensure_local
+
+        repo = self._cfg.sign_model_repo
+        rev = self._cfg.sign_model_revision
+        folder = self._cfg.sign_model_folder
+        conf_path = ensure_local(repo, rev, folder, self._cfg.sign_model_file)
+        g2t_path = ensure_local(repo, rev, folder, self._cfg.sign_gloss2text_file)
+        return conf_path, g2t_path
+
+    def _ensure_model(self) -> None:
+        if self._model is not None:
+            return
+        from model_loader import load_model, load_gloss2text_model
+
+        conf_path, g2t_path = self.provision()
+        self._model, self._idx2word = load_model(conf_path)
+        logger.info("Conformer loaded (vocab=%d)", len(self._idx2word))
+
+        # Gloss→Text is best-effort: load_gloss2text_model returns (None, None, None)
+        # if the checkpoint is missing, so a g2t outage never blocks the gloss path.
+        self._g2t, self._g_vocab, self._t_vocab = load_gloss2text_model(g2t_path)
+        if self._g2t is None:
+            logger.warning("Gloss→Text model unavailable; full-pipeline logging disabled")
+
+    def translate(self, window: np.ndarray) -> SignResult:
+        from conformer_model import run_inference_on_chunk
+
+        with self._lock:
+            self._ensure_model()
+            gloss, blank_ratio = run_inference_on_chunk(window, self._model, self._idx2word)
+
+            # KD-4: drop empty / low-confidence (mostly-blank) windows.
+            if not gloss or blank_ratio > self._blank_max:
+                return SignResult(text="", is_final=False)
+
+            # KD-4: stability debounce over the overlapping window stream.
+            if gloss == self._last_gloss:
+                self._stable_count += 1
+            else:
+                self._last_gloss = gloss
+                self._stable_count = 1
+
+            if self._stable_count < self._stable_n:
+                return SignResult(text=gloss, is_final=False)
+
+            # KD-3: finalized gloss → run the full pipeline and LOG the natural text.
+            # The client stream still carries the gloss (text streaming is deferred).
+            if self._log_g2t and self._g2t is not None:
+                from gloss_to_text_model import translate_glosses
+                text = translate_glosses(gloss, self._g2t, self._g_vocab, self._t_vocab)
+                logger.info(
+                    "sign full-pipeline: gloss=%r → text=%r (blank=%.2f)",
+                    gloss, text, blank_ratio,
+                )
+
+            return SignResult(text=gloss, is_final=True)
+
+    def warmup(self) -> None:
+        with self._lock:
+            self._ensure_model()
+            logger.info("ConformerTranslator warmed up")
+
+
 def build_translator(config: Config) -> Translator:
     if config.sign_backend == "mock":
         return MockTranslator(delay_seconds=config.mock_delay_seconds)
     if config.sign_backend == "model":
-        raise NotImplementedError(
-            "SIGN_BACKEND=model is not yet implemented; use 'mock' for the skeleton. "
-            "The real Isharah-1000 Conformer (epoch_0677.pt, input_dim=172) will "
-            "drop in here behind the Translator protocol."
-        )
+        return ConformerTranslator(config)
     raise NotImplementedError(
         f"SIGN_BACKEND={config.sign_backend!r} not supported; use 'mock' or 'model'"
     )
