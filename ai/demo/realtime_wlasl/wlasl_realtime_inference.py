@@ -372,9 +372,9 @@ class WordAccumulator:
         
         # EARLY EXIT: If confidence is extremely high, bypass min_micro_windows
         if conf >= self.cfg.get("early_exit_threshold", 0.85):
-            last_probs = self.accumulator.pop()
-            result = self._emit()
-            self.accumulator = [last_probs]
+            result = self._emit(force=True)
+            # The current high-confidence frame becomes the start of the next sign if any
+            self.accumulator = [probs]
             self.running_dominant = pred
             return result
         
@@ -392,16 +392,22 @@ class WordAccumulator:
             return self._emit()
         return None
 
-    def _emit(self):
-        if len(self.accumulator) < self.cfg.get("min_micro_windows", 5):
+    def _emit(self, force=False):
+        if not self.accumulator:
             self._reset()
             return None
+        if not force and len(self.accumulator) < self.cfg.get("min_micro_windows", 5):
+            self._reset()
+            return None
+            
         avg_probs = np.mean(np.stack(self.accumulator), axis=0)
         top1_idx = np.argmax(avg_probs)
         word_conf = avg_probs[top1_idx]
-        if word_conf < self.cfg.get("emit_threshold", 0.20):
+        
+        if not force and word_conf < self.cfg.get("emit_threshold", 0.20):
             self._reset()
             return None
+            
         word = self.idx2gloss[top1_idx]
         top5_idxs = np.argsort(avg_probs)[::-1][:5]
         top5 = [(self.idx2gloss[i], avg_probs[i]) for i in top5_idxs]
