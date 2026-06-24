@@ -19,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Optional;
+
 
 @Service
 @RequiredArgsConstructor
@@ -102,6 +104,16 @@ public class UserService {
     public User findByEmail(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
+    }
+
+    /**
+     * Non-throwing email lookup for anti-enumeration flows (forgot/reset password, resend
+     * verification). Returns empty instead of throwing so callers can swallow a missing user
+     * without marking the surrounding transaction rollback-only.
+     */
+    @Transactional(readOnly = true)
+    public Optional<User> findOptionalByEmail(String email) {
+        return userRepository.findByEmail(email);
     }
 
     /**

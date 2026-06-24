@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.tika.Tika;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -106,6 +107,7 @@ public class MinioStorageService {
     /**
      * Generates a pre-signed URL for accessing an object (valid for 1 hour).
      */
+    @Cacheable(value = "presignedUrls", key = "#objectKey", unless = "#result == null")
     public String getPresignedUrl(String objectKey) {
         if (objectKey == null || objectKey.trim().isEmpty()) {
             return null;
@@ -128,13 +130,6 @@ public class MinioStorageService {
             log.error("Failed to generate pre-signed URL for: {}", objectKey);
             throw new RuntimeException("Failed to generate presigned URL", e);
         }
-    }
-
-    /**
-     * Legacy method for backwards compatibility
-     */
-    public String getVideoUrl(String objectKey) {
-        return getPresignedUrl(objectKey);
     }
 
     /**

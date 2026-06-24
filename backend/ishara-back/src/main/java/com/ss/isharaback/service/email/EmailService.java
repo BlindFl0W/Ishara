@@ -23,6 +23,9 @@ public class EmailService {
     @Value("${app.verification.code-ttl-minutes:10}")
     private int codeTtlMinutes;
 
+    @Value("${app.password-reset.code-ttl-minutes:15}")
+    private int passwordResetCodeTtlMinutes;
+
     public void sendVerificationCode(String toEmail, String code) {
         log.info("Sending verification email to: {}", toEmail);
 
@@ -37,5 +40,21 @@ public class EmailService {
 
         mailSender.send(message);
         log.info("Verification email sent successfully to: {}", toEmail);
+    }
+
+    public void sendPasswordResetCode(String toEmail, String code) {
+        log.info("Sending password reset email to: {}", toEmail);
+
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromEmail);
+        message.setTo(toEmail);
+        message.setSubject("Ishara - Password Reset Code");
+        message.setText("We received a request to reset your password.\n\n" +
+                "Your password reset code is: " + code + "\n\n" +
+                "This code will expire in " + passwordResetCodeTtlMinutes + " minutes.\n\n" +
+                "If you did not request this, please ignore this email and your password will remain unchanged.");
+
+        mailSender.send(message);
+        log.info("Password reset email sent successfully to: {}", toEmail);
     }
 }

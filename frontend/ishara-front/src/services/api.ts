@@ -39,7 +39,7 @@ class ApiClient {
         const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
         const url = originalRequest?.url ?? '';
-        if (['/auth/login', '/auth/register', '/auth/oauth/google', '/auth/verify-email', '/auth/resend-verification'].some(p => url.includes(p))) {
+        if (['/auth/login', '/auth/register', '/auth/oauth/google', '/auth/verify-email', '/auth/resend-verification', '/auth/forgot-password', '/auth/reset-password'].some(p => url.includes(p))) {
           return Promise.reject(error);
         }
 

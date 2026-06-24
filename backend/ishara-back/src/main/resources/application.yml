@@ -148,6 +148,12 @@ google:
 
 # Default language assigned to accounts created via Google (must exist in data.sql)
 app:
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+  login-lockout:
+    max-attempts: ${LOGIN_LOCKOUT_MAX_ATTEMPTS:5}
+    window-seconds: 900
+    lockout-seconds: 900
   oauth:
     default-language-code: EN
   verification:
@@ -155,6 +161,14 @@ app:
     code-ttl-minutes: 10
     resend-cooldown-seconds: 60
     max-attempts: 5
+  password-reset:
+    code-ttl-minutes: 15
+    resend-cooldown-seconds: 60
+    max-attempts: 5
+  cache:
+    ttl:
+      languages: 24
+      presigned-urls: 50
   mail:
     from: ${MAIL_FROM:no-reply@ishara.app}
     from-name: ${MAIL_FROM_NAME:Ishara}

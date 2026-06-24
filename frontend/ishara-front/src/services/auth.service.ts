@@ -1,5 +1,5 @@
 import { apiClient } from './api';
-import type {RegisterRequest, LoginRequest, AuthResponse, User, RegistrationResponse, ResendVerificationResponse, VerifyEmailRequest} from '../types/auth.types';
+import type {RegisterRequest, LoginRequest, AuthResponse, User, RegistrationResponse, ResendVerificationResponse, VerifyEmailRequest, ForgotPasswordResponse, ResetPasswordRequest} from '../types/auth.types';
 
 export const authService = {
   register: async (data: RegisterRequest): Promise<RegistrationResponse> => {
@@ -19,6 +19,15 @@ export const authService = {
     return response.data;
   },
 
+  forgotPassword: async (email: string): Promise<ForgotPasswordResponse> => {
+    const response = await apiClient.post<ForgotPasswordResponse>('/auth/forgot-password', { email });
+    return response.data;
+  },
+
+  resetPassword: async (data: ResetPasswordRequest): Promise<void> => {
+    await apiClient.post('/auth/reset-password', data);
+  },
+
   login: async (data: LoginRequest): Promise<AuthResponse> => {
     const response = await apiClient.post<AuthResponse>('/auth/login', data);
 
@@ -36,10 +45,21 @@ export const authService = {
     return response.data;
   },
 
-  logout: () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    window.location.href = '/login';
+  logout: async () => {
+    const refreshToken = localStorage.getItem('refreshToken');
+    try {
+      if (refreshToken) {
+        await apiClient.post('/auth/logout', { refreshToken });
+      } else {
+        await apiClient.post('/auth/logout');
+      }
+    } catch (error) {
+      console.error('Logout API call failed', error);
+    } finally {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      window.location.href = '/login';
+    }
   },
 
   getCurrentUser: async (): Promise<User> => {

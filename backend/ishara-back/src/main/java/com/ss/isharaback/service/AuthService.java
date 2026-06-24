@@ -3,10 +3,7 @@ package com.ss.isharaback.service;
 import com.ss.isharaback.dto.auth.*;
 import com.ss.isharaback.dto.user.UserRegistrationRequest;
 import com.ss.isharaback.dto.user.UserResponse;
-import com.ss.isharaback.exception.EmailNotVerifiedException;
-import com.ss.isharaback.exception.InvalidCredentialsException;
-import com.ss.isharaback.exception.ResourceNotFoundException;
-import com.ss.isharaback.exception.UnauthorizedException;
+import com.ss.isharaback.exception.*;
 import com.ss.isharaback.mapper.UserMapper;
 import com.ss.isharaback.model.User;
 import com.ss.isharaback.security.GoogleTokenVerifier;
@@ -25,6 +22,13 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.util.StringUtils;
+
+import java.time.Duration;
+import java.util.Date;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -39,21 +43,47 @@ public class AuthService {
     private final UserDetailsService userDetailsService;
     private final GoogleTokenVerifier googleTokenVerifier;
     private final EmailVerificationService emailVerificationService;
+    private final StringRedisTemplate stringRedisTemplate;
+    private final com.ss.isharaback.service.email.PasswordResetService passwordResetService;
 
     @Value("${jwt.expiration}")
     private Long jwtExpiration;
+
+    @Value("${app.login-lockout.max-attempts:5}")
+    private int maxAttempts;
+
+    @Value("${app.login-lockout.window-seconds:900}")
+    private int windowSeconds;
+
+    @Value("${app.login-lockout.lockout-seconds:900}")
+    private int lockoutSeconds;
 
     /**
      * Authenticate user and generate JWT tokens
      */
     public LoginResponse login(LoginRequest request) {
         log.info("Login attempt for email: {}", request.getEmail());
+        String email = request.getEmail();
+        String lockKey = "login:lock:" + email;
+        String failKey = "login:fail:" + email;
+
+        try {
+            Long lockTtl = stringRedisTemplate.getExpire(lockKey, TimeUnit.SECONDS);
+            if (lockTtl != null && lockTtl > 0) {
+                log.warn("Account locked for email: {}", email);
+                throw new TooManyRequestsException("Account temporarily locked", lockTtl.intValue());
+            }
+        } catch (TooManyRequestsException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("Redis error during lockout check: {}", e.getMessage());
+        }
 
         try {
             // Authenticate user
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
-                            request.getEmail(),
+                            email,
                             request.getPassword()
                     )
             );
@@ -75,7 +105,12 @@ public class AuthService {
             // Get user details
             UserResponse userResponse = userMapper.toResponse(user);
 
-            log.info("User logged in successfully: {}", request.getEmail());
+            // Clear failure counter on success
+            try {
+                stringRedisTemplate.delete(failKey);
+            } catch (Exception e) {
+                log.warn("Redis error during clearing failure counter: {}", e.getMessage());
+            }
 
             return LoginResponse.builder()
                     .accessToken(accessToken)
@@ -86,7 +121,25 @@ public class AuthService {
                     .build();
 
         } catch (BadCredentialsException ex) {
-            log.error("Invalid credentials for email: {}", request.getEmail());
+            log.error("Invalid credentials for email: {}", email);
+            try {
+                Long count = stringRedisTemplate.opsForValue().increment(failKey);
+                if (count != null) {
+                    // (Re)arm the counting window on the first failure, or if the counter was
+                    // left without a TTL (getExpire returns -1) — guards against a missed EXPIRE.
+                    Long ttl = stringRedisTemplate.getExpire(failKey, TimeUnit.SECONDS);
+                    if (count == 1L || ttl == null || ttl < 0) {
+                        stringRedisTemplate.expire(failKey, Duration.ofSeconds(windowSeconds));
+                    }
+                    if (count >= maxAttempts) {
+                        stringRedisTemplate.opsForValue().set(lockKey, "1", Duration.ofSeconds(lockoutSeconds));
+                        stringRedisTemplate.delete(failKey);
+                        log.warn("Account locked due to too many failed attempts: {}", email);
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Redis error during failed login recording: {}", e.getMessage());
+            }
             throw new InvalidCredentialsException("Invalid email or password");
         }
     }
@@ -150,23 +203,55 @@ public class AuthService {
         log.info("Resend verification code attempt for email: {}", request.getEmail());
 
         int resendInSeconds = emailVerificationService.getResendCooldownSeconds();
-        try {
-            User user = userService.findByEmail(request.getEmail());
-            if (!user.isEmailVerified()) {
-                // Propagates TooManyRequestsException → 429 + Retry-After while cooling down
-                resendInSeconds = emailVerificationService.sendCodeFor(user);
-                log.info("Resent verification code successfully to: {}", request.getEmail());
-            } else {
-                log.info("Resend ignored: user {} is already verified", request.getEmail());
-            }
-        } catch (ResourceNotFoundException ex) {
+        Optional<User> userOpt = userService.findOptionalByEmail(request.getEmail());
+        if (userOpt.isEmpty()) {
             // Unknown email — respond as if sent (anti-enumeration)
             log.info("Resend ignored (anti-enumeration): no account for {}", request.getEmail());
+        } else if (!userOpt.get().isEmailVerified()) {
+            // Propagates TooManyRequestsException → 429 + Retry-After while cooling down
+            resendInSeconds = emailVerificationService.sendCodeFor(userOpt.get());
+            log.info("Resent verification code successfully to: {}", request.getEmail());
+        } else {
+            log.info("Resend ignored: user {} is already verified", request.getEmail());
         }
 
         return ResendVerificationResponse.builder()
                 .resendInSeconds(resendInSeconds)
                 .build();
+    }
+
+    /**
+     * Initiate forgot password flow
+     */
+    public ForgotPasswordResponse forgotPassword(ForgotPasswordRequest request) {
+        log.info("Forgot password attempt for email: {}", request.getEmail());
+        int resendInSeconds = passwordResetService.getResendCooldownSeconds();
+        Optional<User> userOpt = userService.findOptionalByEmail(request.getEmail());
+        if (userOpt.isPresent()) {
+            resendInSeconds = passwordResetService.sendResetCodeFor(userOpt.get());
+            log.info("Sent password reset code to: {}", request.getEmail());
+        } else {
+            log.info("Forgot password ignored (anti-enumeration): no account for {}", request.getEmail());
+        }
+        return ForgotPasswordResponse.builder()
+                .resendInSeconds(resendInSeconds)
+                .build();
+    }
+
+    /**
+     * Reset password via OTP
+     */
+    public void resetPassword(ResetPasswordRequest request) {
+        log.info("Reset password attempt for email: {}", request.getEmail());
+        User user = userService.findOptionalByEmail(request.getEmail()).orElse(null);
+        if (user == null) {
+            // Anti-enumeration: an unknown email must look identical to a wrong/expired code,
+            // matching the generic response from PasswordResetService.resetPassword.
+            log.info("Reset password ignored (anti-enumeration): no account for {}", request.getEmail());
+            throw new BadRequestException("Password reset code has expired or is invalid");
+        }
+        passwordResetService.resetPassword(user, request.getCode(), request.getNewPassword());
+        log.info("Password successfully reset for email: {}", request.getEmail());
     }
 
     /**
@@ -183,8 +268,25 @@ public class AuthService {
             throw new UnauthorizedException("Invalid or expired refresh token");
         }
 
+        // Extract jti and check if revoked
+        String jti = jwtTokenProvider.extractJti(refreshToken);
+        if (jti != null && Boolean.TRUE.equals(stringRedisTemplate.hasKey("revoked:jti:" + jti))) {
+            log.error("Attempt to use a revoked refresh token");
+            throw new UnauthorizedException("Invalid or expired refresh token");
+        }
+
         // Extract email from refresh token (stored as name in JWT)
         String email = jwtTokenProvider.extractUsername(refreshToken);
+
+        // Reject refresh tokens issued before the user's last password change
+        String pwdChangedAtRaw = stringRedisTemplate.opsForValue().get("pwdChangedAt:" + email);
+        if (pwdChangedAtRaw != null) {
+            Date issuedAt = jwtTokenProvider.extractIssuedAt(refreshToken);
+            if (issuedAt != null && issuedAt.getTime() < Long.parseLong(pwdChangedAtRaw)) {
+                log.error("Attempt to refresh with a token issued before a password change");
+                throw new UnauthorizedException("Invalid or expired refresh token");
+            }
+        }
 
         // Load user details from database
         UserDetails userDetails = userDetailsService.loadUserByUsername(email);
@@ -214,14 +316,48 @@ public class AuthService {
     }
 
     /**
-     * Logout user (client-side token deletion)
+     * Logout user (client-side token deletion and server-side revocation)
      */
-    public void logout() {
+    public void logout(String accessToken, String refreshToken) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null) {
             log.info("User logout: {}", authentication.getName());
         }
+        
+        // Revoke access token
+        if (StringUtils.hasText(accessToken)) {
+            revokeToken(accessToken);
+        }
+        
+        // Revoke refresh token
+        if (StringUtils.hasText(refreshToken)) {
+            revokeToken(refreshToken);
+        }
+        
         SecurityContextHolder.clearContext();
+    }
+
+    private void revokeToken(String token) {
+        try {
+            if (jwtTokenProvider.validateToken(token)) {
+                String jti = jwtTokenProvider.extractJti(token);
+                Date expiration = jwtTokenProvider.extractExpiration(token);
+                if (jti != null && expiration != null) {
+                    long remainingTime = expiration.getTime() - System.currentTimeMillis();
+                    if (remainingTime > 0) {
+                        stringRedisTemplate.opsForValue().set(
+                                "revoked:jti:" + jti,
+                                "1",
+                                remainingTime,
+                                TimeUnit.MILLISECONDS
+                        );
+                        log.debug("Revoked token with jti {} for {} ms", jti, remainingTime);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to revoke token during logout: {}", e.getMessage());
+        }
     }
 
     /**

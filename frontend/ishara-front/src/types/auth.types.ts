@@ -57,3 +57,13 @@ export interface RegistrationResponse {
 export interface ResendVerificationResponse {
   resendInSeconds: number;
 }
+
+export interface ForgotPasswordResponse {
+  resendInSeconds: number;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  code: string;
+  newPassword: string;
+}
