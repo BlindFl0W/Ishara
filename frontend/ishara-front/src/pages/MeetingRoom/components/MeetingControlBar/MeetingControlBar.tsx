@@ -53,6 +53,8 @@ interface MeetingControlBarProps {
   isHost: boolean;
   /** True while sign-keypoint publishing is active; drives the button active state. */
   isSigningActive?: boolean;
+  /** True when MediaPipe Holistic is fully loaded and initialized. */
+  isSigningReady?: boolean;
   /** Toggle sign-keypoint publishing on/off (replaces the old no-op onRequestSigning). */
   onToggleSigning?: () => void;
 
@@ -98,6 +100,7 @@ export default function MeetingControlBar({
   leaveMeeting,
   isHost,
   isSigningActive = false,
+  isSigningReady = true,
   onToggleSigning = () => {},
   moreOptionsWrapperRef,
   moreOptionsButtonRef,
@@ -227,12 +230,17 @@ export default function MeetingControlBar({
         {/* SIGN LANGUAGE (toggleable — active state mirrors captions button) */}
         <button
           className={`${styles["btn-icon"]} ${styles["desktop-only"]} ${isSigningActive ? styles.clicked : ""}`}
-          data-tooltip={isSigningActive ? "Stop signing" : "Start signing"}
-          aria-label={isSigningActive ? "Stop signing" : "Start signing"}
+          data-tooltip={!isSigningReady ? "Loading Sign Recognizer..." : isSigningActive ? "Stop signing" : "Start signing"}
+          aria-label={!isSigningReady ? "Loading Sign Recognizer..." : isSigningActive ? "Stop signing" : "Start signing"}
           aria-pressed={isSigningActive}
           onClick={onToggleSigning}
+          disabled={!isSigningReady}
         >
-          <i className="fa-solid fa-hands-asl-interpreting"></i>
+          {!isSigningReady ? (
+            <i className="fa-solid fa-spinner fa-spin"></i>
+          ) : (
+            <i className="fa-solid fa-hands-asl-interpreting"></i>
+          )}
         </button>
 
         <div className={styles["separator"]} />

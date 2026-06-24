@@ -12,6 +12,7 @@ import {
   ConnectionState,
   DisconnectReason,
   LocalParticipant,
+  LocalVideoTrack,
   RemoteParticipant,
   RoomEvent,
   Track,
@@ -19,6 +20,7 @@ import {
   type Participant,
 } from "livekit-client";
 import { useSignKeypointPublisher } from "./hooks/useSignKeypointPublisher";
+import { useMediaPipeHolistic } from "./hooks/useMediaPipeHolistic";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import styles from "./MeetingRoom.module.css";
 
@@ -459,8 +461,15 @@ function MeetingRoomInner({
   const [isHostControlsOpen, setIsHostControlsOpen] = useState(false);
   const [isReactionsOpen, setIsReactionsOpen] = useState(false);
 
-  // Mount the mock keypoint publisher — emits only while isSigningActive=true.
-  useSignKeypointPublisher(isSigningActive);
+  // Extract cameraTrack from local participant
+  const cameraTrack = (localParticipant?.getTrackPublication(Track.Source.Camera)?.videoTrack ||
+    localParticipant?.getTrackPublication(Track.Source.Camera)?.track) as LocalVideoTrack | undefined;
+
+  // Mount MediaPipe Holistic processor eagerly to load scripts from CDN
+  const { rawKpRef, frameQueueRef, isReady: isMediaPipeReady } = useMediaPipeHolistic(cameraTrack);
+
+  // Mount the real keypoint publisher — emits only while isSigningActive=true.
+  useSignKeypointPublisher(isSigningActive, cameraTrack, rawKpRef, frameQueueRef);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [signLanguageCode, setSignLanguageCode] = useState(initialSignLanguageCode ?? "");
   const [captionLanguageCode, setCaptionLanguageCode] = useState(initialCaptionLanguageCode ?? "");
@@ -1236,6 +1245,7 @@ function MeetingRoomInner({
           }
         }}
         isSigningActive={isSigningActive}
+        isSigningReady={isMediaPipeReady}
         onToggleSigning={toggleSigning}
         isMenuOpen={isMenuOpen}
         toggleMenu={(e) => {
