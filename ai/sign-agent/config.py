@@ -29,6 +29,18 @@ class Config:
     spring_url: str
     worker_secret: str
 
+    # ── Real-model provisioning (KD-1/KD-7; only used when sign_backend == "model") ──
+    sign_model_repo: str        # public HF repo holding the checkpoints
+    sign_model_revision: str    # "main" or a commit SHA to pin (HF_REVISION)
+    sign_model_folder: str      # per-feature subfolder inside the repo
+    sign_model_file: str        # Conformer (sign→gloss) checkpoint filename
+    sign_gloss2text_file: str   # Gloss→Text checkpoint filename
+
+    # ── Output gating / full-pipeline logging (KD-3/KD-4) ──────────────────────
+    sign_blank_ratio_max: float     # drop windows whose CTC blank ratio exceeds this
+    sign_stability_windows: int     # emit a gloss as final after this many stable repeats
+    sign_log_gloss2text: bool       # run + log gloss→text on finalized glosses
+
     # ── Derived frame counts ──────────────────────────────────────────────────
     @property
     def window_frames(self) -> int:
@@ -51,7 +63,7 @@ class Config:
             livekit_url=os.getenv("LIVEKIT_URL", "ws://localhost:7880"),
             livekit_api_key=os.getenv("LIVEKIT_API_KEY", "devkey"),
             livekit_api_secret=os.getenv("LIVEKIT_API_SECRET", "secret"),
-            sign_backend=os.getenv("SIGN_BACKEND", "mock"),
+            sign_backend=os.getenv("SIGN_BACKEND", "model"),
             window_seconds=float(os.getenv("SIGN_WINDOW_SECONDS", str(WINDOW_SECONDS))),
             stride_seconds=float(os.getenv("SIGN_STRIDE_SECONDS", str(STRIDE_SECONDS))),
             assumed_fps=int(os.getenv("SIGN_ASSUMED_FPS", str(TARGET_FPS))),
@@ -59,4 +71,12 @@ class Config:
             mock_delay_seconds=float(os.getenv("MOCK_DELAY_SECONDS", "0.3")),
             spring_url=os.getenv("SPRING_URL", "http://localhost:8080"),
             worker_secret=os.getenv("WORKER_SECRET", "dev-worker-secret"),
+            sign_model_repo=os.getenv("SIGN_MODEL_REPO", "A-m-r/GP_Ishara_models"),
+            sign_model_revision=os.getenv("HF_REVISION", "main"),
+            sign_model_folder=os.getenv("SIGN_MODEL_FOLDER", "video_upload"),
+            sign_model_file=os.getenv("SIGN_MODEL_FILE", "MODEL_CHECKPOINT.pt"),
+            sign_gloss2text_file=os.getenv("SIGN_GLOSS2TEXT_FILE", "GLOSS2TEXT_CHECKPOINT.pt"),
+            sign_blank_ratio_max=float(os.getenv("SIGN_BLANK_RATIO_MAX", "0.99")),
+            sign_stability_windows=int(os.getenv("SIGN_STABILITY_WINDOWS", "3")),
+            sign_log_gloss2text=os.getenv("SIGN_LOG_GLOSS2TEXT", "1").lower() in ("1", "true", "yes"),
         )

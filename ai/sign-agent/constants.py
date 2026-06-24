@@ -61,7 +61,7 @@ BATCH_HEADER_SIZE = 2       # header floats before frame data begins
 #
 TARGET_FPS     = 24         # camera / extraction frame rate (matches training pipeline)
 WINDOW_SECONDS = 5.0        # model input window length   → 5.0 × 24 = 120 frames
-STRIDE_SECONDS = 0.1        # window emission cadence     → 0.1 × 24 ≈ 2–3 frames/stride
+STRIDE_SECONDS = 1.0        # window emission cadence     → 0.1 × 24 ≈ 2–3 frames/stride
 
 # Convenience: pre-computed frame counts at TARGET_FPS
 WINDOW_FRAMES = int(TARGET_FPS * WINDOW_SECONDS)   # 120

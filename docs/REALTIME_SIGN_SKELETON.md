@@ -156,13 +156,14 @@ These are intentional skeleton boundaries, not bugs:
 
 Both swap behind their existing interfaces; no transport/contract changes:
 
-- **Model:** implement `ConformerTranslator(Translator)` in `translator.py` loading
-  the Isharah-1000 Conformer (`epoch_0677.pt`, `input_dim=172`, CTC greedy decode →
-  gloss → Arabic), add `torch` to `requirements-model.txt`, set `SIGN_BACKEND=model`.
-  `build_translator()` already raises `NotImplementedError` on the `"model"` branch as the slot.
-- **Extraction:** replace `_buildMockFrame()` in `useSignKeypointPublisher.ts` with real
-  MediaPipe Holistic (JS/WASM) at 24 FPS + body-centric normalisation matching
-  `normalise_sequence()` in `ai/demo/realtime_conformer/test_video_inference.py`.
+- **Model:** ✅ **Done.** `ConformerTranslator(Translator)` is implemented in
+  `translator.py` (real Isharah-1000 Conformer + Gloss→Text, checkpoints provisioned
+  from Hugging Face), and `SIGN_BACKEND=model` is wired. See
+  [`REALTIME_SIGN_MODEL.md`](./REALTIME_SIGN_MODEL.md).
+- **Extraction:** ⏳ **Still mock — the real blocker.** Replace `_buildMockFrame()` in
+  `useSignKeypointPublisher.ts` with real MediaPipe Holistic (JS/WASM) at 24 FPS +
+  body-centric normalisation matching `normalise_sequence()` in
+  `ai/demo/realtime_conformer/test_video_inference.py`.
 
 ---
 

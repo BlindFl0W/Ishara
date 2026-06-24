@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
 *.pyc
+# Model checkpoints are provisioned from Hugging Face (download-if-missing / baked
+# in Docker) — not committed.
+assets/
