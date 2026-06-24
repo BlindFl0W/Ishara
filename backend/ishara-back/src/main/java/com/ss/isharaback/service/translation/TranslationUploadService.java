@@ -62,7 +62,8 @@ public class TranslationUploadService {
                 .orElseThrow(() -> new EntityNotFoundException("Language not found: " + request.getSourceLanguageCode()));
 
         Language targetLang = languageRepository.findById(request.getTargetLanguageCode())
-                .orElseThrow(() -> new EntityNotFoundException("Language not found: " + request.getTargetLanguageCode()));
+                .filter(lang -> lang.getType() == com.ss.isharaback.model.enums.LanguageType.TRANSLATION)
+                .orElseThrow(() -> new EntityNotFoundException("Translation language not found or invalid type: " + request.getTargetLanguageCode()));
 
         uploadValidator.validateUploadMetadata(request.getFilename(), request.getSizeBytes(), request.getContentType());
         quotaService.enforce(uploader.getId(), request.getSizeBytes());
@@ -74,7 +75,7 @@ public class TranslationUploadService {
         VideoTranslation translation = VideoTranslation.builder()
                 .uploader(uploader)
                 .sourceSignLanguage(sourceLang)
-                .targetSpokenLanguage(targetLang)
+                .targetOutputLanguage(targetLang)
                 .status(TranslationStatus.PENDING)
                 .videoTitle(videoTitle)
                 .videoPath(objectKey)

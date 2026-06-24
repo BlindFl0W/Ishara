@@ -14,6 +14,7 @@ import java.util.List;
 public class TranslationCallback {
     private String status; // "COMPLETED" or "FAILED"
     private String translatedText;
+    private String sourceText;
     private List<String> glosses;
     private Long processingTimeMs;
     private String errorMessage;

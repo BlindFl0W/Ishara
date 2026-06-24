@@ -34,7 +34,7 @@ public class TranslationJobPublisher {
                 .translationId(translation.getId())
                 .videoObjectKey(translation.getVideoPath())
                 .sourceLanguageCode(translation.getSourceSignLanguage().getCode())
-                .targetLanguageCode(translation.getTargetSpokenLanguage().getCode())
+                .targetLanguageCode(translation.getTargetOutputLanguage().getCode())
                 .build();
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

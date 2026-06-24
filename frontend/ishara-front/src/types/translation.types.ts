@@ -25,6 +25,7 @@ export interface TranslationResponse {
   translationId: number;
   status: TranslationStatus;
   translatedText: string | null;
+  sourceText: string | null;
   glosses: string[] | null;
   sourceLanguageName: string;
   sourceLanguageCode: string;

@@ -12,6 +12,7 @@ from model_loader import load_model, load_gloss2text_model
 from video_processor import extract_features
 from conformer_model import run_inference_on_chunk
 from gloss_to_text_model import translate_glosses
+from translator import translate_text
 
 logger = logging.getLogger(__name__)
 
@@ -105,14 +106,22 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
 
         # Gloss string → natural text
         post_stage(translationId, "TRANSLATING")
-        translated_text = translate_glosses(gloss_string, _g2t_model, _g_vocab, _t_vocab)
-        logger.info(f"Gloss-to-text result: '{translated_text}'")
+        source_text = translate_glosses(gloss_string, _g2t_model, _g_vocab, _t_vocab)
+        logger.info(f"Gloss-to-text result: '{source_text}'")
+
+        try:
+            translated_text = translate_text(source_text, targetLanguageCode)
+        except Exception as exc:
+            logger.warning("Translation to %s failed for id=%s: %s — falling back to Arabic",
+                           targetLanguageCode, translationId, exc)
+            translated_text = source_text
 
         processing_time_ms = int((time.time() - t_start) * 1000)
         glosses = gloss_string.split() if gloss_string else []
 
         result = {
             "status": "COMPLETED",
+            "sourceText": source_text,
             "translatedText": translated_text,
             "glosses": glosses,
             "processingTimeMs": processing_time_ms,

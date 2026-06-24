@@ -288,6 +288,12 @@ export default function History() {
                             </button>
                           </div>
                           <p className={styles['result-text']}>{t.translatedText}</p>
+                          {t.sourceText && t.sourceText !== t.translatedText && (
+                            <div className={styles['source-text-block']}>
+                              <h4 className={styles['source-text-title']}>Original (Arabic)</h4>
+                              <p className={styles['source-text']}>{t.sourceText}</p>
+                            </div>
+                          )}
                           {t.glosses && t.glosses.length > 0 && (
                             <div className={styles.glosses}>
                               {t.glosses.map((g, i) => (

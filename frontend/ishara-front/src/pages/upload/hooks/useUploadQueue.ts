@@ -201,14 +201,12 @@ export function useUploadQueue() {
   // ── Derived view state ───────────────────────────────────────────────────
   const focusedEntry = resolveFocus(entries, focusedId);
   const readyCount = entries.filter(e => e.phase === 'ready').length;
-  const hasQueue = entries.length > 1;
 
   return {
     entries,
     focusedEntry,
     focusedId,
     readyCount,
-    hasQueue,
     statusFor,
     // handlers
     addFiles,

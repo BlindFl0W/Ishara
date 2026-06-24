@@ -21,13 +21,12 @@ interface UploadFormData {
 }
 
 export default function Upload() {
-  const { signLanguages, spokenLanguages, isLoading: langsLoading } = useLanguages();
+  const { signLanguages, translationLanguages, isLoading: langsLoading } = useLanguages();
   const {
     entries,
     focusedEntry,
     focusedId,
     readyCount,
-    hasQueue,
     statusFor,
     addFiles,
     startQueue,
@@ -47,14 +46,14 @@ export default function Upload() {
 
   // Set default languages from user preferences once languages are loaded.
   useEffect(() => {
-    if (signLanguages.length === 0 && spokenLanguages.length === 0) return;
+    if (signLanguages.length === 0 && translationLanguages.length === 0) return;
     authService.getCurrentUser().then(user => {
       resetForm({
         signLanguage: user.preferredSignLanguage?.code ?? signLanguages[0]?.code ?? '',
-        outputLanguage: user.preferredCaptionLanguage?.code ?? spokenLanguages[0]?.code ?? '',
+        outputLanguage: translationLanguages.find(l => l.code.toLowerCase() === user.preferredCaptionLanguage?.code?.toLowerCase())?.code ?? translationLanguages.find(l => l.code === 'en')?.code ?? '',
       });
     });
-  }, [resetForm, signLanguages, spokenLanguages]);
+  }, [resetForm, signLanguages, translationLanguages]);
 
   // Auto-dismiss validation error after 5 seconds.
   useEffect(() => {
@@ -64,7 +63,7 @@ export default function Upload() {
   }, [validationError]);
 
   const signLanguageOptions = signLanguages.map(l => ({ value: l.code, label: l.name }));
-  const outputLanguageOptions = spokenLanguages.map(l => ({ value: l.code, label: l.name }));
+  const outputLanguageOptions = translationLanguages.map(l => ({ value: l.code, label: l.name }));
 
   const onStart = (data: UploadFormData) => {
     // The optional title only makes sense for a single video; multi-batch titles default to filenames.
@@ -140,14 +139,14 @@ export default function Upload() {
           <CurrentDetail
             entry={focusedEntry}
             status={focusedEntry ? statusFor(focusedEntry) : null}
-            showStartOver={!hasQueue}
+            showStartOver={entries.length <= 1}
             onCancel={cancel}
             onRetry={retry}
             onReset={reset}
           />
         </div>
 
-        {hasQueue && (
+        {entries.length > 0 && (
           <UploadQueue
             entries={entries}
             focusedId={focusedId}

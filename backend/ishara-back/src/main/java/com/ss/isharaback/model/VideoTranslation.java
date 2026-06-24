@@ -37,7 +37,7 @@ public class VideoTranslation extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "target_spoken_language", referencedColumnName = "code", nullable = false)
-    private Language targetSpokenLanguage;
+    private Language targetOutputLanguage;
 
     @Column(name = "video_title", length = 255)
     private String videoTitle;
@@ -48,6 +48,9 @@ public class VideoTranslation extends BaseEntity {
     /** Declared upload size in bytes (set at init); used for per-user daily byte quotas. */
     @Column(name = "size_bytes")
     private Long sizeBytes;
+
+    @Column(name = "source_text", columnDefinition = "TEXT")
+    private String sourceText;
 
     @Column(name = "translated_text", columnDefinition = "TEXT")
     private String translatedText;

@@ -17,6 +17,11 @@ export const languageService = {
     return response.data;
   },
 
+  getTranslationLanguages: async (): Promise<Language[]> => {
+    const response = await apiClient.get<Language[]>('/languages/translation');
+    return response.data;
+  },
+
   getLanguage: async (code: string): Promise<Language> => {
     const response = await apiClient.get<Language>(`/languages/${code}`);
     return response.data;

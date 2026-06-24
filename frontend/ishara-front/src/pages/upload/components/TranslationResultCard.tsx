@@ -76,6 +76,13 @@ export function TranslationResultCard({ result }: TranslationResultCardProps) {
 
       <p className={styles['result-text']}>{result.translatedText}</p>
 
+      {result.sourceText && result.sourceText !== result.translatedText && (
+        <div className={styles['source-text-block']}>
+          <h4 className={styles['source-text-title']}>Original (Arabic)</h4>
+          <p className={styles['source-text']}>{result.sourceText}</p>
+        </div>
+      )}
+
       {result.glosses && result.glosses.length > 0 && (
         <div className={styles.glosses}>
           {result.glosses.map((gloss, i) => (
