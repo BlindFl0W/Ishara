@@ -27,6 +27,7 @@ from translator import Translator, build_translator
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("sign-agent")
+logger.setLevel(logging.INFO)
 
 CONFIG = Config.from_env()
 
