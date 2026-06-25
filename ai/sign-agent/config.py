@@ -88,6 +88,6 @@ class Config:
             sign_blank_ratio_max=float(os.getenv("SIGN_BLANK_RATIO_MAX", "0.99")),
             sign_stability_windows=int(os.getenv("SIGN_STABILITY_WINDOWS", "3")),
             sign_log_gloss2text=os.getenv("SIGN_LOG_GLOSS2TEXT", "1").lower() in ("1", "true", "yes"),
-            sign_segmentation=os.getenv("SIGN_SEGMENTATION", "continuous"),
+            sign_segmentation=os.getenv("SIGN_SEGMENTATION", "manual"),
             sign_max_segment_seconds=float(os.getenv("SIGN_MAX_SEGMENT_SECONDS", str(MAX_SEGMENT_SECONDS))),
         )

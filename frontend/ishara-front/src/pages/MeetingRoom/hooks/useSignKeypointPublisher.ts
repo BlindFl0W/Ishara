@@ -9,11 +9,10 @@ const FEATURE_DIM = 172;         // 86 keypoints × (x, y) — body-centric norm
 const BATCH_INTERVAL_MS = 100;   // emit every ~100ms
 
 // Segmentation mode — must match the server's SIGN_SEGMENTATION.
-//   "manual"  → SPACE-key push-to-segment: stream REAL frames only, while recording.
-//   otherwise → continuous sliding-window stream (the default; pads to keep the
-//               server window fed).
+//   "manual"  → SPACE-key push-to-segment: stream REAL frames only, while recording (default).
+//   "continuous" → sliding-window stream (pads to keep the server window fed).
 const SEGMENTATION_MODE: "continuous" | "manual" =
-  import.meta.env.VITE_SIGN_SEGMENTATION === "manual" ? "manual" : "continuous";
+  import.meta.env.VITE_SIGN_SEGMENTATION === "continuous" ? "continuous" : "manual";
 
 function computeCropParams(w: number, h: number) {
   const crop = Math.min(w, h);

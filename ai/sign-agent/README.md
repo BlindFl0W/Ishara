@@ -39,7 +39,7 @@ LIVEKIT_URL=ws://localhost:7880
 LIVEKIT_API_KEY=devkey
 LIVEKIT_API_SECRET=secret
 
-SIGN_BACKEND=mock           # "mock" for skeleton; "model" once real model is wired
+SIGN_BACKEND=model          # "model" = real Conformer (default); "mock" for fast dev/CI
 SIGN_WINDOW_SECONDS=5.0     # model input window (120 frames @ 24fps)
 SIGN_STRIDE_SECONDS=0.1     # emit cadence (2 new frames @ 24fps)
 SIGN_ASSUMED_FPS=24         # must match TARGET_FPS in training pipeline

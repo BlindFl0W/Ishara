@@ -8,9 +8,10 @@ const SIGN_SEGMENT_TOPIC = "sign-segment";
 // in the browser console (e.g. type "[SignSegment]" in the devtools filter box).
 const LOG = "[SignSegment]";
 
-// Must match the server's SIGN_SEGMENTATION. The hook is inert unless "manual".
+// Must match the server's SIGN_SEGMENTATION. Defaults to "manual"; the hook is
+// inert only when explicitly set to "continuous".
 const SEGMENTATION_MODE: "continuous" | "manual" =
-  import.meta.env.VITE_SIGN_SEGMENTATION === "manual" ? "manual" : "continuous";
+  import.meta.env.VITE_SIGN_SEGMENTATION === "continuous" ? "continuous" : "manual";
 
 /**
  * Manual SPACE-key segmentation control.

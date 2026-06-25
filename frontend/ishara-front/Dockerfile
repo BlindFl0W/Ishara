@@ -12,8 +12,8 @@ RUN npm ci
 ARG VITE_API_BASE_URL=/api
 ARG VITE_WS_URL=ws://localhost/ws
 # Segmentation mode — must match the server's SIGN_SEGMENTATION.
-# Set to "manual" via docker-compose build args or `--build-arg VITE_SIGN_SEGMENTATION=manual`.
-ARG VITE_SIGN_SEGMENTATION=continuous
+# Default manual; override via docker-compose build args or `--build-arg VITE_SIGN_SEGMENTATION=continuous`.
+ARG VITE_SIGN_SEGMENTATION=manual
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ENV VITE_WS_URL=$VITE_WS_URL
 ENV VITE_SIGN_SEGMENTATION=$VITE_SIGN_SEGMENTATION

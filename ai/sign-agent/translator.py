@@ -186,7 +186,23 @@ class ConformerTranslator:
 
         with self._lock:
             self._ensure_model()
+
+            # ── LOG 1/3: INPUT — a keypoint window/segment has reached the model.
+            T, D = window.shape
+            kp = window.reshape(T, N_KEYPOINTS, 2)
+            rh = not np.allclose(kp[:, KP_RIGHT_HAND_ROWS[0]:KP_RIGHT_HAND_ROWS[1]], 0)
+            lh = not np.allclose(kp[:, KP_LEFT_HAND_ROWS[0]:KP_LEFT_HAND_ROWS[1]], 0)
+            pose = not np.allclose(kp[:, KP_POSE_ROWS[0]:KP_POSE_ROWS[1]], 0)
+            logger.info(
+                "[1/3] INPUT  → window=(%d, %d) is_segment=%s | rh=%s lh=%s pose=%s",
+                T, D, is_segment,
+                "✓" if rh else "–", "✓" if lh else "–", "✓" if pose else "–",
+            )
+
             gloss, blank_ratio = run_inference_on_chunk(window, self._model, self._idx2word)
+
+            # ── LOG 2/3: GLOSS — raw Conformer CTC-decoded output.
+            logger.info("[2/3] GLOSS  → %r (blank=%.2f)", gloss, blank_ratio)
 
             # KD-4: drop empty / low-confidence (mostly-blank) windows.
             if not gloss or blank_ratio > self._blank_max:
@@ -217,10 +233,8 @@ class ConformerTranslator:
         if self._log_g2t and self._g2t is not None:
             from gloss_to_text_model import translate_glosses
             text = translate_glosses(gloss, self._g2t, self._g_vocab, self._t_vocab)
-            logger.info(
-                "sign full-pipeline: gloss=%r → text=%r (blank=%.2f)",
-                gloss, text, blank_ratio,
-            )
+            # ── LOG 3/3: TEXT — Gloss→Text transformer (final natural-Arabic) output.
+            logger.info("[3/3] TEXT   → gloss=%r → text=%r (blank=%.2f)", gloss, text, blank_ratio)
         return SignResult(text=gloss, is_final=True)
 
     def warmup(self) -> None:

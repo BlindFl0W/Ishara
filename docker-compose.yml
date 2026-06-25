@@ -139,9 +139,9 @@ services:
       args:
         VITE_API_BASE_URL: /api
         VITE_WS_URL: ws://localhost/ws
-        # Manual SPACE-key segmentation — set to "manual" here AND in root .env
-        # (SIGN_SEGMENTATION=manual) so client and server agree. Default: continuous.
-        VITE_SIGN_SEGMENTATION: ${VITE_SIGN_SEGMENTATION:-continuous}
+        # Segmentation mode — read from root .env; must match the server's SIGN_SEGMENTATION.
+        # Default: manual (SPACE-key segment-then-infer).
+        VITE_SIGN_SEGMENTATION: ${VITE_SIGN_SEGMENTATION:-manual}
     container_name: ishara-frontend
     ports:
       - "80:80"
@@ -154,8 +154,9 @@ services:
   #   LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile captions up --build
   # Joins on backend-network and reaches LiveKit media via the host LAN IP that
   # LiveKit advertises (see LIVEKIT_NODE_IP on the livekit service).
-  # Defaults to mock ASR. For real models, build the image with the model deps and switch backend:
-  #   CAPTION_INSTALL_MODELS=true CAPTION_ASR_BACKEND=model docker compose --profile captions up --build
+  # Defaults to real-model ASR (CAPTION_ASR_BACKEND=model, image built with model deps).
+  # For a fast/no-download dev loop, switch to mock:
+  #   CAPTION_INSTALL_MODELS=false CAPTION_ASR_BACKEND=mock docker compose --profile captions up --build
   caption-agent:
     build:
       context: ./ai/caption-agent
