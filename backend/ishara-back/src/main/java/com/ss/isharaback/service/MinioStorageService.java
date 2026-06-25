@@ -2,19 +2,20 @@ package com.ss.isharaback.service;
 
 import com.ss.isharaback.config.MinioConfig;
 import com.ss.isharaback.dto.storage.StoredObject;
+import com.ss.isharaback.exception.InvalidFileException;
 import io.minio.*;
 import io.minio.errors.ErrorResponseException;
 import io.minio.http.Method;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.tika.Tika;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
-<<<<<<< HEAD
-import java.util.Optional;
-=======
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -22,19 +23,19 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.Set;
->>>>>>> main
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import java.io.ByteArrayInputStream;
 
 /**
  * Pure storage gateway for MinIO: presign, stat, delete, and object-key construction.
  * <p>
- * File-validation policy has been moved to
+ * Video upload uses the direct browser→MinIO presigned-PUT flow ({@link #buildObjectKey} +
+ * {@link #presignPutUrl} + {@link #statObject}); video-file validation lives in
  * {@link com.ss.isharaback.service.translation.VideoUploadValidator}. The legacy multipart
- * {@code uploadVideo} / {@code validateVideoFile} paths have been removed together with the
- * associated Tika dependency (now unused here; the pom entry can be cleaned up separately).
+ * {@code uploadVideo} path has been removed. Image (avatar) uploads still go through the backend
+ * and are validated here via Tika magic-byte detection.
  */
 @Service
 @RequiredArgsConstructor
@@ -50,35 +51,26 @@ public class MinioStorageService {
     @Value("${minio.bucket-name}")
     private String bucketName;
 
-<<<<<<< HEAD
-=======
     @Value("${minio.external-endpoint:}")
     private String externalEndpoint;
 
     @Value("${minio.endpoint}")
     private String internalEndpoint;
 
-    private static final Set<String> ALLOWED_VIDEO_EXTENSIONS = Set.of("mp4", "webm", "mov", "avi");
-    private static final Set<String> ALLOWED_VIDEO_MIME_TYPES = Set.of(
-            "video/mp4", "video/webm", "video/quicktime", "video/x-msvideo"
-    );
     private static final Set<String> ALLOWED_IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
     private static final Set<String> ALLOWED_IMAGE_MIME_TYPES = Set.of(
             "image/jpeg", "image/png", "image/webp"
     );
-    private static final long MAX_VIDEO_SIZE = 500L * 1024 * 1024; // 500 MB
     private static final long MAX_IMAGE_SIZE = 10L * 1024 * 1024; // 10 MB
 
     private final Tika tika = new Tika();
 
->>>>>>> main
     /**
      * Builds the canonical object key for a user's uploaded video.
      * The caller is responsible for supplying a validated, already-parsed extension
      * (use {@link com.ss.isharaback.service.translation.VideoUploadValidator#parseExtension}).
      * Format: {@code users/{userId}/videos/{uuid}.{extension}}
      */
-<<<<<<< HEAD
     public String buildObjectKey(Long userId, String extension) {
         return "users/" + userId + "/videos/" + UUID.randomUUID() + "." + extension;
     }
@@ -91,26 +83,35 @@ public class MinioStorageService {
     public String presignPutUrl(String objectKey, long ttlSeconds) {
         try {
             return presignClient.getPresignedObjectUrl(
-=======
-    public String uploadVideo(MultipartFile file, Long userId) {
-        validateFile(file, ALLOWED_VIDEO_EXTENSIONS, ALLOWED_VIDEO_MIME_TYPES, MAX_VIDEO_SIZE);
+                    GetPresignedObjectUrlArgs.builder()
+                            .method(Method.PUT)
+                            .bucket(bucketName)
+                            .object(objectKey)
+                            .expiry((int) ttlSeconds, TimeUnit.SECONDS)
+                            .build());
+        } catch (Exception e) {
+            log.error("Failed to generate presigned PUT URL for {}: {}", objectKey, e.getMessage());
+            throw new RuntimeException("Failed to generate upload URL", e);
+        }
+    }
 
-        String extension = getExtension(file.getOriginalFilename());
-        String objectKey = "users/" + userId + "/videos/" + UUID.randomUUID() + "." + extension;
-
-        try (InputStream inputStream = file.getInputStream()) {
-            minioClient.putObject(PutObjectArgs.builder()
+    /**
+     * Returns the stored object's metadata, or {@link Optional#empty()} if the object does not
+     * exist. Used at commit time to confirm the browser actually completed the direct upload.
+     */
+    public Optional<StoredObject> statObject(String objectKey) {
+        try {
+            StatObjectResponse stat = minioClient.statObject(StatObjectArgs.builder()
                     .bucket(bucketName)
                     .object(objectKey)
-                    .stream(inputStream, file.getSize(), -1)
-                    .contentType(file.getContentType())
                     .build());
-
-            log.info("Uploaded video to MinIO: {}", objectKey);
-            return objectKey;
+            return Optional.of(new StoredObject(stat.size(), stat.contentType()));
+        } catch (ErrorResponseException e) {
+            // NoSuchKey (and similar) → object not present
+            return Optional.empty();
         } catch (Exception e) {
-            log.error("Failed to upload video to MinIO: {}", e.getMessage());
-            throw new RuntimeException("Failed to upload video to storage", e);
+            log.error("Failed to stat object {}: {}", objectKey, e.getMessage());
+            throw new RuntimeException("Failed to verify uploaded object", e);
         }
     }
 
@@ -150,52 +151,26 @@ public class MinioStorageService {
         }
         try {
             String url = minioClient.getPresignedObjectUrl(
->>>>>>> main
                     GetPresignedObjectUrlArgs.builder()
-                            .method(Method.PUT)
+                            .method(Method.GET)
                             .bucket(bucketName)
                             .object(objectKey)
-                            .expiry((int) ttlSeconds, TimeUnit.SECONDS)
+                            .expiry(1, TimeUnit.HOURS)
                             .build());
-            
+
             // Rewrite internal docker network host to external host if configured
             if (externalEndpoint != null && !externalEndpoint.trim().isEmpty() && internalEndpoint != null) {
                 return url.replace(internalEndpoint, externalEndpoint);
             }
             return url;
         } catch (Exception e) {
-<<<<<<< HEAD
-            log.error("Failed to generate presigned PUT URL for {}: {}", objectKey, e.getMessage());
-            throw new RuntimeException("Failed to generate upload URL", e);
-=======
             log.error("Failed to generate pre-signed URL for: {}", objectKey);
             throw new RuntimeException("Failed to generate presigned URL", e);
->>>>>>> main
         }
     }
 
     /**
-     * Returns the stored object's metadata, or {@link Optional#empty()} if the object does not
-     * exist. Used at commit time to confirm the browser actually completed the direct upload.
-     */
-    public Optional<StoredObject> statObject(String objectKey) {
-        try {
-            StatObjectResponse stat = minioClient.statObject(StatObjectArgs.builder()
-                    .bucket(bucketName)
-                    .object(objectKey)
-                    .build());
-            return Optional.of(new StoredObject(stat.size(), stat.contentType()));
-        } catch (ErrorResponseException e) {
-            // NoSuchKey (and similar) → object not present
-            return Optional.empty();
-        } catch (Exception e) {
-            log.error("Failed to stat object {}: {}", objectKey, e.getMessage());
-            throw new RuntimeException("Failed to verify uploaded object", e);
-        }
-    }
-
-    /**
-     * Deletes a video from MinIO. Callers should swallow exceptions if deletion is best-effort.
+     * Deletes an object from MinIO. Callers should swallow exceptions if deletion is best-effort.
      */
     public void deleteObject(String objectKey) {
         if (objectKey == null || objectKey.trim().isEmpty()) {
@@ -206,7 +181,7 @@ public class MinioStorageService {
                     .bucket(bucketName)
                     .object(objectKey)
                     .build());
-            log.info("Deleted video from MinIO: {}", objectKey);
+            log.info("Deleted object from MinIO: {}", objectKey);
         } catch (Exception e) {
             log.error("Failed to delete object from MinIO: {}", objectKey);
             throw new RuntimeException("Failed to delete object from storage", e);
@@ -278,8 +253,6 @@ public class MinioStorageService {
         }
     }
 
-<<<<<<< HEAD
-=======
     /**
      * Validates the uploaded file:
      * 1. Non-empty
@@ -327,5 +300,4 @@ public class MinioStorageService {
         }
         return filename.substring(filename.lastIndexOf('.') + 1).toLowerCase();
     }
->>>>>>> main
 }
