@@ -6,6 +6,7 @@ interface LanguageContextValue {
   signLanguages: Language[];
   captionLanguages: Language[];
   spokenLanguages: Language[];
+  translationLanguages: Language[];
   isLoading: boolean;
   error: Error | null;
 }
@@ -14,6 +15,7 @@ const LanguageContext = createContext<LanguageContextValue>({
   signLanguages: [],
   captionLanguages: [],
   spokenLanguages: [],
+  translationLanguages: [],
   isLoading: true,
   error: null,
 });
@@ -22,6 +24,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [signLanguages, setSignLanguages] = useState<Language[]>([]);
   const [captionLanguages, setCaptionLanguages] = useState<Language[]>([]);
   const [spokenLanguages, setSpokenLanguages] = useState<Language[]>([]);
+  const [translationLanguages, setTranslationLanguages] = useState<Language[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
@@ -34,10 +37,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
         const captionSpokenLanguages = langs.filter((lang) => lang.type === 'CAPTION_SPOKEN');
         const signLanguages = langs.filter((lang) => lang.type === 'SIGN');
+        const translationLanguages = langs.filter((lang) => lang.type === 'TRANSLATION');
 
         setSignLanguages(signLanguages);
         setCaptionLanguages(captionSpokenLanguages);
         setSpokenLanguages(captionSpokenLanguages);
+        setTranslationLanguages(translationLanguages);
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(err);
@@ -51,7 +56,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   return (
     <LanguageContext.Provider
-      value={{ signLanguages, captionLanguages, spokenLanguages, isLoading, error }}
+      value={{ signLanguages, captionLanguages, spokenLanguages, translationLanguages, isLoading, error }}
     >
       {children}
     </LanguageContext.Provider>

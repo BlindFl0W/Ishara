@@ -1,5 +1,5 @@
-import type { TranslationNotification } from '../../hooks/useTranslationNotifications';
-import styles from './TranslationToast.module.css';
+import type { TranslationNotification } from '../contexts/TranslationLiveContext.tsx';
+import styles from '../components/TranslationToast.module.css';
 
 interface Props {
   notifications: TranslationNotification[];

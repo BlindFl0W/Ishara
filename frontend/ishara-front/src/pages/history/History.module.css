@@ -258,6 +258,29 @@
   color: var(--text-primary);
 }
 
+.source-text-block {
+  margin-top: 4px;
+  padding: 12px;
+  background-color: var(--bg-app);
+  border-radius: var(--radius-sm);
+}
+
+.source-text-title {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0 0 6px 0;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.source-text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
 .glosses {
   display: flex;
   flex-wrap: wrap;

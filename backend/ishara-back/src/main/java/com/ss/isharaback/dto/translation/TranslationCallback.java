@@ -14,7 +14,10 @@ import java.util.List;
 public class TranslationCallback {
     private String status; // "COMPLETED" or "FAILED"
     private String translatedText;
+    private String sourceText;
     private List<String> glosses;
     private Long processingTimeMs;
     private String errorMessage;
+    /** Stable id for this logical delivery; reused across the worker's HTTP retries for dedupe. */
+    private String deliveryId;
 }

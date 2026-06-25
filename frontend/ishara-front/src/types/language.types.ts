@@ -1,4 +1,4 @@
-export type LanguageType = 'CAPTION_SPOKEN' | 'SIGN';
+export type LanguageType = 'CAPTION_SPOKEN' | 'SIGN' | 'TRANSLATION';
 
 export interface Language {
   code: string;

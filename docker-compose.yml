@@ -11,7 +11,7 @@ services:
     networks:
       - backend-network
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -34,6 +34,9 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+      # Allow the browser to PUT directly to MinIO via presigned URLs (CORS preflight). Restrict to
+      # the app origin(s) in production.
+      MINIO_API_CORS_ALLOW_ORIGIN: ${MINIO_CORS_ALLOW_ORIGIN:-*}
     command: server /data --console-address ":9001"
     ports:
       - "9000:9000"
@@ -47,6 +50,20 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # One-shot: create the ishara-videos bucket on first start.
+  minio-init:
+    image: minio/mc
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+    entrypoint: >
+      /bin/sh -c " mc alias set local http://minio:9000 $${MINIO_ACCESS_KEY} $${MINIO_SECRET_KEY} && mc mb --ignore-existing local/ishara-videos && echo 'MinIO bucket ready' "
+    networks:
+      - backend-network
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -113,6 +130,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       MINIO_ENDPOINT: http://minio:9000
+      # Host-reachable origin for presigned URLs handed to the browser (NOT the in-cluster host).
+      MINIO_EXTERNAL_ENDPOINT: ${MINIO_EXTERNAL_ENDPOINT:-http://localhost:9000}
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
       SPRING_RABBITMQ_HOST: rabbitmq
@@ -141,7 +160,6 @@ services:
     networks:
       - backend-network
 
-
   frontend:
     build:
       context: ./frontend/ishara-front
@@ -163,6 +181,34 @@ services:
     networks:
       - backend-network
 
+  # Scale horizontally for more throughput: `docker compose up --scale ai-worker=3`.
+  # Each replica is a --pool=solo worker (MediaPipe/PyTorch are not fork-safe) consuming the shared
+  # translation.queue with prefetch=1, so jobs run in parallel across replicas safely. No
+  # container_name here — a fixed name would prevent running more than one replica.
+  ai-worker:
+    build:
+      context: ./ai/production
+      dockerfile: Dockerfile
+      args:
+        # HF revision whose weights are baked into the image (float: main).
+        HF_REVISION: main
+    container_name: ishara-ai-worker
+    env_file:
+      - .env
+    environment:
+      # Override localhost URLs so the worker talks to sibling containers
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672//
+      SPRING_URL: http://backend:8080
+      MINIO_ENDPOINT: minio:9000
+      # Model weights are baked into the image at build time (see ai/production/Dockerfile).
+      ASSETS_DIR: /app/assets
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - backend-network
   # Caption agent — opt-in via the `captions` profile:
   #   LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile captions up --build
   # Joins on backend-network and reaches LiveKit media via the host LAN IP that

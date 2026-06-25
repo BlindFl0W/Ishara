@@ -10,6 +10,12 @@ app.conf.update(
             "translation.queue",
             Exchange("translation.exchange", type="direct"),
             routing_key="translation.process",
+            # Dead-letter rejected (poison) messages. MUST match the backend's queue args exactly
+            # (config/RabbitMQConfig.java) or RabbitMQ rejects the redeclare with PRECONDITION_FAILED.
+            queue_arguments={
+                "x-dead-letter-exchange": "translation.dlx",
+                "x-dead-letter-routing-key": "translation.dead",
+            },
         ),
     ),
     task_default_queue="translation.queue",

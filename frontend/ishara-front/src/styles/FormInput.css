@@ -111,3 +111,52 @@
 .select-wrapper:focus-within .chevron {
   color: var(--text-primary);
 }
+
+/* Searchable Select Dropdown */
+.searchable-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 200px;
+  overflow-y: auto;
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius-sm);
+  z-index: 50;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  box-shadow: var(--shadow-md);
+}
+
+.searchable-dropdown.dropdown-up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.searchable-dropdown li {
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  transition: background-color 0.15s ease;
+}
+
+.searchable-dropdown li:hover {
+  background-color: var(--bg-hover);
+}
+
+.searchable-dropdown li.selected {
+  background-color: var(--color-primary-100);
+  color: var(--color-primary-700);
+  font-weight: 500;
+}
+
+.searchable-dropdown li.no-options {
+  color: var(--text-muted);
+  cursor: default;
+}
+.searchable-dropdown li.no-options:hover {
+  background-color: transparent;
+}

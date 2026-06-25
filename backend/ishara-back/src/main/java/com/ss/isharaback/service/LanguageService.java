@@ -42,6 +42,12 @@ public class LanguageService {
         return languageMapper.toDtoList(languages);
     }
 
+    public List<LanguageDto> getTranslationLanguages() {
+        log.debug("Fetching translation languages");
+        List<Language> languages = languageRepository.findByType(LanguageType.TRANSLATION);
+        return languageMapper.toDtoList(languages);
+    }
+
     public LanguageDto getLanguage(String code) {
         log.debug("Fetching language with code: {}", code);
         Language language = languageRepository.findById(code)

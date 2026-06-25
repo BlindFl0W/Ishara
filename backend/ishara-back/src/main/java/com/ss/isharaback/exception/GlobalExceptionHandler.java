@@ -225,6 +225,19 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Handle quota / rate-limit violations
+     */
+    @ExceptionHandler(QuotaExceededException.class)
+    public ResponseEntity<ErrorResponse> handleQuotaExceededException(
+            QuotaExceededException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Quota exceeded: {}", ex.getMessage());
+
+        ErrorResponse errorResponse = ErrorResponse.builder()
+                .timestamp(OffsetDateTime.now())
+                .status(HttpStatus.TOO_MANY_REQUESTS.value())
+                .error("Too Many Requests")
      * Handle invalid request arguments
      */
     @ExceptionHandler(IllegalArgumentException.class)

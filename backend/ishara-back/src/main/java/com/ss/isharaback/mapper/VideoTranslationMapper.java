@@ -17,14 +17,16 @@ public class VideoTranslationMapper {
                 .glosses(t.getGlosses())
                 .sourceLanguageName(t.getSourceSignLanguage().getName())
                 .sourceLanguageCode(t.getSourceSignLanguage().getCode())
-                .targetLanguageName(t.getTargetCaptionLanguage().getName())
-                .targetLanguageCode(t.getTargetCaptionLanguage().getCode())
+                .sourceText(t.getSourceText())
+                .targetLanguageName(t.getTargetOutputLanguage().getName())
+                .targetLanguageCode(t.getTargetOutputLanguage().getCode())
                 .videoTitle(t.getVideoTitle() != null ? t.getVideoTitle()
                         : t.getVideoPath() != null ? Paths.get(t.getVideoPath()).getFileName().toString()
                         : "Untitled Video")
                 .createdAt(t.getCreatedAt())
                 .errorMessage(t.getErrorMessage())
                 .processingTimeMs(t.getProcessingTimeMs())
+                .stage(t.getStage())
                 .build();
     }
 }

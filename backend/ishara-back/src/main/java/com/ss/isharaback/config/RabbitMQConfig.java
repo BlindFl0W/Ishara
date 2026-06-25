@@ -14,14 +14,29 @@ public class RabbitMQConfig {
     public static final String QUEUE = "translation.queue";
     public static final String ROUTING_KEY = "translation.process";
 
+    // Dead-letter topology: messages rejected by the worker (poison / un-processable) are routed
+    // here for inspection instead of being dropped or redelivered forever.
+    public static final String DLX = "translation.dlx";
+    public static final String DLQ = "translation.dlq";
+    public static final String DLQ_ROUTING_KEY = "translation.dead";
+
     @Bean
     public DirectExchange translationExchange() {
         return new DirectExchange(EXCHANGE);
     }
 
+    /**
+     * Main work queue. Declared with a dead-letter exchange so rejected messages dead-letter.
+     * NOTE: queue arguments are immutable — if {@code translation.queue} already exists from an
+     * earlier run without these args, recreate it (`docker compose down -v`) or RabbitMQ will throw
+     * PRECONDITION_FAILED. The worker (ai/production/celery_app.py) declares the same args.
+     */
     @Bean
     public Queue translationQueue() {
-        return QueueBuilder.durable(QUEUE).build();
+        return QueueBuilder.durable(QUEUE)
+                .withArgument("x-dead-letter-exchange", DLX)
+                .withArgument("x-dead-letter-routing-key", DLQ_ROUTING_KEY)
+                .build();
     }
 
     @Bean
@@ -30,6 +45,24 @@ public class RabbitMQConfig {
                 .bind(translationQueue)
                 .to(translationExchange)
                 .with(ROUTING_KEY);
+    }
+
+    @Bean
+    public DirectExchange translationDlx() {
+        return new DirectExchange(DLX);
+    }
+
+    @Bean
+    public Queue translationDlq() {
+        return QueueBuilder.durable(DLQ).build();
+    }
+
+    @Bean
+    public Binding translationDlqBinding(Queue translationDlq, DirectExchange translationDlx) {
+        return BindingBuilder
+                .bind(translationDlq)
+                .to(translationDlx)
+                .with(DLQ_ROUTING_KEY);
     }
 
     @Bean

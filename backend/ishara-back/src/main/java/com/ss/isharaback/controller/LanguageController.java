@@ -34,6 +34,12 @@ public class LanguageController {
         return ResponseEntity.ok(ApiResponse.success(languages));
     }
 
+    @GetMapping("/translation")
+    public ResponseEntity<ApiResponse<List<LanguageDto>>> getTranslationLanguages() {
+        List<LanguageDto> languages = languageService.getTranslationLanguages();
+        return ResponseEntity.ok(ApiResponse.success(languages));
+    }
+
     @GetMapping("/{code}")
     public ResponseEntity<ApiResponse<LanguageDto>> getLanguage(@PathVariable String code) {
         LanguageDto language = languageService.getLanguage(code);
