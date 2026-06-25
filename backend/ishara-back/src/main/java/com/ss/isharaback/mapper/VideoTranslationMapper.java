@@ -24,6 +24,7 @@ public class VideoTranslationMapper {
                         : "Untitled Video")
                 .createdAt(t.getCreatedAt())
                 .errorMessage(t.getErrorMessage())
+                .processingTimeMs(t.getProcessingTimeMs())
                 .build();
     }
 }

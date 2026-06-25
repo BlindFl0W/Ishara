@@ -12,6 +12,7 @@ export interface TranslationResponse {
   videoTitle: string;
   createdAt: string;
   errorMessage: string | null;
+  processingTimeMs: number | null;
 }
 
 export interface PageResponse<T> {

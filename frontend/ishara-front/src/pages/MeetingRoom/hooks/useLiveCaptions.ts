@@ -5,6 +5,7 @@ import type { LiveCaptionSegment } from "../../../utils/captionSegments";
 
 const MAX_SEGMENTS = 50;
 const CAPTIONS_TOPIC = "captions";
+const SIGN_TEXT_TOPIC = "sign-text";
 
 /** Shape of the JSON payload the caption agent publishes on the "captions" data topic. */
 interface CaptionDataMessage {
@@ -16,16 +17,36 @@ interface CaptionDataMessage {
 }
 
 /**
- * Collect live caption segments from LiveKit.
+ * Shape of the JSON payload the sign-agent publishes on the "sign-text" data topic.
  *
- * The caption agent delivers segments as targeted data messages (`publish_data` on the
- * `"captions"` topic) addressed only to participants who have their captions panel open, so
- * users with captions closed never receive the stream. We listen on `RoomEvent.DataReceived`,
- * filter by topic, and decode the JSON payload (which carries the speaker identity and spoken
- * language directly, since the data sender is the agent rather than the speaker).
+ * Intentionally compatible with CaptionDataMessage so both can be merged into the
+ * same LiveCaptionSegment[] array. The extra `signerTag` field ("ArSL") is used
+ * to append a language badge to the signer's display name, e.g. "Ahmed [ArSL]".
+ */
+interface SignTextDataMessage {
+  id: string;
+  text: string;
+  speakerIdentity: string;   // the signer's user identity (numeric string)
+  signerTag: string;         // e.g. "ArSL" — appended as "[ArSL]" to the display name
+  final?: boolean;
+  seq?: number;
+}
+
+/**
+ * Collect live caption AND sign-language segments from LiveKit.
  *
- * Segments are keyed by id so interim updates replace their earlier version in place; the agent
- * emits a fresh id per chunk, so each chunk is distinct and grouped downstream by speaker.
+ * Listens on two topics and merges both streams into the same segment array:
+ *
+ * 1. **"captions"** — speech captions from the caption-agent (existing behaviour).
+ *    Segments rendered with the speaker's plain display name.
+ *
+ * 2. **"sign-text"** — sign translations from the sign-agent.
+ *    Segments rendered with the signer's display name + language badge,
+ *    e.g. "Ahmed [ArSL]".  Only delivered when `captionsOpen=true` is set in
+ *    the participant's LiveKit metadata (the same flag the caption-agent uses).
+ *
+ * Segments from both topics are keyed by `id` so interim updates replace their
+ * earlier version in place. The merged array is capped at MAX_SEGMENTS.
  */
 export function useLiveCaptions(
   resolveName: (identity: string) => string,
@@ -45,25 +66,53 @@ export function useLiveCaptions(
       _kind?: unknown,
       topic?: string,
     ) => {
-      if (topic !== CAPTIONS_TOPIC) return;
-      let msg: CaptionDataMessage;
-      try {
-        msg = JSON.parse(new TextDecoder().decode(payload)) as CaptionDataMessage;
-      } catch {
+      // ── Speech captions (existing) ────────────────────────────────────────
+      if (topic === CAPTIONS_TOPIC) {
+        let msg: CaptionDataMessage;
+        try {
+          msg = JSON.parse(new TextDecoder().decode(payload)) as CaptionDataMessage;
+        } catch {
+          return;
+        }
+        if (!msg?.id || !msg.text?.trim()) return;
+        setSegments((prev) => {
+          const byId = new Map(prev.map((s) => [s.id, s]));
+          byId.set(msg.id, {
+            id: msg.id,
+            text: msg.text,
+            speakerIdentity: msg.speakerIdentity,
+            speakerName: resolveRef.current(msg.speakerIdentity) || "Participant",
+            spokenLanguageCode: msg.spokenLanguageCode ?? null,
+          });
+          return Array.from(byId.values()).slice(-MAX_SEGMENTS);
+        });
         return;
       }
-      if (!msg?.id || !msg.text?.trim()) return;
-      setSegments((prev) => {
-        const byId = new Map(prev.map((s) => [s.id, s]));
-        byId.set(msg.id, {
-          id: msg.id,
-          text: msg.text,
-          speakerIdentity: msg.speakerIdentity,
-          speakerName: resolveRef.current(msg.speakerIdentity) || "Participant",
-          spokenLanguageCode: msg.spokenLanguageCode ?? null,
+
+      // ── Sign translations — merged with "Name [ArSL]" badge ──────────────
+      if (topic === SIGN_TEXT_TOPIC) {
+        let msg: SignTextDataMessage;
+        try {
+          msg = JSON.parse(new TextDecoder().decode(payload)) as SignTextDataMessage;
+        } catch {
+          return;
+        }
+        if (!msg?.id || !msg.text?.trim()) return;
+        const baseName = resolveRef.current(msg.speakerIdentity) || "Participant";
+        const tag = msg.signerTag ?? "Sign";
+        setSegments((prev) => {
+          const byId = new Map(prev.map((s) => [s.id, s]));
+          byId.set(msg.id, {
+            id: msg.id,
+            text: msg.text,
+            speakerIdentity: msg.speakerIdentity,
+            // The [ArSL] tag distinguishes sign output from speech in the same panel.
+            speakerName: `${baseName} [${tag}]`,
+            spokenLanguageCode: null,   // sign output has no spoken language
+          });
+          return Array.from(byId.values()).slice(-MAX_SEGMENTS);
         });
-        return Array.from(byId.values()).slice(-MAX_SEGMENTS);
-      });
+      }
     };
 
     room.on(RoomEvent.DataReceived, handle);

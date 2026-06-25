@@ -346,6 +346,11 @@ export default function History() {
                               ))}
                             </div>
                           )}
+                          {t.processingTimeMs != null && (
+                            <p className={styles['processing-time']}>
+                              ⏱ Processed in {(t.processingTimeMs / 1000).toFixed(1)}s
+                            </p>
+                          )}
                         </>
                       )}
 

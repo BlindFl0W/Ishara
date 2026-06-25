@@ -53,7 +53,7 @@ com.ss.isharaback
 │   ├── response/                   — ApiResponse<T>, PageResponse<T>
 │   ├── signlanguage/               — SignLanguageRequestResponse
 │   ├── summary/                    — CreateSummaryRequest, SummaryResponse
-│   ├── translation/                — TranslationRequest/Response/Message, AITranslationResult
+│   ├── translation/                — CeleryMessage, TranslationCallback, TranslationMessage, TranslationRequest, TranslationResponse
 │   └── user/                       — Registration, Update, ChangePassword, UserResponse
 │
 ├── exception/
@@ -95,14 +95,13 @@ com.ss.isharaback
 │   └── JwtTokenProvider.java       — Token generation, validation, claim extraction
 │
 ├── service/
-│   ├── AIService.java              — Calls external AI endpoint for translation
 │   ├── AuthService.java            — Register, login, refresh, logout, getCurrentUser
 │   ├── LanguageService.java        — Language CRUD, filtered queries
 │   ├── LiveKitService.java         — LiveKit SDK interactions (tokens, server APIs)
 │   ├── MeetingService.java         — Meeting lifecycle, participants, chat
 │   ├── MinioStorageService.java    — Upload/download/delete videos, bucket management
-│   ├── TranslationConsumer.java    — RabbitMQ @RabbitListener, processes translation jobs
-│   ├── TranslationProducer.java    — RabbitMQ publisher
+│   ├── TranslationCallbackService.java — Processes Celery worker callback results and notifies users
+│   ├── TranslationProducer.java    — RabbitMQ publisher (formats jobs for Celery)
 │   ├── UserService.java            — User CRUD, password change, search
 │   └── VideoTranslationService.java — Translation lifecycle (submit, retry, delete, history)
 │

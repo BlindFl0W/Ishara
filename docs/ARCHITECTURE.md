@@ -91,28 +91,30 @@ Used for: Meeting events, WebRTC signaling, chat, media state changes.
   - `/user/queue/meeting/signal` — private WebRTC signals (offer/answer/ICE)
   - `/user/queue/errors` — per-user error messages
 
-### 3. RabbitMQ (Async Processing)
+### 3. RabbitMQ & Python Celery (Async Processing)
 Used for: Video translation pipeline (upload → process → complete).
 
-- Queue: `translation.requests`
-- `TranslationProducer` publishes `TranslationMessage` after video upload
-- `TranslationConsumer` processes the message by calling `AIService`
-- Results are written back to the database; frontend polls for status
+- Queue: `translation.queue`
+- `TranslationProducer` publishes job in Celery v1 protocol format to RabbitMQ after video upload
+- Python Celery worker consumes the task, executes inference, and reports completion back to the backend via REST callback
+- Results are updated in the database and a WebSocket notification is dispatched to the user
 
 ---
 
 ## Translation Pipeline
 
 ```
-1. User uploads video      →  POST /api/translations (multipart)
-2. Backend saves to MinIO  →  Object key: users/{userId}/videos/{uuid}.{extension}
-3. DB record created       →  status = PROCESSING
-4. Published to RabbitMQ   →  TranslationMessage { translationId, videoObjectKey, ... }
-5. Consumer picks up       →  TranslationConsumer.processTranslation()
-6. AI Service processes    →  Video → MediaPipe → Conformer (CTC) → Glosses → Transformer → Arabic text
-7. Result saved to DB      →  status = COMPLETED, translatedText + glosses stored
-8. Frontend polls          →  GET /api/translations/{id} until status != PROCESSING
+1. User uploads video       →  POST /api/translations (multipart)
+2. Backend saves to MinIO   →  Object key: users/{userId}/videos/{uuid}.{extension}
+3. DB record created        →  status = PROCESSING
+4. Published to RabbitMQ    →  CeleryMessage wrapper containing TranslationMessage
+5. Celery Worker consumes   →  runs Python ML models on the video from MinIO
+6. Worker posts callback    →  POST /internal/translations/{id}/complete (secured via secret header)
+7. DB record updated        →  status = COMPLETED, translatedText + glosses stored
+8. WebSocket notification   →  notifies user of job completion
+9. Frontend receives WS     →  updates UI (stops polling)
 ```
+
 
 ---
 

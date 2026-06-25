@@ -59,6 +59,7 @@ services:
       - "15672:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
     networks:
       - backend-network
     healthcheck:
@@ -140,6 +141,7 @@ services:
     networks:
       - backend-network
 
+
   frontend:
     build:
       context: ./frontend/ishara-front
@@ -148,6 +150,11 @@ services:
         VITE_API_BASE_URL: /api
         VITE_WS_URL: ws://localhost/ws
         GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+        # Segmentation mode — read from root .env; must match the server's SIGN_SEGMENTATION.
+        # Default: manual (SPACE-key segment-then-infer).
+        VITE_SIGN_SEGMENTATION: ${VITE_SIGN_SEGMENTATION:-manual}
+        # Mirror the camera before MediaPipe (matches the offline reference demo). Default: true.
+        VITE_SIGN_MIRROR_INPUT: ${VITE_SIGN_MIRROR_INPUT:-true}
     container_name: ishara-frontend
     ports:
       - "80:80"
@@ -160,8 +167,9 @@ services:
   #   LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile captions up --build
   # Joins on backend-network and reaches LiveKit media via the host LAN IP that
   # LiveKit advertises (see LIVEKIT_NODE_IP on the livekit service).
-  # Defaults to mock ASR. For real models, build the image with the model deps and switch backend:
-  #   CAPTION_INSTALL_MODELS=true CAPTION_ASR_BACKEND=model docker compose --profile captions up --build
+  # Defaults to real-model ASR (CAPTION_ASR_BACKEND=model, image built with model deps).
+  # For a fast/no-download dev loop, switch to mock:
+  #   CAPTION_INSTALL_MODELS=false CAPTION_ASR_BACKEND=mock docker compose --profile captions up --build
   caption-agent:
     build:
       context: ./ai/caption-agent

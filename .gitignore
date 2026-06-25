@@ -4,6 +4,7 @@
 .gemini
 .agent
 GEMINI.md
+CLAUDE.md
 graphify-out
 CLAUDE.md
 
@@ -226,3 +227,13 @@ __marimo__/
 
 # Notebook
 *.ipynb
+*.pt
+*.gz
+*.png
+
+ai/test_*
+ai/videos/
+ai/frames_07_0051_original/
+*.pth
+*~
+
