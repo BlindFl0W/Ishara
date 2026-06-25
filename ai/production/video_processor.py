@@ -6,12 +6,17 @@ model-ready feature tensors.
 Public API
 ----------
 extract_features(video_path)
-    High-level facade: video path → normalised (T, 172) ndarray.
+    High-level facade: video path → normalised (T, 172) ndarray for the Conformer.
+
+extract_all_features(video_path)
+    Efficient dual-model extraction: single MediaPipe pass →
+    (conformer_features (T, 172), signbart_keypoints (T, 83, 2)).
 
 Lower-level functions (also exported for testing / streaming use):
-    read_video_at_24fps(video_path)      → List[BGR frames]
-    extract_keypoints_from_frames(frames) → (T, 86, 2) ndarray
-    normalise_sequence(kp)               → (T, 172) ndarray
+    read_video_at_24fps(video_path)               → List[BGR frames]
+    extract_keypoints_from_frames(frames)          → (T, 86, 2) ndarray  [Conformer]
+    extract_signbart_keypoints_from_frames(frames) → (T, 83, 2) ndarray  [SignBart]
+    normalise_sequence(kp)                         → (T, 172) ndarray
 """
 
 import atexit
@@ -20,6 +25,8 @@ import logging
 import cv2
 import mediapipe as mp
 import numpy as np
+
+from signbart_model import POSE_INDICES as _SB_POSE_IDX, FACE_INDICES as _SB_FACE_IDX
 
 logger = logging.getLogger(__name__)
 
@@ -188,6 +195,74 @@ def extract_keypoints_from_frames(frames: list[np.ndarray]) -> np.ndarray:
     return np.stack(all_kp, axis=0)  # (T, 86, 2)
 
 
+# ── SignBart 83-keypoint extraction ────────────────────────────────────────────
+
+def _extract_83_keypoints(results, n_face_landmarks: int) -> np.ndarray:
+    """
+    Extract 83 raw normalized MediaPipe keypoints from a Holistic result.
+
+    Layout: [0:8] Pose | [8:41] Face | [41:62] Left Hand | [62:83] Right Hand
+    Coordinates are raw MediaPipe normalized values (x, y in [0, 1]),
+    matching the NPZ format used during SignBart training.
+    Returns zeros for any missing landmark group.
+    """
+    kp = np.zeros((83, 2), dtype=np.float32)
+
+    # Pose (8 points)
+    if results.pose_landmarks:
+        for out_i, src_i in enumerate(_SB_POSE_IDX):
+            lm = results.pose_landmarks.landmark[src_i]
+            kp[out_i, 0] = lm.x
+            kp[out_i, 1] = lm.y
+
+    # Face (33 points)
+    if results.face_landmarks and n_face_landmarks > 0:
+        fl = results.face_landmarks.landmark
+        for out_i, src_i in enumerate(_SB_FACE_IDX):
+            if src_i < n_face_landmarks:
+                kp[8 + out_i, 0] = fl[src_i].x
+                kp[8 + out_i, 1] = fl[src_i].y
+
+    # Left hand (21 points)
+    if results.left_hand_landmarks:
+        for i, lm in enumerate(results.left_hand_landmarks.landmark):
+            kp[41 + i, 0] = lm.x
+            kp[41 + i, 1] = lm.y
+
+    # Right hand (21 points)
+    if results.right_hand_landmarks:
+        for i, lm in enumerate(results.right_hand_landmarks.landmark):
+            kp[62 + i, 0] = lm.x
+            kp[62 + i, 1] = lm.y
+
+    return kp
+
+
+def extract_signbart_keypoints_from_frames(frames: list[np.ndarray]) -> np.ndarray:
+    """
+    Run MediaPipe Holistic on all frames and return (T, 83, 2) for SignBart.
+
+    Uses raw normalized MediaPipe coordinates (x, y in [0, 1]) to match
+    the NPZ format used during SignBart training. Part-wise bounding-box
+    normalization is applied later inside run_signbart_inference().
+
+    Reuses the module-level singleton _holistic.
+    """
+    all_kp   = []
+    detected = 0
+    for frame in frames:
+        rgb     = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        results = _holistic.process(rgb)
+        n_face  = len(results.face_landmarks.landmark) if results.face_landmarks else 0
+        kp      = _extract_83_keypoints(results, n_face)
+        all_kp.append(kp)
+        if results.pose_landmarks:
+            detected += 1
+
+    logger.info(f"[SignBart] Pose detected in {detected}/{len(frames)} frames")
+    return np.stack(all_kp, axis=0)  # (T, 83, 2)
+
+
 # ── Body-centric normalisation ────────────────────────────────────────────────
 
 def normalise_sequence(kp: np.ndarray) -> np.ndarray:
@@ -212,7 +287,7 @@ def normalise_sequence(kp: np.ndarray) -> np.ndarray:
 
 def extract_features(video_path: str) -> np.ndarray:
     """
-    High-level facade: video file → model-ready feature array.
+    High-level facade: video file → model-ready feature array for the Conformer.
 
     Composes the three lower-level steps:
         read_video_at_24fps → extract_keypoints_from_frames → normalise_sequence
@@ -251,3 +326,72 @@ def extract_features(video_path: str) -> np.ndarray:
     features = normalise_sequence(keypoints)           # (T, 172)
 
     return features
+
+
+def extract_all_features(video_path: str) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Efficient dual-model extraction: single MediaPipe pass for both models.
+
+    Reads the video once, runs MediaPipe once per frame, and simultaneously
+    assembles both the Conformer (86-kp crop-space) and SignBart (83-kp raw)
+    feature representations.
+
+    Parameters
+    ----------
+    video_path : str
+        Path to a local video file (.mp4, .webm, .mov, .avi).
+
+    Returns
+    -------
+    conformer_features : np.ndarray, shape (T, 172)
+        Body-centric normalised keypoints for the SignLanguageConformer.
+    signbart_keypoints : np.ndarray, shape (T, 83, 2)
+        Raw normalised keypoints for SignBart (part normalization applied later
+        inside run_signbart_inference).
+
+    Raises
+    ------
+    FileNotFoundError
+        If the video file cannot be opened.
+    ValueError
+        If the video contains too few frames to run inference.
+    """
+    logger.info(f"[VideoProcessor] Reading video: {video_path}")
+    frames = read_video_at_24fps(video_path)
+
+    if len(frames) == 0:
+        raise ValueError(f"No frames extracted from video: {video_path}")
+    if len(frames) < 4:
+        raise ValueError(
+            f"Too few frames ({len(frames)}) extracted from video: {video_path}"
+        )
+
+    logger.info(f"[VideoProcessor] Single-pass extraction for {len(frames)} frames")
+
+    # Single MediaPipe pass: build both keypoint arrays simultaneously
+    conformer_kps = []
+    signbart_kps  = []
+    detected      = 0
+
+    for frame in frames:
+        rgb     = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        results = _holistic.process(rgb)
+        h, w    = frame.shape[:2]
+        n_face  = len(results.face_landmarks.landmark) if results.face_landmarks else 0
+
+        conformer_kps.append(extract_86_keypoints(results, w, h))
+        signbart_kps.append(_extract_83_keypoints(results, n_face))
+
+        if results.pose_landmarks:
+            detected += 1
+
+    logger.info(f"[VideoProcessor] Pose detected in {detected}/{len(frames)} frames")
+
+    conf_kp_arr = np.stack(conformer_kps, axis=0)     # (T, 86, 2)
+    sb_kp_arr   = np.stack(signbart_kps,  axis=0)     # (T, 83, 2)
+
+    logger.info("[VideoProcessor] Normalising Conformer keypoint sequence")
+    conformer_features = normalise_sequence(conf_kp_arr)   # (T, 172)
+
+    # SignBart normalization happens inside run_signbart_inference()
+    return conformer_features, sb_kp_arr
