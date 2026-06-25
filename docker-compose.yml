@@ -142,6 +142,8 @@ services:
         # Segmentation mode — read from root .env; must match the server's SIGN_SEGMENTATION.
         # Default: manual (SPACE-key segment-then-infer).
         VITE_SIGN_SEGMENTATION: ${VITE_SIGN_SEGMENTATION:-manual}
+        # Mirror the camera before MediaPipe (matches the offline reference demo). Default: true.
+        VITE_SIGN_MIRROR_INPUT: ${VITE_SIGN_MIRROR_INPUT:-true}
     container_name: ishara-frontend
     ports:
       - "80:80"
