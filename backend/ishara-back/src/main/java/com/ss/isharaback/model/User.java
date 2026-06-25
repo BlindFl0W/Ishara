@@ -3,6 +3,7 @@ package com.ss.isharaback.model;
 import com.ss.isharaback.model.base.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -32,8 +33,20 @@ public class User extends BaseEntity {
     @Column(name = "email", nullable = false, unique = true, length = 100)
     private String email;
 
-    @Column(name = "password_hash", nullable = false)
+    @Column(name = "password_hash")              // nullable: null for Google-only users until they set one
     private String passwordHash;
+
+    @Column(name = "google_id", unique = true, length = 64)
+    private String googleId;                      // Google `sub`; null for local-only users
+
+    @Column(name = "google_picture_url", length = 500)
+    private String googlePictureUrl;              // source URL of the auto-ingested Google avatar;
+                                                  // null => no auto-avatar / user uploaded their own
+
+    @Column(name = "email_verified", nullable = false)
+    @ColumnDefault("false")
+    @Builder.Default
+    private boolean emailVerified = false;
 
     @Column(name = "image_path", length = 500)
     private String imagePath;

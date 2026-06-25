@@ -28,9 +28,15 @@ public class CustomUserDetailsService implements UserDetailsService {
                         new UsernameNotFoundException("User not found with email: " + email)
                 );
 
+        // BCryptPasswordEncoder.matches(...) returns false for this non-BCrypt sentinel,
+        // so Google-only accounts (no password) can never log in via email/password.
+        String passwordHash = user.getPasswordHash() != null
+                ? user.getPasswordHash()
+                : "GOOGLE_OAUTH_NO_PASSWORD";
+
         return new org.springframework.security.core.userdetails.User(
                 user.getEmail(),
-                user.getPasswordHash(),
+                passwordHash,
                 getAuthorities(user)
         );
     }

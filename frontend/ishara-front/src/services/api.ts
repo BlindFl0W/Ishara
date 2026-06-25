@@ -38,12 +38,12 @@ class ApiClient {
       async (error: AxiosError<ErrorResponse>) => {
         const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
+        const url = originalRequest?.url ?? '';
+        if (['/auth/login', '/auth/register', '/auth/oauth/google', '/auth/verify-email', '/auth/resend-verification', '/auth/forgot-password', '/auth/reset-password'].some(p => url.includes(p))) {
+          return Promise.reject(error);
+        }
+
         if (error.response?.status === 401) {
-          // Skip for auth endpoints
-          if (originalRequest?.url?.includes('/auth/login') ||
-            originalRequest?.url?.includes('/auth/register')) {
-            return Promise.reject(error);
-          }
 
           // If this is the refresh endpoint failing, logout immediately
           if (originalRequest?.url?.includes('/auth/refresh')) {

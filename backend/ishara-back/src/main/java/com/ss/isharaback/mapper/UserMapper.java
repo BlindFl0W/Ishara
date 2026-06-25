@@ -1,17 +1,10 @@
 package com.ss.isharaback.mapper;
 
-import com.ss.isharaback.dto.user.UserRegistrationRequest;
-import com.ss.isharaback.dto.user.UserResponse;
-import com.ss.isharaback.dto.user.UserProfileResponse;
-import com.ss.isharaback.dto.user.UserSummaryResponse;
-import com.ss.isharaback.dto.user.UserUpdateRequest;
+import com.ss.isharaback.dto.user.*;
 import com.ss.isharaback.model.User;
 import com.ss.isharaback.service.MinioStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
-import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -59,6 +52,7 @@ public class UserMapper {
                 .role(user.getRole())
                 .organization(user.getOrganization())
                 .avatarUrl(avatarUrl)
+                .hasPassword(user.getPasswordHash() != null)
                 .build();
     }
 
@@ -86,32 +80,6 @@ public class UserMapper {
                 .email(user.getEmail())
                 .avatarUrl(avatarUrl)
                 .build();
-    }
-
-    /**
-     * Convert a list of User entities to list of UserResponse DTOs
-     */
-    public List<UserResponse> toResponseList(List<User> users) {
-        if (users == null) {
-            return null;
-        }
-
-        return users.stream()
-                .map(this::toResponse)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Convert a list of User entities to list of UserSummaryResponse DTOs
-     */
-    public List<UserSummaryResponse> toSummaryResponseList(List<User> users) {
-        if (users == null) {
-            return null;
-        }
-
-        return users.stream()
-                .map(this::toSummaryResponse)
-                .collect(Collectors.toList());
     }
 
     /**

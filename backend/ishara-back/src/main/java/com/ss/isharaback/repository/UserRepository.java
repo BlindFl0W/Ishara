@@ -12,6 +12,7 @@ import java.util.Optional;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
+    Optional<User> findByGoogleId(String googleId);
     boolean existsByName(String name);
     boolean existsByEmail(String email);
     @Query("SELECT u FROM User u WHERE " +

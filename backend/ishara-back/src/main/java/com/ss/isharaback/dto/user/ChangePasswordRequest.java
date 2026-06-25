@@ -14,9 +14,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ChangePasswordRequest {
 
-    @NotBlank(message = "Current password is required")
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private String currentPassword;
+    private String currentPassword;   // optional: omitted when a Google account sets its first password
 
     @NotBlank(message = "New password is required")
     @Size(min = 8, max = 100, message = "New password must be between 8 and 100 characters")
