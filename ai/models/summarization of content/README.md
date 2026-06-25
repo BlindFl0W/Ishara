@@ -1,175 +1,83 @@
-# Egyptian Arabic Video Summarization Pipeline
+# ⚡ CPU-Optimized Multilingual Text Summarization Pipeline
 
-A local Python CLI tool that takes an Egyptian Arabic video and produces:
-1. **Raw Egyptian dialect transcript** (from EgypTalk ASR)
-2. **Modern Standard Arabic (MSA) normalized text** (from Qwen3-4B)
-3. **Final concise summary in MSA** (from Qwen3-4B, map-reduce)
+A lightweight, **100% offline** Python CLI tool that takes any plain text document and produces a concise, coherent summary. It automatically detects the input language (e.g., Arabic, English) and generates the summary in that same language.
 
-Everything runs **100% locally** — no internet calls during inference.
+This project is fully optimized for **CPUs** (using 4-bit quantization, physical CPU thread binding, and Flash Attention fallback) and requires **no external API keys** or active internet connection during summarization.
 
 ---
 
-## Project Structure
+## 📁 Project Structure
 
-```
+```text
 summarization of content/
 │
 ├── models/
-│   └── Qwen3-4B-Q6_K.gguf          # ← Download manually (3.35 GB)
+│   └── qwen2.5-1.5b-instruct-q4_k_m.gguf   # ← Auto-downloaded on first run (~1.04 GB, Git-ignored)
 │
 ├── pipeline/
-│   ├── __init__.py
-│   ├── audio_extractor.py           # Step 1: ffmpeg → 16 kHz WAV
-│   ├── vad_chunker.py               # Step 2: Silero VAD → smart chunks
-│   ├── asr_transcriber.py           # Step 3: EgypTalk ASR → dialect text
-│   ├── normalizer.py                # Step 4: Qwen3-4B → MSA text
-│   └── summarizer.py                # Step 5: Qwen3-4B → final summary
+│   ├── __init__.py                         # Package public API
+│   ├── text_chunker.py                     # Step 1: Smart paragraph & sentence-aware chunking
+│   └── text_summarizer.py                  # Step 2: CPU-optimized LLM + map-reduce engine
 │
-├── main.py                          # CLI entry point
-├── config.py                        # All settings in one place
-└── requirements.txt
+├── output/                                 # Generated summaries (Git-ignored)
+│
+├── Input/                                  # Folder for input documents
+│   └── long_meeting_transcript_test.txt    # Sample test file
+│
+├── .gitignore                              # Git exclusions (ignores models/ and output/)
+├── config.py                               # Configuration parameters (threads, tokens, etc.)
+├── requirements.txt                        # Python dependencies
+└── README.md                               # This documentation
 ```
 
 ---
 
-## Setup
+## 🛠️ How to Set Up & Run
 
-### 1. Activate your conda environment
+### 1️⃣ Prerequisites
+Make sure you have Python 3.10+ installed.
 
-```powershell
-conda activate summarize
-```
+### 2️⃣ Installation
+Install the CPU-optimized version of `llama-cpp-python` and helper libraries:
 
-### 2. Install dependencies
-
-> **Note:** `llama-cpp-python` must be installed separately using the pre-built CPU wheel to avoid requiring a C++ compiler.
-
-```powershell
-# Install everything except llama-cpp-python
-pip install torch==2.1.0 torchaudio==2.1.0 --index-url https://download.pytorch.org/whl/cu121
-pip install nemo_toolkit[asr] soundfile ffmpeg-python huggingface_hub tqdm
-
-# Install llama-cpp-python (pre-built CPU wheel — no compiler needed)
+```bash
+# 1. Install llama-cpp-python (pre-built CPU wheel — no C++ compilers needed)
 pip install llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+
+# 2. Install secondary dependencies
+pip install -r requirements.txt
 ```
 
-### 3. Make sure ffmpeg is available
-
-```powershell
-ffmpeg -version
-```
-
-If the command is not found, ffmpeg is at:
-`C:\Users\dell\OneDrive\Documents\ffmpeg\ffmpeg.exe`
-
-Add it to your session with:
-```powershell
-$env:PATH += ";C:\Users\dell\OneDrive\Documents\ffmpeg"
-```
-
-### 4. Download the Qwen3-4B GGUF model
-
-The `models/Qwen3-4B-Q6_K.gguf` file (~3.35 GB) should already be in the `models/` folder.
-
-If not, download it:
-```python
-from huggingface_hub import hf_hub_download
-hf_hub_download(
-    repo_id="Qwen/Qwen3-4B-GGUF",
-    filename="Qwen3-4B-Q6_K.gguf",
-    local_dir="./models"
-)
-```
+### 3️⃣ Auto-Download Model (First Run)
+There is **no need to download the model manually**. The pipeline automatically downloads `Qwen2.5-1.5B-Instruct-Q4_K_M.gguf` (~1.04 GB) on its very first execution, complete with a real-time progress bar and auto-resume if interrupted.
 
 ---
 
-## Usage
+## 🚀 Usage Guide
 
-```powershell
-# Basic usage
-python main.py --video path/to/video.mp4
-
-# Custom output file
-python main.py --video lecture.mp4 --output lecture_summary.txt
-
-# Verbose logging (shows debug details for each step)
-python main.py --video interview.mp4 --verbose
-
-# Keep temp audio files after processing (for debugging)
-python main.py --video video.mp4 --keep-temp
+### Option A: Summarize a Local Text File
+Provide the path to a plain `.txt` file using the `--file` flag:
+```bash
+python summarize_text.py --file "Input/long_meeting_transcript_test.txt"
 ```
 
----
-
-## Pipeline
-
-```
-Video File (.mp4 / .avi / etc.)
-         │
-         ▼
-  [audio_extractor.py]
-  ffmpeg → 16 kHz mono WAV
-         │
-         ▼
-  [vad_chunker.py]
-  Silero VAD → chunk_001.wav, chunk_002.wav …
-         │
-         ▼
-  [asr_transcriber.py]          (EgypTalk ASR — NeMo)
-  chunk_001.wav → "أنا رايح البيت بكرة..."
-         │
-         ▼
-  [normalizer.py]               (Qwen3-4B Q6_K — llama-cpp)
-  dialect chunk → MSA chunk
-         │
-         ▼
-  [summarizer.py — Phase A]     (Qwen3-4B Q6_K — llama-cpp)
-  MSA chunk → chunk summary
-         │
-         ▼
-  [summarizer.py — Phase B]     (Qwen3-4B Q6_K — llama-cpp)
-  all chunk summaries → Final Global Summary
-         │
-         ▼
-  output/results_<timestamp>.txt
+### Option B: Summarize Direct Text Input
+Pass a raw text string directly using the `--text` flag:
+```bash
+python summarize_text.py --text "Artificial intelligence is transforming industries worldwide by automoting tasks and extracting insights."
 ```
 
----
-
-## Output File Format
-
-The output file contains four sections:
-
-```
-======================================================================
-  SECTION 1 — Egyptian Dialect Transcript (Raw ASR Output)
-======================================================================
-[Chunk 1/3]
-أنا رايح البيت بكرة...
-
-======================================================================
-  SECTION 2 — Modern Standard Arabic (Normalized)
-======================================================================
-[Chunk 1/3]
-سأذهب إلى المنزل غداً...
-
-======================================================================
-  SECTION 3 — Chunk-Level Summaries
-======================================================================
-[Chunk 1/3]
-يتحدث المتحدث عن خططه للزيارة...
-
-======================================================================
-  SECTION 4 — FINAL GLOBAL SUMMARY
-======================================================================
-ملخص شامل للفيديو...
+### Option C: Save Summary to a Custom Path
+Specify a custom destination file using the `--output` flag:
+```bash
+python summarize_text.py --file "Input/long_meeting_transcript_test.txt" --output "output/my_custom_summary.md"
 ```
 
----
 
-## Models
 
-| Model | Source | Purpose |
-|---|---|---|
-| **EgypTalk-ASR-v2** | [NAMAA-Space/EgypTalk-ASR-v2](https://huggingface.co/NAMAA-Space/EgypTalk-ASR-v2) | Speech-to-text (Egyptian Arabic) |
-| **Qwen3-4B Q6_K** | [Qwen/Qwen3-4B-GGUF](https://huggingface.co/Qwen/Qwen3-4B-GGUF) | Normalization + Summarization |
+## ⚙️ Core Configuration Settings
+All settings are centralized in [`config.py`](config.py). You can adjust CPU usage, context size, temperature, and tokens:
+* `CPU_THREADS`: Binds execution to physical cores (avoids hyperthreading lag).
+* `LLM_TEMPERATURE`: Default is `0.3` for factual and structured output.
+* `TEXT_CHUNK_SIZE_WORDS`: Max words (`1000`) per chunk.
+* `TEXT_CHUNK_OVERLAP_WORDS`: Word overlap (`150`) between chunks to maintain context.

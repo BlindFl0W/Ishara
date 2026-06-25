@@ -1,10 +1,17 @@
---extra-index-url https://download.pytorch.org/whl/cpu
---extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
-torch==2.1.0
-torchaudio==2.1.0
-nemo_toolkit[asr]
-soundfile
-ffmpeg-python
+# ─────────────────────────────────────────────────────────────
+#  CPU-Optimized Text Summarization Pipeline — Dependencies
+# ─────────────────────────────────────────────────────────────
+
+# LLM inference engine (CPU-optimized GGUF model runner)
+# Install the pre-built CPU wheel (no compiler needed):
+#   pip install llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
 llama-cpp-python
-huggingface_hub
+
+# HTTP client for the model downloader
+requests
+
+# Optional: Better CPU thread detection (fallback uses os.cpu_count)
+psutil
+
+# Utilities
 tqdm

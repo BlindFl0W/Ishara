@@ -1,6 +1,6 @@
 """
-config.py — Central configuration for the Arabic Video Summarization Pipeline.
-All paths, model IDs, and hyperparameters are defined here.
+config.py — Central configuration for the CPU-Optimized Text Summarization Pipeline.
+All paths, model settings, and hyperparameters are defined here.
 """
 
 import os
@@ -12,58 +12,57 @@ import os
 # Base project directory (same folder as this file)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# Path to the downloaded Qwen3-4B Q6_K GGUF model
-QWEN_MODEL_PATH = os.path.join(BASE_DIR, "models", "Qwen3-4B-Q6_K.gguf")
+# Path to the Qwen2.5-1.5B Q4_K_M GGUF model (~1.04 GB)
+TEXT_MODEL_PATH = os.path.join(BASE_DIR, "models", "qwen2.5-1.5b-instruct-q4_k_m.gguf")
 
-# Temporary directory for extracted audio and VAD chunks
-TEMP_AUDIO_DIR = os.path.join(BASE_DIR, "temp_audio")
-
-# Output directory for results
+# Output directory for generated summaries
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 
 # ─────────────────────────────────────────────
-#  EgypTalk ASR (NAMAA-Space/EgypTalk-ASR-v2)
+#  Model Settings (Qwen2.5-1.5B GGUF)
 # ─────────────────────────────────────────────
 
-EGYPTALK_MODEL_ID = "NAMAA-Space/EgypTalk-ASR-v2"
-
-# EgypTalk requires 16 kHz mono WAV input
-ASR_SAMPLE_RATE = 16000
+# Context window for text model (8k is ideal for CPU; model supports up to 32k)
+TEXT_CONTEXT_SIZE = 8192
 
 # ─────────────────────────────────────────────
-#  Qwen3-4B GGUF (llama-cpp-python)
+#  CPU Optimization
 # ─────────────────────────────────────────────
 
-# Context window size for Qwen3-4B
-QWEN_CONTEXT_SIZE = 4096
+# Bind threads to physical CPU cores only (avoids hyper-threading overhead)
+try:
+    import psutil
+    CPU_THREADS = psutil.cpu_count(logical=False) or os.cpu_count() or 4
+except ImportError:
+    logical = os.cpu_count() or 8
+    CPU_THREADS = max(1, logical // 2) if logical > 2 else logical
 
-# Number of GPU layers to offload (0 = CPU only; increase if you have VRAM)
-QWEN_GPU_LAYERS = 0
+# Batch size for the prompt evaluation / prefill phase on CPU
+CPU_BATCH_SIZE = 512
 
-# Inference settings — non-thinking mode (/no_think) for speed
-QWEN_TEMPERATURE = 0.7
-QWEN_TOP_P = 0.8
-QWEN_TOP_K = 20
-QWEN_PRESENCE_PENALTY = 1.5
+# ─────────────────────────────────────────────
+#  Text Chunking
+# ─────────────────────────────────────────────
 
-# Max tokens for normalization output (per chunk)
-NORMALIZE_MAX_TOKENS = 2048
+# Target maximum word count per chunk sent to the LLM
+TEXT_CHUNK_SIZE_WORDS = 1000
 
-# Max tokens for per-chunk summary
+# Word overlap between consecutive chunks to preserve context
+TEXT_CHUNK_OVERLAP_WORDS = 150
+
+# ─────────────────────────────────────────────
+#  LLM Inference Settings
+# ─────────────────────────────────────────────
+
+# Low temperature for factual, deterministic summaries
+LLM_TEMPERATURE = 0.0
+
+# Sampling settings
+LLM_TOP_P = 0.8
+LLM_TOP_K = 20
+
+# Max tokens for per-chunk summary output
 CHUNK_SUMMARY_MAX_TOKENS = 512
 
 # Max tokens for the final merged global summary
 GLOBAL_SUMMARY_MAX_TOKENS = 1024
-
-# ─────────────────────────────────────────────
-#  VAD Chunker (Silero VAD)
-# ─────────────────────────────────────────────
-
-# Maximum duration (seconds) for a single chunk sent to ASR
-MAX_CHUNK_DURATION_SEC = 60
-
-# Minimum speech duration (seconds) to keep a VAD segment (filters noise)
-VAD_MIN_SPEECH_SEC = 0.5
-
-# Padding to add around each detected speech segment (seconds)
-VAD_SPEECH_PAD_SEC = 0.3
