@@ -14,6 +14,10 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface GoogleLoginRequest {
+  idToken: string;
+}
+
 export interface User {
   id: number;
   name: string;
@@ -37,4 +41,29 @@ export interface AuthResponse {
   tokenType: string;
   expiresIn: number;
   user: User;
+}
+
+export interface VerifyEmailRequest {
+  email: string;
+  code: string;
+}
+
+export interface RegistrationResponse {
+  email: string;
+  verificationRequired: boolean;
+  resendInSeconds: number;
+}
+
+export interface ResendVerificationResponse {
+  resendInSeconds: number;
+}
+
+export interface ForgotPasswordResponse {
+  resendInSeconds: number;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  code: string;
+  newPassword: string;
 }

@@ -11,6 +11,7 @@ import type { AxiosError } from "axios";
 import type { ErrorResponse } from "../../types/api.types.ts";
 import LoadingSpinner from "../../components/LoadingSpinner.tsx";
 import { useLanguages } from "../../contexts/LanguageContext.tsx";
+import GoogleSignInButton from "../../components/GoogleSignInButton.tsx";
 
 const FONT_SIZES = [
   { value: 'small', label: 'Small' },
@@ -75,7 +76,8 @@ export default function Register() {
       const response = await authService.register(registerData);
       console.log("Registration successful:", response);
       localStorage.setItem('fontSize', data.fontSize);
-      navigate('/home');
+      localStorage.setItem('otpResendAt:' + data.email, String(Date.now() + (response.resendInSeconds ?? 60) * 1000));
+      navigate(`/verify-email?email=${encodeURIComponent(data.email)}`);
 
     } catch (error) {
       const axiosError = error as AxiosError<ErrorResponse>;
@@ -191,6 +193,11 @@ export default function Register() {
           ) : 'Sign Up'}
         </button>
       </form>
+
+      <div className={styles.divider}>or</div>
+      <div className={styles['google-btn-wrapper']}>
+        <GoogleSignInButton onError={setApiError} />
+      </div>
 
       <p className={styles['auth-footer']}>
         Already have an account?

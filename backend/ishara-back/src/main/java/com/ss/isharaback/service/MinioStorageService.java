@@ -7,14 +7,21 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.tika.Tika;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.io.ByteArrayInputStream;
 
 @Service
 @RequiredArgsConstructor
@@ -100,6 +107,7 @@ public class MinioStorageService {
     /**
      * Generates a pre-signed URL for accessing an object (valid for 1 hour).
      */
+    @Cacheable(value = "presignedUrls", key = "#objectKey", unless = "#result == null")
     public String getPresignedUrl(String objectKey) {
         if (objectKey == null || objectKey.trim().isEmpty()) {
             return null;
@@ -122,13 +130,6 @@ public class MinioStorageService {
             log.error("Failed to generate pre-signed URL for: {}", objectKey);
             throw new RuntimeException("Failed to generate presigned URL", e);
         }
-    }
-
-    /**
-     * Legacy method for backwards compatibility
-     */
-    public String getVideoUrl(String objectKey) {
-        return getPresignedUrl(objectKey);
     }
 
     /**
@@ -155,6 +156,64 @@ public class MinioStorageService {
      */
     public void deleteVideo(String objectKey) {
         deleteObject(objectKey);
+    }
+
+    /**
+     * Downloads an external image (e.g. a Google avatar) and stores it in MinIO,
+     * returning the object key. Used to ingest OAuth profile photos so imagePath stays a
+     * plain MinIO key. Throws on failure (callers treat it as best-effort).
+     */
+    public String uploadImageFromUrl(String imageUrl, Long userId) {
+        try {
+            HttpClient httpClient = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(5))
+                    .build();
+            HttpRequest httpRequest = HttpRequest.newBuilder()
+                    .uri(URI.create(imageUrl))
+                    .timeout(Duration.ofSeconds(10))
+                    .GET()
+                    .build();
+
+            HttpResponse<byte[]> httpResponse =
+                    httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofByteArray());
+            if (httpResponse.statusCode() != 200) {
+                throw new InvalidFileException("Failed to download image, HTTP " + httpResponse.statusCode());
+            }
+
+            byte[] data = httpResponse.body();
+            if (data.length == 0 || data.length > MAX_IMAGE_SIZE) {
+                throw new InvalidFileException("Downloaded image is empty or too large");
+            }
+
+            String detectedType = tika.detect(data);
+            if (!ALLOWED_IMAGE_MIME_TYPES.contains(detectedType)) {
+                throw new InvalidFileException("Downloaded file is not a supported image: " + detectedType);
+            }
+
+            String extension = switch (detectedType) {
+                case "image/png" -> "png";
+                case "image/webp" -> "webp";
+                default -> "jpg";
+            };
+            String objectKey = "users/" + userId + "/avatar/" + UUID.randomUUID() + "." + extension;
+
+            try (InputStream inputStream = new ByteArrayInputStream(data)) {
+                minioClient.putObject(PutObjectArgs.builder()
+                        .bucket(bucketName)
+                        .object(objectKey)
+                        .stream(inputStream, data.length, -1)
+                        .contentType(detectedType)
+                        .build());
+            }
+
+            log.info("Ingested external image to MinIO: {}", objectKey);
+            return objectKey;
+        } catch (InvalidFileException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Failed to ingest image from URL: {}", e.getMessage());
+            throw new RuntimeException("Failed to ingest image from URL", e);
+        }
     }
 
     /**

@@ -1,8 +1,8 @@
 package com.ss.isharaback.service;
 
 import com.ss.isharaback.dto.user.*;
+import com.ss.isharaback.exception.BadRequestException;
 import com.ss.isharaback.exception.DuplicateResourceException;
-import com.ss.isharaback.exception.InvalidCredentialsException;
 import com.ss.isharaback.exception.ResourceNotFoundException;
 import com.ss.isharaback.mapper.UserMapper;
 import com.ss.isharaback.model.Language;
@@ -12,12 +12,15 @@ import com.ss.isharaback.repository.LanguageRepository;
 import com.ss.isharaback.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
+import java.util.Optional;
+
 
 @Service
 @RequiredArgsConstructor
@@ -31,10 +34,13 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final MinioStorageService minioStorageService;
 
+    @Value("${app.oauth.default-language-code:EN}")
+    private String defaultLanguageCode;
+
     /**
      * Register a new user
      */
-    public UserResponse register(UserRegistrationRequest request) {
+    public User register(UserRegistrationRequest request) {
         log.info("Registering new user with email: {}", request.getEmail());
 
         // Check if email already exists
@@ -57,20 +63,7 @@ public class UserService {
         user = setPreferredLanguages(user, request);
 
         log.info("User registered successfully with ID: {}", user.getId());
-        return userMapper.toResponse(user);
-    }
-
-    /**
-     * Get user by ID
-     */
-    @Transactional(readOnly = true)
-    public UserResponse getUserById(Long id) {
-        log.debug("Fetching user with ID: {}", id);
-
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
-
-        return userMapper.toResponse(user);
+        return userRepository.save(user);
     }
 
     /**
@@ -114,14 +107,13 @@ public class UserService {
     }
 
     /**
-     * Search users by name or email
+     * Non-throwing email lookup for anti-enumeration flows (forgot/reset password, resend
+     * verification). Returns empty instead of throwing so callers can swallow a missing user
+     * without marking the surrounding transaction rollback-only.
      */
     @Transactional(readOnly = true)
-    public List<UserSummaryResponse> searchUsers(String keyword) {
-        log.debug("Searching users with keyword: {}", keyword);
-
-        List<User> users = userRepository.searchByNameOrEmail(keyword);
-        return userMapper.toSummaryResponseList(users);
+    public Optional<User> findOptionalByEmail(String email) {
+        return userRepository.findByEmail(email);
     }
 
     /**
@@ -164,6 +156,7 @@ public class UserService {
             }
         }
 
+        user.setGooglePictureUrl(null);   // user chose their own avatar; stop auto-syncing from Google
         user = userRepository.save(user);
 
         String avatarUrl = minioStorageService.getPresignedUrl(objectKey);
@@ -205,33 +198,127 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
 
-        // Verify the current password
-        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
-            throw new InvalidCredentialsException("Current password is incorrect");
+        // If the user already has a password, require and verify the current one.
+        // Google-only users (passwordHash == null) may set a first password without it.
+        if (user.getPasswordHash() != null) {
+            if (request.getCurrentPassword() == null
+                    || !passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+                // 400, not 401 — semantically this is a validation error, not an auth failure.
+                // Throwing 401 here would cause the frontend refresh interceptor to swallow the
+                // error and retry, so the user would never see "Current password is incorrect".
+                throw new BadRequestException("Current password is incorrect");
+            }
         }
 
-        // Update password
-        String hashedPassword = passwordEncoder.encode(request.getNewPassword());
-        user.setPasswordHash(hashedPassword);
-
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
 
         log.info("Password changed successfully for user ID: {}", userId);
     }
 
     /**
-     * Delete user (soft delete could be implemented)
+     * Resolve the user behind a verified Google sign-in: by googleId, else link by email,
+     * else create a new account with default (English) language preferences and no password.
+     * Also syncs the Google avatar. Returns the persisted entity.
+     * <p>
+     * A DataIntegrityViolationException on concurrent first-logins is caught and resolved
+     * with a follow-up find so the user gets a clean response instead of a 500.
      */
-    public void deleteUser(Long id) {
-        log.info("Deleting user with ID: {}", id);
+    public User findOrCreateGoogleUser(String email, String name, String googleId, String pictureUrl) {
+        try {
+            User user = userRepository.findByGoogleId(googleId)
+                    .or(() -> userRepository.findByEmail(email)
+                            .map(existing -> {
+                                if (existing.getGoogleId() == null) {
+                                    existing.setGoogleId(googleId);
+                                }
+                                existing.setEmailVerified(true);
+                                return existing;
+                            }))
+                    .orElseGet(() -> createGoogleUser(email, name, googleId));
 
-        if (!userRepository.existsById(id)) {
-            throw new ResourceNotFoundException("User not found with ID: " + id);
+            syncGoogleAvatar(user, pictureUrl);
+            return userRepository.save(user);
+        } catch (DataIntegrityViolationException ex) {
+            // Two simultaneous first-time logins both passed the find check and raced to insert.
+            // The loser retries as a find, which now succeeds.
+            log.warn("Concurrent Google sign-in for sub={}, retrying as find", googleId);
+            return userRepository.findByGoogleId(googleId)
+                    .or(() -> userRepository.findByEmail(email))
+                    .orElseThrow(() -> new RuntimeException("Google sign-in race: user not found after constraint violation", ex));
+        }
+    }
+
+    private User createGoogleUser(String email, String name, String googleId) {
+        // Guard: derive a display name safely even if email is malformed or name is absent
+        String displayName;
+        if (name != null && !name.isBlank()) {
+            displayName = name.trim();
+        } else if (email != null && email.contains("@")) {
+            displayName = email.substring(0, email.indexOf('@'));
+        } else {
+            displayName = "user_" + googleId.substring(0, Math.min(8, googleId.length()));
+        }
+        if (displayName.length() > 100) {
+            displayName = displayName.substring(0, 100);
         }
 
-        userRepository.deleteById(id);
+        Language defaultLanguage = languageRepository.findById(defaultLanguageCode)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Default OAuth language not found: " + defaultLanguageCode));
 
-        log.info("User deleted successfully with ID: {}", id);
+        User user = User.builder()
+                .email(email)
+                .name(displayName)
+                .googleId(googleId)
+                .passwordHash(null)
+                .emailVerified(true)
+                .preferredCaptionLanguage(defaultLanguage)
+                .preferredSpokenLanguage(defaultLanguage)
+                .build();
+
+        return userRepository.save(user);
+    }
+
+    /**
+     * Ingest / refresh the Google avatar into MinIO, but never overwrite a user-uploaded one.
+     * googlePictureUrl tracks the source so we can detect when the Google photo changed.
+     */
+    private void syncGoogleAvatar(User user, String pictureUrl) {
+        if (pictureUrl == null || pictureUrl.isBlank()) {
+            return;
+        }
+        boolean noAvatarYet = user.getImagePath() == null && user.getGooglePictureUrl() == null;
+        // Strip Google's `=s<N>-c` size suffix before comparing so CDN URL rotation
+        // (e.g. =s96-c → =s200-c) doesn't trigger a spurious re-ingest on every login.
+        boolean googlePhotoChanged = user.getGooglePictureUrl() != null
+                && !normalizeGooglePictureUrl(pictureUrl).equals(normalizeGooglePictureUrl(user.getGooglePictureUrl()));
+        if (!noAvatarYet && !googlePhotoChanged) {
+            return;   // user uploaded their own avatar, or nothing changed
+        }
+
+        String previousAutoKey = (user.getGooglePictureUrl() != null) ? user.getImagePath() : null;
+        try {
+            String newKey = minioStorageService.uploadImageFromUrl(pictureUrl, user.getId());
+            user.setImagePath(newKey);
+            user.setGooglePictureUrl(pictureUrl);
+            if (previousAutoKey != null) {
+                try { minioStorageService.deleteObject(previousAutoKey); } catch (Exception ignored) { }
+            }
+        } catch (Exception e) {
+            log.warn("Could not ingest Google avatar for user id {}: {}", user.getId(), e.getMessage());
+        }
+    }
+
+    /**
+     * Strips the sizing suffix Google appends to profile photo URLs (e.g. =s96-c, =s200-c)
+     * so that the same underlying photo with different size parameters is treated as unchanged.
+     */
+    private static String normalizeGooglePictureUrl(String url) {
+        if (url == null) return "";
+        // Google appends =s<number>-c or similar at the end; strip everything after the last '='
+        int idx = url.lastIndexOf('=');
+        return (idx > 0) ? url.substring(0, idx) : url;
     }
 
     private User setPreferredLanguages(User user, UserRegistrationRequest request) {

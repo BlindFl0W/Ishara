@@ -68,6 +68,25 @@ spring:
           max-interval: 10000       # 10 seconds
           max-retries: 3
 
+  # Mail Configuration
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+  # Redis Configuration
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+
 # MinIO Object Storage Configuration
 minio:
   endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
@@ -118,10 +137,38 @@ livekit:
   api-key: ${LIVEKIT_API_KEY:devkey}
   api-secret: ${LIVEKIT_API_SECRET:secret}
 
-# Meeting Configuration
-meeting:
-  default-max-participants: 50  # SFU supports far more than the old mesh limit of 10
-
 # Service-to-service auth for the caption agent's persistence callback (/internal/**)
 worker:
   secret: ${WORKER_SECRET:dev-worker-secret}
+
+# Google OAuth (Sign in with Google) — only the client id is needed (ID-token verification)
+google:
+  oauth:
+    client-id: ${GOOGLE_CLIENT_ID:}
+
+# Default language assigned to accounts created via Google (must exist in data.sql)
+app:
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+  login-lockout:
+    max-attempts: ${LOGIN_LOCKOUT_MAX_ATTEMPTS:5}
+    window-seconds: 900
+    lockout-seconds: 900
+  oauth:
+    default-language-code: EN
+  verification:
+    code-length: 6
+    code-ttl-minutes: 10
+    resend-cooldown-seconds: 60
+    max-attempts: 5
+  password-reset:
+    code-ttl-minutes: 15
+    resend-cooldown-seconds: 60
+    max-attempts: 5
+  cache:
+    ttl:
+      languages: 24
+      presigned-urls: 50
+  mail:
+    from: ${MAIL_FROM:no-reply@ishara.app}
+    from-name: ${MAIL_FROM_NAME:Ishara}
