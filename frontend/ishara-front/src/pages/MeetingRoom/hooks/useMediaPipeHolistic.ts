@@ -12,6 +12,17 @@ export interface RawKeypoints {
   height: number;
 }
 
+// ── Feature flag: mirror the camera horizontally before MediaPipe extraction ──
+// The offline reference demo (ai/demo/realtime_conformer/realtime_demo_space_trigger.py)
+// applies cv2.flip(frame, 1) BEFORE extracting keypoints, so its recorded skeletons live
+// in mirrored/selfie space. Production historically sent the raw (un-mirrored) frame, which
+// reflects every x-coordinate relative to the model's training convention (the body-centric
+// normalisation is translation+scale only, so a left/right flip is NOT undone downstream).
+// When enabled we flip the *pixels* onto a canvas and feed that to MediaPipe — byte-for-byte
+// parity with the demo, including whatever handedness labelling the flip induces.
+// Default ON (matches the reference demo). Set VITE_SIGN_MIRROR_INPUT=false to A/B the old path.
+const MIRROR_INPUT = import.meta.env.VITE_SIGN_MIRROR_INPUT !== "false";
+
 export function useMediaPipeHolistic(cameraTrack: LocalVideoTrack | undefined) {
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,6 +30,8 @@ export function useMediaPipeHolistic(cameraTrack: LocalVideoTrack | undefined) {
   const frameQueueRef = useRef<RawKeypoints[]>([]);
   const holisticRef = useRef<any>(null);
   const videoElementRef = useRef<HTMLVideoElement | null>(null);
+  // Offscreen canvas used to horizontally mirror the frame before MediaPipe (see MIRROR_INPUT).
+  const mirrorCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const animationFrameIdRef = useRef<number | null>(null);
 
   // Eagerly load MediaPipe script on mount
@@ -222,7 +235,34 @@ export function useMediaPipeHolistic(cameraTrack: LocalVideoTrack | undefined) {
       if (shouldProcess && activeMSTrack) {
         isProcessing = true;
         try {
-          await holisticRef.current.send({ image: video });
+          // Mirror the pixels onto an offscreen canvas to match the reference demo's
+          // cv2.flip(frame, 1). Falls back to the raw <video> when disabled or before the
+          // intrinsic dimensions are known.
+          let inputImage: HTMLVideoElement | HTMLCanvasElement = video;
+          if (MIRROR_INPUT) {
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            if (vw > 0 && vh > 0) {
+              let canvas = mirrorCanvasRef.current;
+              if (!canvas) {
+                canvas = document.createElement("canvas");
+                mirrorCanvasRef.current = canvas;
+              }
+              if (canvas.width !== vw || canvas.height !== vh) {
+                canvas.width = vw;
+                canvas.height = vh;
+              }
+              const ctx = canvas.getContext("2d");
+              if (ctx) {
+                ctx.save();
+                ctx.scale(-1, 1);
+                ctx.drawImage(video, -vw, 0, vw, vh);
+                ctx.restore();
+                inputImage = canvas;
+              }
+            }
+          }
+          await holisticRef.current.send({ image: inputImage });
         } catch (err) {
           console.error("[MediaPipe] Error processing frame:", err);
         } finally {
