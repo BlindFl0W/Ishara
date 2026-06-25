@@ -25,6 +25,14 @@ export function resolveVideoContentType(file: File): string {
   return EXT_CONTENT_TYPES[ext] ?? 'video/mp4';
 }
 
+/** Human-readable file size, e.g. 12.34 MB. */
+export function bytesToSize(bytes: number): string {
+  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  if (bytes === 0) return '0 Byte';
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
+}
+
 /** Ordered worker stages for the processing stepper. */
 export const STAGE_STEPS: { key: TranslationStage; label: string }[] = [
   { key: 'EXTRACTING', label: 'Reading video' },

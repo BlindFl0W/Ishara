@@ -65,31 +65,6 @@ public class RabbitMQConfig {
                 .with(DLQ_ROUTING_KEY);
     }
 
-    // Storage-event topology: MinIO publishes s3:ObjectCreated events to this exchange (configured
-    // via MINIO_NOTIFY_AMQP_* in docker-compose); the backend consumes them to reconcile uploads
-    // that were PUT to storage but never committed by the client (abandoned commit).
-    public static final String STORAGE_EVENTS_EXCHANGE = "minio.events";
-    public static final String STORAGE_EVENTS_QUEUE = "storage.events.queue";
-    public static final String STORAGE_EVENTS_ROUTING_KEY = "storage.objectcreated";
-
-    @Bean
-    public DirectExchange storageEventsExchange() {
-        return new DirectExchange(STORAGE_EVENTS_EXCHANGE, true, false);
-    }
-
-    @Bean
-    public Queue storageEventsQueue() {
-        return QueueBuilder.durable(STORAGE_EVENTS_QUEUE).build();
-    }
-
-    @Bean
-    public Binding storageEventsBinding(Queue storageEventsQueue, DirectExchange storageEventsExchange) {
-        return BindingBuilder
-                .bind(storageEventsQueue)
-                .to(storageEventsExchange)
-                .with(STORAGE_EVENTS_ROUTING_KEY);
-    }
-
     @Bean
     public MessageConverter jackson2JsonMessageConverter() {
         return new JacksonJsonMessageConverter();

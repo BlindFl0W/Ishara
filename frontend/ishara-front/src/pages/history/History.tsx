@@ -1,6 +1,8 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { translationService } from "../../services/translation.service";
 import type { TranslationResponse, TranslationStatus, HistoryParams, PageResponse } from "../../types/translation.types";
+import { useTranslationLive } from "../../contexts/TranslationLiveContext";
+import { TranslationActions } from "../../components/TranslationActions";
 import styles from "./History.module.css";
 import { useNavigate } from "react-router-dom";
 
@@ -36,17 +38,10 @@ export default function History() {
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
   const [currentPage, setCurrentPage] = useState(0);
 
-  // Action states
-  const [retryingIds, setRetryingIds] = useState<Set<number>>(new Set());
-  const [deletingId, setDeletingId] = useState<number | null>(null);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
-  const [copiedId, setCopiedId] = useState<number | null>(null);
-
-  // Polling for retried translations
-  const [pollingIds, setPollingIds] = useState<Set<number>>(new Set());
-  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
   const navigate = useNavigate();
+
+  // Live WS push channel — History sits inside HomeLayout's TranslationLiveProvider.
+  const { statusById } = useTranslationLive();
 
   const fetchHistory = useCallback(async () => {
     setIsLoading(true);
@@ -73,56 +68,10 @@ export default function History() {
     fetchHistory();
   }, [fetchHistory]);
 
-  // Poll retried translations every 3 seconds until they finish
-  useEffect(() => {
-    if (pollingIds.size === 0) {
-      if (pollingRef.current) {
-        clearInterval(pollingRef.current);
-        pollingRef.current = null;
-      }
-      return;
-    }
-
-    const poll = async () => {
-      const finishedIds: number[] = [];
-
-      for (const id of pollingIds) {
-        try {
-          const result = await translationService.getTranslation(id);
-          if (result.status === 'COMPLETED' || result.status === 'FAILED') {
-            finishedIds.push(id);
-            // Update the card in the list
-            setPageData(prev => {
-              if (!prev) return prev;
-              return {
-                ...prev,
-                content: prev.content.map(t => t.translationId === id ? result : t),
-              };
-            });
-          }
-        } catch {
-          // Silently ignore polling errors
-        }
-      }
-
-      if (finishedIds.length > 0) {
-        setPollingIds(prev => {
-          const next = new Set(prev);
-          finishedIds.forEach(id => next.delete(id));
-          return next;
-        });
-      }
-    };
-
-    pollingRef.current = setInterval(poll, 3000);
-
-    return () => {
-      if (pollingRef.current) {
-        clearInterval(pollingRef.current);
-        pollingRef.current = null;
-      }
-    };
-  }, [pollingIds]);
+  // Action states
+  const [retryingIds, setRetryingIds] = useState<Set<number>>(new Set());
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
   const toggleExpand = (id: number) => {
     setExpandedId(prev => prev === id ? null : id);
@@ -140,8 +89,7 @@ export default function History() {
           content: prev.content.map(t => t.translationId === id ? updated : t),
         };
       });
-      // Start polling for this translation
-      setPollingIds(prev => new Set(prev).add(id));
+      // No setPollingIds — the live WS push channel handles subsequent status updates.
     } catch {
       setError("Failed to retry translation.");
     } finally {
@@ -176,21 +124,6 @@ export default function History() {
     }
   };
 
-  const handleCopy = async (text: string, id: number) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
-    }
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
-  };
-
   // --- Filter/Sort handlers ---
   const handleStatusFilter = (value: TranslationStatus | '') => {
     setStatusFilter(value);
@@ -202,7 +135,8 @@ export default function History() {
     setCurrentPage(0);
   };
 
-  const translations = pageData?.content ?? [];
+  // Overlay live WS pushes onto the fetched page so statuses update in-place.
+  const translations = (pageData?.content ?? []).map(t => statusById[t.translationId] ?? t);
 
   if (isLoading && !pageData) {
     return <div className={styles.loading}><div className={styles.spinner} /></div>;
@@ -268,7 +202,6 @@ export default function History() {
               const isExpanded = expandedId === t.translationId;
               const isRetrying = retryingIds.has(t.translationId);
               const isDeleting = deletingId === t.translationId;
-              const isCopied = copiedId === t.translationId;
 
               return (
                 <article
@@ -316,29 +249,18 @@ export default function History() {
                       {t.status === 'COMPLETED' && (
                         <>
                           <div className={styles['body-header']}>
-                            <button
-                              className={styles['copy-btn']}
-                              onClick={() => handleCopy(t.translatedText ?? '', t.translationId)}
-                            >
-                              {isCopied ? (
-                                <>
-                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <polyline points="20 6 9 17 4 12"></polyline>
-                                  </svg>
-                                  Copied!
-                                </>
-                              ) : (
-                                <>
-                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                                  </svg>
-                                  Copy
-                                </>
-                              )}
-                            </button>
+                            <TranslationActions text={t.translatedText ?? ''} languageCode={t.targetLanguageCode} />
                           </div>
                           <p className={styles['result-text']}>{t.translatedText}</p>
+                          {t.sourceText && t.sourceText !== t.translatedText && (
+                            <div className={styles['source-text-block']}>
+                              <div className={styles['body-header']}>
+                                <h4 className={styles['source-text-title']}>Original (Arabic)</h4>
+                                <TranslationActions text={t.sourceText} languageCode={t.sourceLanguageCode ?? 'ar'} />
+                              </div>
+                              <p className={styles['source-text']}>{t.sourceText}</p>
+                            </div>
+                          )}
                           {t.glosses && t.glosses.length > 0 && (
                             <div className={styles.glosses}>
                               {t.glosses.map((g, i) => (

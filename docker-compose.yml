@@ -11,10 +11,20 @@ services:
     networks:
       - backend-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
       interval: 10s
       timeout: 5s
       retries: 5
+
+  adminer:
+    image: adminer:latest
+    container_name: adminer
+    ports:
+      - "8081:8080"
+    depends_on:
+      - postgres
+    networks:
+      - backend-network
 
   minio:
     image: minio/minio
@@ -25,34 +35,21 @@ services:
       # Allow the browser to PUT directly to MinIO via presigned URLs (CORS preflight). Restrict to
       # the app origin(s) in production.
       MINIO_API_CORS_ALLOW_ORIGIN: ${MINIO_CORS_ALLOW_ORIGIN:-*}
-      # Publish bucket-notification events to RabbitMQ (AMQP target "PRIMARY"). The backend binds
-      # storage.events.queue to this exchange to reconcile abandoned direct uploads (see
-      # RabbitMQConfig + StorageEventListener). The bucket subscription itself is set by minio-init.
-      MINIO_NOTIFY_AMQP_ENABLE_PRIMARY: "on"
-      MINIO_NOTIFY_AMQP_URL_PRIMARY: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672
-      MINIO_NOTIFY_AMQP_EXCHANGE_PRIMARY: minio.events
-      MINIO_NOTIFY_AMQP_EXCHANGE_TYPE_PRIMARY: direct
-      MINIO_NOTIFY_AMQP_ROUTING_KEY_PRIMARY: storage.objectcreated
-      MINIO_NOTIFY_AMQP_DURABLE_PRIMARY: "on"
-      MINIO_NOTIFY_AMQP_DELIVERY_MODE_PRIMARY: "2"
     command: server /data --console-address ":9001"
     ports:
       - "9000:9000"
       - "9001:9001"
     volumes:
       - minio-data:/data
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
     networks:
       - backend-network
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: [ "CMD", "mc", "ready", "local" ]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # One-shot: subscribe the ishara-videos bucket to the AMQP target so ObjectCreated events flow.
+  # One-shot: create the ishara-videos bucket on first start.
   minio-init:
     image: minio/mc
     depends_on:
@@ -62,12 +59,7 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
     entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 $${MINIO_ACCESS_KEY} $${MINIO_SECRET_KEY} &&
-      mc mb --ignore-existing local/ishara-videos &&
-      mc event add --ignore-existing local/ishara-videos arn:minio:sqs::PRIMARY:amqp --event put &&
-      echo 'MinIO ObjectCreated notifications configured'
-      "
+      /bin/sh -c " mc alias set local http://minio:9000 $${MINIO_ACCESS_KEY} $${MINIO_SECRET_KEY} && mc mb --ignore-existing local/ishara-videos && echo 'MinIO bucket ready' "
     networks:
       - backend-network
 
@@ -86,7 +78,7 @@ services:
     networks:
       - backend-network
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -120,7 +112,6 @@ services:
     networks:
       - backend-network
 
-
   frontend:
     build:
       context: ./frontend/ishara-front
@@ -135,7 +126,6 @@ services:
       - backend
     networks:
       - backend-network
-
 
   # Scale horizontally for more throughput: `docker compose up --scale ai-worker=3`.
   # Each replica is a --pool=solo worker (MediaPipe/PyTorch are not fork-safe) consuming the shared
@@ -165,7 +155,6 @@ services:
         condition: service_healthy
     networks:
       - backend-network
-
 
 volumes:
   postgres-data:

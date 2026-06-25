@@ -63,6 +63,7 @@ public class TranslationCallbackService {
             translation.setStage(null);
             if ("COMPLETED".equalsIgnoreCase(callback.getStatus())) {
                 translation.setTranslatedText(textSanitizer.sanitizeResultText(callback.getTranslatedText()));
+                translation.setSourceText(textSanitizer.sanitizeResultText(callback.getSourceText()));
                 translation.setGlosses(callback.getGlosses());
                 translation.setProcessingTimeMs(callback.getProcessingTimeMs());
                 translation.setStatus(TranslationStatus.COMPLETED);

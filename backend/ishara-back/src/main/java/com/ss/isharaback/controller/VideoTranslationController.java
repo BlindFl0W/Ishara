@@ -9,6 +9,8 @@ import com.ss.isharaback.model.enums.TranslationStatus;
 import com.ss.isharaback.service.translation.TranslationLifecycleService;
 import com.ss.isharaback.service.translation.TranslationQueryService;
 import com.ss.isharaback.service.translation.TranslationUploadService;
+import com.ss.isharaback.service.translation.TextToSpeechService;
+import com.ss.isharaback.dto.translation.TtsRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -27,6 +29,7 @@ public class VideoTranslationController {
     private final TranslationUploadService uploadService;
     private final TranslationLifecycleService lifecycleService;
     private final TranslationQueryService queryService;
+    private final TextToSpeechService ttsService;
 
     /**
      * Step 1 of the direct-upload flow: validate metadata and reserve a translation, returning a
@@ -124,5 +127,18 @@ public class VideoTranslationController {
             @PathVariable Long id) {
         lifecycleService.deleteTranslation(id, userDetails.getUsername());
         return ResponseEntity.ok(ApiResponse.success("Translation deleted", null));
+    }
+
+    /**
+     * Synthesize speech for a translated text using Google Cloud TTS.
+     */
+    @PostMapping("/tts")
+    public ResponseEntity<ApiResponse<String>> synthesizeSpeech(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody TtsRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Speech synthesized",
+                ttsService.synthesizeSpeech(request.getText(), request.getLanguageCode())
+        ));
     }
 }

@@ -13,6 +13,7 @@ from video_processor import extract_all_features
 from conformer_model import run_inference_on_chunk
 from gloss_to_text_model import translate_glosses
 from signbart_model import run_signbart_inference
+from translator import translate_text
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +107,8 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
         # replay, so it fails the job immediately (dead-letters) instead of looping the whole pipeline.
         t_start = time.time()
 
+        post_stage(translationId, "RECOGNIZING")
+
         # Video → model-ready features for both models (single MediaPipe pass)
         conformer_features, signbart_keypoints = extract_all_features(video_path)
 
@@ -114,38 +117,41 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
             logger.warning(f"Video too long for id={translationId}: {len(conformer_features)} > {MAX_VIDEO_FRAMES} frames")
             _fail(translationId, "The video is too long. Please upload a shorter clip.")
 
+        # Conformer → gloss string + blank ratio
         source_lang = str(sourceLanguageCode).strip().upper()
         if source_lang == "ARSL":
             # Conformer → gloss string + blank ratio
-            post_stage(translationId, "RECOGNIZING")
             gloss_string, blank_ratio = run_inference_on_chunk(conformer_features, _model, _idx2word)
             logger.info(f"Conformer result: glosses='{gloss_string}' | blank_ratio={blank_ratio:.1%}")
 
             # Gloss string → natural text
-            post_stage(translationId, "TRANSLATING")
-            translated_text = translate_glosses(gloss_string, _g2t_model, _g_vocab, _t_vocab)
-            logger.info(f"Gloss-to-text result: '{translated_text}'")
+            source_text = translate_glosses(gloss_string, _g2t_model, _g_vocab, _t_vocab)
+            logger.info(f"Gloss-to-text result: '{source_text}'")
 
             glosses = gloss_string.split() if gloss_string else []
         elif source_lang == "ASL":
             if _signbart_model is None:
                 _fail(translationId, "ASL model (SignBart) is not loaded on this worker.")
-
-            # SignBart → ASL gloss
-            post_stage(translationId, "RECOGNIZING")
-            asl_gloss = run_signbart_inference(signbart_keypoints, _signbart_model, _signbart_idx2gloss)
-            logger.info(f"SignBart result: '{asl_gloss}'")
-
-            # For ASL, the gloss word itself is also the translated text
-            glosses = [asl_gloss] if asl_gloss else []
-            translated_text = asl_gloss
+            source_text = run_signbart_inference(signbart_keypoints, _signbart_model, _signbart_idx2gloss)
+            logger.info(f"SignBart result: '{source_text}'")
+            glosses = [source_text] if asl_gloss else []
         else:
             _fail(translationId, f"Unsupported source language code: {sourceLanguageCode}")
+
+
+        post_stage(translationId, "TRANSLATING")
+        try:
+            translated_text = translate_text(source_text, targetLanguageCode)
+        except Exception as exc:
+            logger.warning("Translation to %s failed for id=%s: %s — falling back to Arabic",
+                           targetLanguageCode, translationId, exc)
+            translated_text = source_text
 
         processing_time_ms = int((time.time() - t_start) * 1000)
 
         result = {
             "status": "COMPLETED",
+            "sourceText": source_text,
             "translatedText": translated_text,
             "glosses": glosses,
             "processingTimeMs": processing_time_ms,

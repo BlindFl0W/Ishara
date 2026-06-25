@@ -17,6 +17,7 @@ public class TranslationResponse {
     private Long translationId;
     private TranslationStatus status;
     private String translatedText;
+    private String sourceText;
     private List<String> glosses;
     private String sourceLanguageName;
     private String sourceLanguageCode;

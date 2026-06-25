@@ -145,6 +145,12 @@ translation:
     # comfortably above the worker hard limit (TASK_HARD_LIMIT≈360s) plus upload/queue wait.
     threshold-seconds: ${TRANSLATION_TIMEOUT_THRESHOLD_SECONDS:900}
     sweep-interval-ms: ${TRANSLATION_TIMEOUT_SWEEP_INTERVAL_MS:60000}
+  reconcile:
+    # A PENDING upload older than this whose object is already in storage is treated as an abandoned
+    # commit and re-queued by the recovery sweep (TranslationTimeoutSweeper#recoverAbandonedUploads).
+    # Keep well below timeout.threshold-seconds so an abandoned-but-uploaded video is recovered before
+    # it would be failed. The atomic PENDING→QUEUED claim makes any overlap with a late /commit safe.
+    abandoned-grace-seconds: ${TRANSLATION_RECONCILE_GRACE_SECONDS:120}
   quota:
     max-concurrent: ${TRANSLATION_MAX_CONCURRENT:3}        # in-progress jobs per user
     max-per-day: ${TRANSLATION_MAX_PER_DAY:50}             # uploads per user per 24h
@@ -160,4 +166,9 @@ translation:
 app:
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:*}
+
+# Google Cloud APIs (Translation, TTS)
+google:
+  cloud:
+    api-key: ${GOOGLE_TRANSLATE_API_KEY:}
 

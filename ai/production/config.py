@@ -14,6 +14,7 @@ else:
 RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672//")
 SPRING_URL = os.getenv("SPRING_URL", "http://localhost:8080")
 WORKER_SECRET = os.getenv("WORKER_SECRET", "ishara_secret_key_123")
+GOOGLE_TRANSLATE_API_KEY = os.getenv("GOOGLE_TRANSLATE_API_KEY", "")
 TASK_SOFT_LIMIT = int(os.getenv("TASK_SOFT_LIMIT", "300"))
 TASK_HARD_LIMIT = int(os.getenv("TASK_HARD_LIMIT", "360"))
 
