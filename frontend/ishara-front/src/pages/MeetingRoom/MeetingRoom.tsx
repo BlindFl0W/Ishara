@@ -12,12 +12,16 @@ import {
   ConnectionState,
   DisconnectReason,
   LocalParticipant,
+  LocalVideoTrack,
   RemoteParticipant,
   RoomEvent,
   Track,
   VideoPresets,
   type Participant,
 } from "livekit-client";
+import { useSignKeypointPublisher } from "./hooks/useSignKeypointPublisher";
+import { useMediaPipeHolistic } from "./hooks/useMediaPipeHolistic";
+import { useSignSegmentControl } from "./hooks/useSignSegmentControl";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import styles from "./MeetingRoom.module.css";
 
@@ -452,10 +456,26 @@ function MeetingRoomInner({
   const [chatInput, setChatInput] = useState("");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isCaptionsOpen, setIsCaptionsOpen] = useState(false);
+  const [isSigningActive, setIsSigningActive] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false);
   const [isHostControlsOpen, setIsHostControlsOpen] = useState(false);
   const [isReactionsOpen, setIsReactionsOpen] = useState(false);
+
+  // Extract cameraTrack from local participant
+  const cameraTrack = (localParticipant?.getTrackPublication(Track.Source.Camera)?.videoTrack ||
+    localParticipant?.getTrackPublication(Track.Source.Camera)?.track) as LocalVideoTrack | undefined;
+
+  // Mount MediaPipe Holistic processor eagerly to load scripts from CDN
+  const { rawKpRef, frameQueueRef, isReady: isMediaPipeReady } = useMediaPipeHolistic(cameraTrack);
+
+  // Manual SPACE-key segmentation control (inert unless VITE_SIGN_SEGMENTATION=manual).
+  // `isSegmentRecording` drives the signer-tile highlight while an utterance is buffering.
+  const { recordingRef: segmentRecordingRef, isSegmentRecording } = useSignSegmentControl(isSigningActive);
+
+  // Mount the real keypoint publisher — emits while isSigningActive (continuous mode)
+  // or only while a SPACE-key utterance is recording (manual mode).
+  useSignKeypointPublisher(isSigningActive, cameraTrack, rawKpRef, frameQueueRef, segmentRecordingRef);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [signLanguageCode, setSignLanguageCode] = useState(initialSignLanguageCode ?? "");
   const [captionLanguageCode, setCaptionLanguageCode] = useState(initialCaptionLanguageCode ?? "");
@@ -928,6 +948,53 @@ function MeetingRoomInner({
     setIsCaptionsOpen(open);
   }, []);
 
+  // ── Sign language toggle ────────────────────────────────────────────────────
+  // 1. Flips isSigningActive (which gates useSignKeypointPublisher).
+  // 2. Opens (or closes) the local captions panel.
+  // 3. Broadcasts signing-ctrl to all room participants so everyone's panel opens.
+  const SIGNING_CTRL_TOPIC = "signing-ctrl";
+  const toggleSigning = useCallback(() => {
+    const next = !isSigningActive;
+    setIsSigningActive(next);
+    setIsCaptionsOpen(next || isCaptionsOpen); // open on start, leave on stop
+    const payload = JSON.stringify({
+      action: next ? "start" : "stop",
+      signerIdentity: localParticipant.identity,
+    });
+    void room.localParticipant.publishData(
+      new TextEncoder().encode(payload),
+      { reliable: true, topic: SIGNING_CTRL_TOPIC },
+    );
+  }, [isSigningActive, isCaptionsOpen, localParticipant, room]);
+
+  // Listen for signing-ctrl broadcasts from other participants — auto-open captions.
+  useEffect(() => {
+    if (!room) return undefined;
+    const handle = (
+      payload: Uint8Array,
+      _p?: Participant,
+      _k?: unknown,
+      topic?: string,
+    ) => {
+      if (topic !== SIGNING_CTRL_TOPIC) return;
+      try {
+        const msg = JSON.parse(new TextDecoder().decode(payload)) as {
+          action: "start" | "stop";
+          signerIdentity: string;
+        };
+        if (msg.action === "start") {
+          // A remote signer started — open captions for this user automatically.
+          setIsCaptionsOpen(true);
+        }
+        // "stop" — leave the panel open; the user can close it manually.
+      } catch {
+        // ignore malformed
+      }
+    };
+    room.on(RoomEvent.DataReceived, handle);
+    return () => { room.off(RoomEvent.DataReceived, handle); };
+  }, [room]);
+
   // Publish a per-user "captions open" flag in our LiveKit metadata. The agent reads it to
   // deliver caption data only to participants who actually have the panel open (targeted
   // publish_data), instead of broadcasting transcriptions to everyone.
@@ -1111,6 +1178,8 @@ function MeetingRoomInner({
           captionsPanelRef={captionsPanelRef}
           spotlightIdentity={spotlightIdentity}
           participants={participants}
+          localIdentity={localParticipant.identity}
+          isSegmentRecording={isSegmentRecording}
         />
 
         <MeetingSidebar
@@ -1183,6 +1252,9 @@ function MeetingRoomInner({
             setIsSettingsOpen(false);
           }
         }}
+        isSigningActive={isSigningActive}
+        isSigningReady={isMediaPipeReady}
+        onToggleSigning={toggleSigning}
         isMenuOpen={isMenuOpen}
         toggleMenu={(e) => {
           e.stopPropagation();

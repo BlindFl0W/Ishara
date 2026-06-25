@@ -1,0 +1,8 @@
+# Real model dependencies — install only when SIGN_BACKEND=model.
+# These are intentionally NOT in requirements.txt so the mock/skeleton image stays lean.
+#
+# Provides the Isharah-1000 Conformer (sign→gloss) and the Gloss→Text Transformer,
+# plus the Hugging Face client used to provision their checkpoints (KD-1).
+torch>=2.0.0
+huggingface_hub>=0.23.0
+numpy>=1.24.0

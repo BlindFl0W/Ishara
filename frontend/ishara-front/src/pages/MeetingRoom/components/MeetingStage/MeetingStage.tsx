@@ -12,6 +12,7 @@ import styles from "./MeetingStage.module.css";
 import VideoTile from "./VideoTile";
 import CaptionsPanel from "./CaptionsPanel";
 import { TileInfoContext, type GetTileInfo } from "./TileInfoContext";
+import { SegmentRecordingContext } from "./SegmentRecordingContext";
 import type { MeetingParticipantResponse } from "../../../../types/meeting.types";
 import { useLiveCaptions } from "../../hooks/useLiveCaptions";
 import { groupCaptionSegments } from "../../../../utils/captionSegments";
@@ -22,6 +23,10 @@ interface MeetingStageProps {
   captionsPanelRef: React.RefObject<HTMLDivElement | null>;
   spotlightIdentity?: string;
   participants: MeetingParticipantResponse[];
+  /** Local participant's identity — used to light up the local signer tile while recording. */
+  localIdentity: string;
+  /** True while a SPACE-key utterance is buffering (manual segmentation only). */
+  isSegmentRecording: boolean;
 }
 
 export default function MeetingStage({
@@ -30,6 +35,8 @@ export default function MeetingStage({
   captionsPanelRef,
   spotlightIdentity,
   participants,
+  localIdentity,
+  isSegmentRecording,
 }: MeetingStageProps) {
   const allCameraTracks = useTracks(
     [{ source: Track.Source.Camera, withPlaceholder: true }],
@@ -81,36 +88,42 @@ export default function MeetingStage({
 
   const focusedIsScreenShare = focusedTrack?.source === Track.Source.ScreenShare;
 
+  // Only the local participant can be buffering a SPACE-key segment; expose that
+  // identity (or null) to VideoTile via context for the highlight.
+  const recordingIdentity = isSegmentRecording ? localIdentity : null;
+
   return (
     <TileInfoContext.Provider value={getTileInfo}>
-      <div className={`${styles["video-stage"]} ${isDimmed ? styles.dimmed : ""}`}>
-        {focusedTrack ? (
-          <FocusLayoutContainer className={styles["focus-layout"]}>
-            <CarouselLayout
-              tracks={gridTracks}
-              orientation="vertical"
-              className={styles["carousel-layout"]}
-            >
+      <SegmentRecordingContext.Provider value={recordingIdentity}>
+        <div className={`${styles["video-stage"]} ${isDimmed ? styles.dimmed : ""}`}>
+          {focusedTrack ? (
+            <FocusLayoutContainer className={styles["focus-layout"]}>
+              <CarouselLayout
+                tracks={gridTracks}
+                orientation="vertical"
+                className={styles["carousel-layout"]}
+              >
+                <VideoTile />
+              </CarouselLayout>
+              <div className={styles["focus-shell"]}>
+                <VideoTile trackRef={focusedTrack} isScreenSharePlayer={focusedIsScreenShare} />
+              </div>
+            </FocusLayoutContainer>
+          ) : (
+            <GridLayout tracks={cameraTracks} className={styles["grid-layout"]}>
               <VideoTile />
-            </CarouselLayout>
-            <div className={styles["focus-shell"]}>
-              <VideoTile trackRef={focusedTrack} isScreenSharePlayer={focusedIsScreenShare} />
-            </div>
-          </FocusLayoutContainer>
-        ) : (
-          <GridLayout tracks={cameraTracks} className={styles["grid-layout"]}>
-            <VideoTile />
-          </GridLayout>
-        )}
+            </GridLayout>
+          )}
 
-        <CaptionsPanel
-          isOpen={isCaptionsOpen}
-          lines={captionLines}
-          localIdentity={localParticipant.identity}
-          getTileInfo={getTileInfo}
-          panelRef={captionsPanelRef}
-        />
-      </div>
+          <CaptionsPanel
+            isOpen={isCaptionsOpen}
+            lines={captionLines}
+            localIdentity={localParticipant.identity}
+            getTileInfo={getTileInfo}
+            panelRef={captionsPanelRef}
+          />
+        </div>
+      </SegmentRecordingContext.Provider>
     </TileInfoContext.Provider>
   );
 }

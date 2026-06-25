@@ -44,7 +44,7 @@ class Config:
             livekit_url=os.getenv("LIVEKIT_URL", "ws://localhost:7880"),
             livekit_api_key=os.getenv("LIVEKIT_API_KEY", "devkey"),
             livekit_api_secret=os.getenv("LIVEKIT_API_SECRET", "secret"),
-            asr_backend=os.getenv("ASR_BACKEND", "mock"),
+            asr_backend=os.getenv("ASR_BACKEND", "model"),
             sample_rate=SAMPLE_RATE,
             chunk_seconds=float(os.getenv("CAPTION_CHUNK_SECONDS", "2.5")),
             vad_threshold=float(os.getenv("CAPTION_VAD_THRESHOLD", "0.01")),

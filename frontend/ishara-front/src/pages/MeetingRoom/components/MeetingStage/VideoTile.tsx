@@ -11,6 +11,7 @@ import styles from "./MeetingStage.module.css";
 import { parseParticipantMetadata } from "../../../../utils/livekitMetadata";
 import { getAvatarColor } from "../../../../utils/avatarColor";
 import { useTileInfo } from "./TileInfoContext";
+import { useIsSegmentRecording } from "./SegmentRecordingContext";
 
 interface VideoTileProps {
   trackRef?: TrackReferenceOrPlaceholder;
@@ -26,6 +27,9 @@ export default function VideoTile({
   const participant = tileTrackRef?.participant;
 
   const tileInfo = useTileInfo(participant?.identity ?? "");
+  // True when this tile is the local participant's and a SPACE-key utterance is
+  // buffering (manual segmentation). Drives the red recording ring + REC badge.
+  const isRecording = useIsSegmentRecording(participant?.identity ?? "");
   // Watch the participant's microphone (a placeholder ref reads `isMuted` as
   // true when no mic is published, and stays reactive to mute/publish events).
   const micRef = participant
@@ -49,6 +53,7 @@ export default function VideoTile({
     styles["tile-shell"],
     isScreenSharePlayer ? styles["screen-share-tile"] : "",
     !isScreenSharePlayer && isSpeaking && !micMuted ? styles.speaking : "",
+    !isScreenSharePlayer && isRecording ? styles.recording : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -77,6 +82,15 @@ export default function VideoTile({
                 className={`fa-solid fa-microphone-slash ${styles["mic-indicator"]}`}
                 aria-hidden="true"
               />
+            )}
+
+            {/* Recording indicator (manual segmentation) — top-right pulsing badge.
+                Stacks above the mic indicator via its own z-index. */}
+            {isRecording && (
+              <div className={styles["rec-badge"]} aria-label="Sign segment recording">
+                <span className={styles["rec-badge-dot"]} />
+                <span className={styles["rec-badge-label"]}>REC</span>
+              </div>
             )}
 
             <div className={`${styles["name-tag"]} ${handRaised ? styles.raised : ""}`}>

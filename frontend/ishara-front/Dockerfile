@@ -11,10 +11,18 @@ RUN npm ci
 # port 80, which then proxies the WebSocket to the backend container.
 ARG VITE_API_BASE_URL=/api
 ARG VITE_WS_URL=ws://localhost/ws
+# Segmentation mode — must match the server's SIGN_SEGMENTATION.
+# Default manual; override via docker-compose build args or `--build-arg VITE_SIGN_SEGMENTATION=continuous`.
+ARG VITE_SIGN_SEGMENTATION=manual
+# Mirror the camera horizontally before MediaPipe to match the offline reference demo
+# (cv2.flip). Default "true"; set to "false" to feed the raw, un-mirrored frame.
+ARG VITE_SIGN_MIRROR_INPUT=true
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ENV VITE_WS_URL=$VITE_WS_URL
 ARG GOOGLE_CLIENT_ID
 ENV GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
+ENV VITE_SIGN_SEGMENTATION=$VITE_SIGN_SEGMENTATION
+ENV VITE_SIGN_MIRROR_INPUT=$VITE_SIGN_MIRROR_INPUT
 
 COPY . .
 RUN npm run build
