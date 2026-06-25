@@ -1,9 +1,9 @@
 # Model Configurations
-MODEL_SIZE = "base.en"
+MODEL_SIZE = "small"  # Changed to multilingual 'base' model
 DEVICE = "cpu"
 COMPUTE_TYPE = "int8"
 BEAM_SIZE = 5
-LANGUAGE = "en"
+LANGUAGE = None      # Set to None for automatic language detection
 
 # Audio Configurations
 SAMPLE_RATE = 16000

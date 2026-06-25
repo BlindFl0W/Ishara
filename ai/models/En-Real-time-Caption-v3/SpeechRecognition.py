@@ -21,14 +21,19 @@ def main():
             segments, info = model.transcribe(
                 audio_data, 
                 beam_size=config.BEAM_SIZE, 
-                language=config.LANGUAGE
             )
             
-            # Print the text chunks dynamically as they are parsed
-            for segment in segments:
-                if segment.text.strip():
-                    print(f"{segment.text.strip()}", end=' ')
-                    sys.stdout.flush()
+            # Print the text chunks dynamically, filtering by detected language
+            # 2. We check if the detected language is English
+            if info.language == "en":
+                # 3. If it is English, print the captions
+                for segment in segments:
+                    if segment.text.strip():
+                        print(f"{segment.text.strip()}", end=' ')
+                        sys.stdout.flush()
+            else:
+                # If it's not English, we just ignore it!
+                pass
 
     except KeyboardInterrupt:
         print("\n👋 Exiting captioning tool.")
