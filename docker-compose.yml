@@ -139,6 +139,9 @@ services:
       args:
         VITE_API_BASE_URL: /api
         VITE_WS_URL: ws://localhost/ws
+        # Manual SPACE-key segmentation — set to "manual" here AND in root .env
+        # (SIGN_SEGMENTATION=manual) so client and server agree. Default: continuous.
+        VITE_SIGN_SEGMENTATION: ${VITE_SIGN_SEGMENTATION:-continuous}
     container_name: ishara-frontend
     ports:
       - "80:80"

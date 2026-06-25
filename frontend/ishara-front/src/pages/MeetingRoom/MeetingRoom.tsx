@@ -470,7 +470,8 @@ function MeetingRoomInner({
   const { rawKpRef, frameQueueRef, isReady: isMediaPipeReady } = useMediaPipeHolistic(cameraTrack);
 
   // Manual SPACE-key segmentation control (inert unless VITE_SIGN_SEGMENTATION=manual).
-  const { recordingRef: segmentRecordingRef } = useSignSegmentControl(isSigningActive);
+  // `isSegmentRecording` drives the signer-tile highlight while an utterance is buffering.
+  const { recordingRef: segmentRecordingRef, isSegmentRecording } = useSignSegmentControl(isSigningActive);
 
   // Mount the real keypoint publisher — emits while isSigningActive (continuous mode)
   // or only while a SPACE-key utterance is recording (manual mode).
@@ -1177,6 +1178,8 @@ function MeetingRoomInner({
           captionsPanelRef={captionsPanelRef}
           spotlightIdentity={spotlightIdentity}
           participants={participants}
+          localIdentity={localParticipant.identity}
+          isSegmentRecording={isSegmentRecording}
         />
 
         <MeetingSidebar

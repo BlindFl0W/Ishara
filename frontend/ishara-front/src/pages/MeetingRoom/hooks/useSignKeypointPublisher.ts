@@ -91,6 +91,14 @@ export function assembleIsharah(rawKp: RawKeypoints): Float32Array {
     const kx = kp[i * 2];
     const ky = kp[i * 2 + 1];
 
+    // If the landmark is missing (not detected), keep it as 0.0 exactly.
+    // The model expects 0.0 to represent missing data.
+    if (kx === 0 && ky === 0) {
+      normed[i * 2] = 0.0;
+      normed[i * 2 + 1] = 0.0;
+      continue;
+    }
+
     let nx = (kx - chest_x) / sh_w_clipped;
     let ny = (ky - chest_y) / sh_w_clipped;
 

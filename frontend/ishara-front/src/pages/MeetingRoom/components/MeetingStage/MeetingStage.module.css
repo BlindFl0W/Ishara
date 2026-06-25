@@ -226,6 +226,75 @@
   }
 }
 
+/* ── Sign-segment recording highlight (manual SPACE-key segmentation) ──────────
+   Shown on the LOCAL signer's tile while a SPACE-key utterance is buffering.
+   Distinct from the green active-speaker glow: a red pulsing ring + a REC badge,
+   so it reads unambiguously as "buffering now". */
+.recording {
+  animation: recordingPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes recordingPulse {
+
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 3px var(--red),
+      0 0 10px rgba(239, 68, 68, 0.45);
+  }
+
+  50% {
+    box-shadow:
+      inset 0 0 0 3px var(--red),
+      0 0 22px rgba(239, 68, 68, 0.8);
+  }
+}
+
+/* "● REC" badge — top-left (top-right is the mic indicator; bottom-left is the
+   name tag), so nothing overlaps. Scales with the tile via cqmin units. */
+.rec-badge {
+  position: absolute;
+  top: clamp(8px, 4cqmin, 18px);
+  left: clamp(8px, 4cqmin, 18px);
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.4cqmin, 7px);
+  padding: clamp(3px, 1.4cqmin, 6px) clamp(7px, 2.6cqmin, 12px);
+  border-radius: 100px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.rec-badge-dot {
+  width: clamp(7px, 3cqmin, 12px);
+  height: clamp(7px, 3cqmin, 12px);
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.9);
+  animation: recBlink 1s steps(1, end) infinite;
+}
+
+.rec-badge-label {
+  color: #fff;
+  font-size: clamp(10px, 3.6cqmin, 15px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+@keyframes recBlink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.25;
+  }
+}
+
 .captions-section {
   width: 100%;
   height: 0;

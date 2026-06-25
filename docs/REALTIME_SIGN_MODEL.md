@@ -147,3 +147,4 @@ Tests (mock logic, no GPU/network):
    skeleton doc §5.1 (host LAN IP for ICE — `LIVEKIT_NODE_IP`).
 5. **Spring persistence endpoint absent.** `SignCallback` POSTs to a handler that
    doesn't exist yet; persistence no-ops (best-effort by design).
+6. **Manual segmentation mode.** As an alternative to the continuous sliding-window decode, a manual SPACE-key segment-then-infer mode is supported. For implementation and boundary protocol details, see the segmentation plan in [REALTIME_SIGN_SEGMENTATION_PLAN.md](./REALTIME_SIGN_SEGMENTATION_PLAN.md).

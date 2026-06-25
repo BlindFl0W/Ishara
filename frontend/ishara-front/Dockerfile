@@ -11,8 +11,12 @@ RUN npm ci
 # port 80, which then proxies the WebSocket to the backend container.
 ARG VITE_API_BASE_URL=/api
 ARG VITE_WS_URL=ws://localhost/ws
+# Segmentation mode — must match the server's SIGN_SEGMENTATION.
+# Set to "manual" via docker-compose build args or `--build-arg VITE_SIGN_SEGMENTATION=manual`.
+ARG VITE_SIGN_SEGMENTATION=continuous
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ENV VITE_WS_URL=$VITE_WS_URL
+ENV VITE_SIGN_SEGMENTATION=$VITE_SIGN_SEGMENTATION
 
 COPY . .
 RUN npm run build
