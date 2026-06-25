@@ -11,6 +11,7 @@ import type { AxiosError } from "axios";
 import type { ErrorResponse } from "../../types/api.types.ts";
 import LoadingSpinner from "../../components/LoadingSpinner.tsx";
 import { useLanguages } from "../../contexts/LanguageContext.tsx";
+import GoogleSignInButton from "../../components/GoogleSignInButton.tsx";
 
 const FONT_SIZES = [
   { value: 'small', label: 'Small' },
@@ -19,7 +20,7 @@ const FONT_SIZES = [
 ];
 
 const registerSchema = z.object({
-  username: z.string().min(3, "Username must be at least 3 characters"),
+  name: z.string().min(3, "Username must be at least 3 characters"),
   email: z.email("Please enter a valid email address"),
   password: z
     .string()
@@ -28,7 +29,8 @@ const registerSchema = z.object({
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/,
       "Password must include uppercase, lowercase, number, and special character"
     ),
-  preferredCaptionLanguageCode: z.string().optional(),
+  preferredCaptionLanguageCode: z.string().min(1, "Caption language is required"),
+  preferredSpokenLanguageCode: z.string().min(1, "Spoken language is required"),
   preferredSignLanguageCode: z.string().optional(),
   fontSize: z.string(),
 });
@@ -37,7 +39,7 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 
 export default function Register() {
   const navigate = useNavigate();
-  const { signLanguages, spokenLanguages, isLoading: loadingLanguages } = useLanguages();
+  const { signLanguages, captionLanguages, spokenLanguages, isLoading: loadingLanguages } = useLanguages();
 
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string>('');
@@ -51,6 +53,7 @@ export default function Register() {
     resolver: zodResolver(registerSchema),
     defaultValues: {
       preferredCaptionLanguageCode: "",
+      preferredSpokenLanguageCode: "",
       preferredSignLanguageCode: "",
       fontSize: "small"
     }
@@ -62,17 +65,19 @@ export default function Register() {
 
     try {
       const registerData = {
-        username: data.username,
+        name: data.name,
         email: data.email,
         password: data.password,
         preferredSignLanguageCode: data.preferredSignLanguageCode || undefined,
-        preferredCaptionLanguageCode: data.preferredCaptionLanguageCode || undefined,
+        preferredCaptionLanguageCode: data.preferredCaptionLanguageCode,
+        preferredSpokenLanguageCode: data.preferredSpokenLanguageCode,
       };
 
       const response = await authService.register(registerData);
       console.log("Registration successful:", response);
       localStorage.setItem('fontSize', data.fontSize);
-      navigate('/home');
+      localStorage.setItem('otpResendAt:' + data.email, String(Date.now() + (response.resendInSeconds ?? 60) * 1000));
+      navigate(`/verify-email?email=${encodeURIComponent(data.email)}`);
 
     } catch (error) {
       const axiosError = error as AxiosError<ErrorResponse>;
@@ -96,6 +101,7 @@ export default function Register() {
     }
   };
 
+  const captionLanguageOptions = captionLanguages.map(l => ({ value: l.code, label: l.name }));
   const spokenLanguageOptions = spokenLanguages.map(l => ({ value: l.code, label: l.name }));
   const signLanguageOptions = signLanguages.map(l => ({ value: l.code, label: l.name }));
 
@@ -109,12 +115,12 @@ export default function Register() {
 
       <form className={styles['auth-form']} onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormInput
-          id="username"
-          label="Username"
+          id="name"
+          label="Name"
           type="text"
-          placeholder="Choose a username"
-          error={errors.username?.message}
-          registration={register("username")}
+          placeholder="Choose a name"
+          error={errors.name?.message}
+          registration={register("name")}
         />
 
         <FormInput
@@ -136,10 +142,20 @@ export default function Register() {
         />
 
         <FormInput
-          id="preferredCaptionLanguageCode"
-          label="Preferred Language (Optional)"
+          id="preferredSpokenLanguageCode"
+          label="Spoken Language"
           type="select"
-          options={[{ value: '', label: 'Select a language' }, ...spokenLanguageOptions]}
+          options={[{ value: '', label: 'Select the language you speak' }, ...spokenLanguageOptions]}
+          error={errors.preferredSpokenLanguageCode?.message}
+          registration={register("preferredSpokenLanguageCode")}
+          disabled={loadingLanguages}
+        />
+
+        <FormInput
+          id="preferredCaptionLanguageCode"
+          label="Caption Language"
+          type="select"
+          options={[{ value: '', label: 'Select a caption language' }, ...captionLanguageOptions]}
           error={errors.preferredCaptionLanguageCode?.message}
           registration={register("preferredCaptionLanguageCode")}
           disabled={loadingLanguages}
@@ -177,6 +193,11 @@ export default function Register() {
           ) : 'Sign Up'}
         </button>
       </form>
+
+      <div className={styles.divider}>or</div>
+      <div className={styles['google-btn-wrapper']}>
+        <GoogleSignInButton onError={setApiError} />
+      </div>
 
       <p className={styles['auth-footer']}>
         Already have an account?

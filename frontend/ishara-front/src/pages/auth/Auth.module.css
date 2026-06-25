@@ -134,11 +134,72 @@
 }
 
 .error-banner {
-  background-color: #fee2e2;
-  border: 1px solid #fca5a5;
-  color: #991b1b;
+  background-color: rgba(231, 0, 11, 0.1);
+  border: 1px solid rgba(231, 0, 11, 0.3);
+  color: var(--state-error);
   padding: 12px 16px;
   border-radius: 6px;
   margin-bottom: 16px;
   font-size: 14px;
+}
+
+.success-banner {
+  background-color: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  color: var(--green);
+  padding: 12px 16px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.cooldown-text {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--color-primary-500);
+  font-weight: 600;
+  text-decoration: none;
+  font-size: inherit;
+  font-family: inherit;
+}
+
+.link-button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.link-button:disabled {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.google-btn-wrapper {
+  display: flex;
+  justify-content: center;
 }

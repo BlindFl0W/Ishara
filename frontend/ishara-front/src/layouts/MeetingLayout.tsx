@@ -1,12 +1,12 @@
 import { Outlet } from 'react-router-dom';
-import { MeetingMediaProvider } from '../contexts/MeetingMediaProvider';
 
+/**
+ * Layout wrapper for meeting routes.
+ * Previously wrapped children in MeetingMediaProvider, but media is now
+ * managed internally by LiveKit via the useLiveKitRoom hook.
+ */
 const MeetingLayout = () => {
-  return (
-    <MeetingMediaProvider>
-      <Outlet />
-    </MeetingMediaProvider>
-  );
+  return <Outlet />;
 };
 
 export default MeetingLayout;

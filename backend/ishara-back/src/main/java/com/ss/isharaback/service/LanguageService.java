@@ -8,6 +8,7 @@ import com.ss.isharaback.model.enums.LanguageType;
 import com.ss.isharaback.repository.LanguageRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,7 @@ public class LanguageService {
     private final LanguageRepository languageRepository;
     private final LanguageMapper languageMapper;
 
+    @Cacheable("languages")
     public List<LanguageDto> getAllLanguages() {
         log.debug("Fetching all languages");
         List<Language> languages = languageRepository.findAll();
@@ -34,9 +36,9 @@ public class LanguageService {
         return languageMapper.toDtoList(languages);
     }
 
-    public List<LanguageDto> getSpokenLanguages() {
-        log.debug("Fetching spoken languages");
-        List<Language> languages = languageRepository.findByType(LanguageType.SPOKEN);
+    public List<LanguageDto> getCaptionLanguages() {
+        log.debug("Fetching caption languages");
+        List<Language> languages = languageRepository.findByType(LanguageType.CAPTION_SPOKEN);
         return languageMapper.toDtoList(languages);
     }
 

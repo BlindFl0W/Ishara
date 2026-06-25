@@ -72,8 +72,8 @@ public class MeetingMapper {
                 .actualStartTime(meeting.getActualStartTime())
                 .actualEndTime(meeting.getActualEndTime())
                 .status(meeting.getStatus())
+                .accessType(meeting.getAccessType())
                 .createdAt(meeting.getCreatedAt())
-                .settings(meeting.getSettings())
                 .participants(participants)
                 .chatMessages(chatMessages)
                 .build();
@@ -82,7 +82,9 @@ public class MeetingMapper {
     // ── MeetingParticipant ────────────────────────────────────────────────────
 
     /**
-     * Maps a participant entity to its response DTO, including real-time media state.
+     * Maps a participant entity to its response DTO.
+     * Real-time media state (mic/cam/screen/hand) is intentionally omitted —
+     * it is managed by LiveKit client SDK (useParticipants hook) on the frontend.
      */
     public MeetingParticipantResponse toParticipantResponse(MeetingParticipant participant) {
         if (participant == null) return null;
@@ -93,10 +95,9 @@ public class MeetingMapper {
                 .role(participant.getRole())
                 .joinedAt(participant.getJoinedAt())
                 .leftAt(participant.getLeftAt())
-                .audioEnabled(participant.isAudioEnabled())
-                .videoEnabled(participant.isVideoEnabled())
-                .screenSharing(participant.isScreenSharing())
-                .handRaised(participant.isHandRaised())
+                .livekitParticipantSid(participant.getLivekitParticipantSid())
+                .disconnectReason(participant.getDisconnectReason())
+                .waitingRoomStatus(participant.getWaitingRoomStatus())
                 .build();
     }
 

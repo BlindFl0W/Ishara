@@ -28,9 +28,9 @@ public class LanguageController {
         return ResponseEntity.ok(ApiResponse.success(languages));
     }
 
-    @GetMapping("/spoken")
-    public ResponseEntity<ApiResponse<List<LanguageDto>>> getSpokenLanguages() {
-        List<LanguageDto> languages = languageService.getSpokenLanguages();
+    @GetMapping("/caption")
+    public ResponseEntity<ApiResponse<List<LanguageDto>>> getCaptionLanguages() {
+        List<LanguageDto> languages = languageService.getCaptionLanguages();
         return ResponseEntity.ok(ApiResponse.success(languages));
     }
 

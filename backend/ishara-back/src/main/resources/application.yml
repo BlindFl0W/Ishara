@@ -68,6 +68,25 @@ spring:
           max-interval: 10000       # 10 seconds
           max-retries: 3
 
+  # Mail Configuration
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+  # Redis Configuration
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+
 # MinIO Object Storage Configuration
 minio:
   # In-cluster endpoint used for server-side ops (put/get/stat/remove).
@@ -122,14 +141,13 @@ jwt:
   expiration: 86400000  # 24 hours
   refresh-expiration: 604800000  # 7 days
 
-# Meeting & WebRTC Configuration
-meeting:
-  default-max-participants: 10      # WebRTC mesh works well up to ~10 peers
-  # Comma-separated STUN URLs served to clients via GET /api/meetings/ice-servers.
-  # Add TURN server URLs here for production (e.g. turn:myserver.com:3478).
-  ice-servers:
-    stun-urls: stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302
+# LiveKit SFU Configuration
+livekit:
+  host: ${LIVEKIT_HOST:http://localhost:7880}
+  api-key: ${LIVEKIT_API_KEY:devkey}
+  api-secret: ${LIVEKIT_API_SECRET:secret}
 
+# Service-to-service auth for the caption agent's persistence callback (/internal/**)
 worker:
   # No default — the app fails fast at startup if this is unset/blank/"change_me"
   # (TranslationCallbackController#validateSecret). Internal webhooks are HMAC-verified with it.
@@ -162,13 +180,40 @@ translation:
   # completed translation's video remains available). FAILED rows keep their video for retry.
   delete-video-after-complete: ${TRANSLATION_DELETE_VIDEO_AFTER_COMPLETE:false}
 
+# Google OAuth (Sign in with Google) — only the client id is needed (ID-token verification)
+google:
+  oauth:
+    client-id: ${GOOGLE_CLIENT_ID:}
+# Google Cloud APIs (Translation, TTS)
+  cloud:
+    api-key: ${GOOGLE_TRANSLATE_API_KEY:}
+
+# Default language assigned to accounts created via Google (must exist in data.sql)
 # CORS: comma-separated allowed origin patterns. "*" for dev; pin to app origins in production.
 app:
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:*}
-
-# Google Cloud APIs (Translation, TTS)
-google:
-  cloud:
-    api-key: ${GOOGLE_TRANSLATE_API_KEY:}
-
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+  login-lockout:
+    max-attempts: ${LOGIN_LOCKOUT_MAX_ATTEMPTS:5}
+    window-seconds: 900
+    lockout-seconds: 900
+  oauth:
+    default-language-code: EN
+  verification:
+    code-length: 6
+    code-ttl-minutes: 10
+    resend-cooldown-seconds: 60
+    max-attempts: 5
+  password-reset:
+    code-ttl-minutes: 15
+    resend-cooldown-seconds: 60
+    max-attempts: 5
+  cache:
+    ttl:
+      languages: 24
+      presigned-urls: 50
+  mail:
+    from: ${MAIL_FROM:no-reply@ishara.app}
+    from-name: ${MAIL_FROM_NAME:Ishara}

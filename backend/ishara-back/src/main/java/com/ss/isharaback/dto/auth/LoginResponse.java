@@ -16,12 +16,4 @@ public class LoginResponse {
     private String tokenType;
     private Long expiresIn;
     private UserResponse user;
-
-    public LoginResponse(String accessToken, String refreshToken, Long expiresIn, UserResponse user) {
-        this.accessToken = accessToken;
-        this.refreshToken = refreshToken;
-        this.tokenType = "Bearer";
-        this.expiresIn = expiresIn;
-        this.user = user;
-    }
 }

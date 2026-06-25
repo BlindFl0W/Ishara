@@ -11,11 +11,13 @@ services:
     networks:
       - backend-network
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
 
+  # Browser DB GUI for inspecting tables/rows. Open http://localhost:8081 and connect with
+  # System=PostgreSQL, Server=postgres, and the POSTGRES_USER/PASSWORD/DB from .env.
   adminer:
     image: adminer:latest
     container_name: adminer
@@ -83,6 +85,41 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    container_name: redis-livekit
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - backend-network
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: livekit-server
+    # node-ip is the IP LiveKit advertises in ICE candidates. It must be reachable
+    # by BOTH the host browser and the caption-agent container. 127.0.0.1 works for
+    # the browser but is a loopback the containerized agent cannot use, so set
+    # LIVEKIT_NODE_IP to the host LAN IP when running the caption agent.
+    command: --config /etc/livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7880:7880" # HTTP + WebSocket API
+      - "7881:7881" # RTC (WebRTC)
+      - "7882:7882/udp" # UDP WebRTC media
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - backend-network
+
   backend:
     build:
       context: ./backend/ishara-back
@@ -99,7 +136,18 @@ services:
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
       SPRING_RABBITMQ_HOST: rabbitmq
       JWT_SECRET: ${JWT_SECRET}
-      WORKER_SECRET: ${WORKER_SECRET}
+      LIVEKIT_HOST: http://livekit:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
+      WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      SPRING_DATA_REDIS_HOST: redis
+      MAIL_HOST: ${MAIL_HOST}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@ishara.app}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Ishara}
     ports:
       - "8080:8080"
     depends_on:
@@ -119,6 +167,12 @@ services:
       args:
         VITE_API_BASE_URL: /api
         VITE_WS_URL: ws://localhost/ws
+        GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+        # Segmentation mode — read from root .env; must match the server's SIGN_SEGMENTATION.
+        # Default: manual (SPACE-key segment-then-infer).
+        VITE_SIGN_SEGMENTATION: ${VITE_SIGN_SEGMENTATION:-manual}
+        # Mirror the camera before MediaPipe (matches the offline reference demo). Default: true.
+        VITE_SIGN_MIRROR_INPUT: ${VITE_SIGN_MIRROR_INPUT:-true}
     container_name: ishara-frontend
     ports:
       - "80:80"
@@ -155,11 +209,50 @@ services:
         condition: service_healthy
     networks:
       - backend-network
+  # Caption agent — opt-in via the `captions` profile:
+  #   LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile captions up --build
+  # Joins on backend-network and reaches LiveKit media via the host LAN IP that
+  # LiveKit advertises (see LIVEKIT_NODE_IP on the livekit service).
+  # Defaults to real-model ASR (CAPTION_ASR_BACKEND=model, image built with model deps).
+  # For a fast/no-download dev loop, switch to mock:
+  #   CAPTION_INSTALL_MODELS=false CAPTION_ASR_BACKEND=mock docker compose --profile captions up --build
+  caption-agent:
+    build:
+      context: ./ai/caption-agent
+      dockerfile: Dockerfile
+      args:
+        INSTALL_MODELS: ${CAPTION_INSTALL_MODELS:-true}
+    container_name: caption-agent
+    environment:
+      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
+      ASR_BACKEND: ${CAPTION_ASR_BACKEND:-model}
+      CAPTION_CHUNK_SECONDS: "2.5"
+      CAPTION_VAD_THRESHOLD: "0.01"
+      # Use the model weights from the mounted host HuggingFace cache and never hit the network
+      # (the in-container download is slow/flaky). Set CAPTION_HF_OFFLINE=0 to allow downloads,
+      # e.g. the first time you pull a model the host cache does not yet have.
+      HF_HUB_OFFLINE: ${CAPTION_HF_OFFLINE:-1}
+      # Persistence callback target (service-to-service, guarded by WORKER_SECRET).
+      SPRING_URL: http://backend:8080
+      WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
+    volumes:
+      # Reuse the host's HuggingFace cache so weights downloaded once on the host are not
+      # re-downloaded inside the container. The image runs as root, so the in-container cache is
+      # /root/.cache/huggingface. Override the host path with CAPTION_HF_CACHE if needed.
+      - ${CAPTION_HF_CACHE:-${USERPROFILE}/.cache/huggingface}:/root/.cache/huggingface
+    depends_on:
+      - livekit
+    networks:
+      - backend-network
+    profiles: [ "captions" ]
 
 volumes:
   postgres-data:
   minio-data:
   rabbitmq-data:
+  redis-data:
 
 networks:
   backend-network:

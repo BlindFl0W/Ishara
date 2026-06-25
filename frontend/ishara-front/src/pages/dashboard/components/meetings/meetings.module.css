@@ -5,10 +5,83 @@
   font-weight: 500;
 }
 
+.categoriesContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.categorySection {
+  display: flex;
+  flex-direction: column;
+}
+
+.categoryHeaderBtn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0.5rem 0;
+  cursor: pointer;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.categoryTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.categoryTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.categoryTitleGroup i {
+  color: var(--color-primary-500);
+}
+
+.countBadge {
+  background-color: var(--g-700);
+  color: var(--g-100);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+}
+
+.sectionChevron {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+.sectionChevronOpen {
+  transform: rotate(-180deg);
+}
+
+.sectionBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease-out;
+}
+
+.sectionBodyOpen {
+  grid-template-rows: 1fr;
+}
+
 .meetings-list {
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding-top: 12px;
 }
 
 .empty-state {
@@ -24,4 +97,4 @@
   gap: 8px;
   text-align: center;
   font-size: 14px;
-}
+}

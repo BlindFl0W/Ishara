@@ -1,9 +1,12 @@
 .idea
 .vscode
-.agent
 .claude
 .gemini
+.agent
+GEMINI.md
+CLAUDE.md
 graphify-out
+CLAUDE.md
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

@@ -1,8 +1,4 @@
-export type LanguageType = 'SPOKEN' | 'SIGN';
-export const LanguageType = {
-  SPOKEN: 'SPOKEN' as LanguageType,
-  SIGN: 'SIGN' as LanguageType
-};
+export type LanguageType = 'CAPTION_SPOKEN' | 'SIGN' | 'TRANSLATION';
 
 export interface Language {
   code: string;

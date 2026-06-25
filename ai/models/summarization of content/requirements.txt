@@ -1,0 +1,17 @@
+# ─────────────────────────────────────────────────────────────
+#  CPU-Optimized Text Summarization Pipeline — Dependencies
+# ─────────────────────────────────────────────────────────────
+
+# LLM inference engine (CPU-optimized GGUF model runner)
+# Install the pre-built CPU wheel (no compiler needed):
+#   pip install llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+llama-cpp-python
+
+# HTTP client for the model downloader
+requests
+
+# Optional: Better CPU thread detection (fallback uses os.cpu_count)
+psutil
+
+# Utilities
+tqdm

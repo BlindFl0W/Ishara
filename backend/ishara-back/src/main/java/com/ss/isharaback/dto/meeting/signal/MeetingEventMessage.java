@@ -10,7 +10,7 @@ import java.time.OffsetDateTime;
 
 /**
  * Broadcast meeting event message sent to /topic/meeting/{code}/events.
- * Used for participant join/leave, media state changes, hand raise, etc.
+ * After the LiveKit migration, primarily used for the MEETING_ENDED broadcast.
  */
 @Data
 @Builder
@@ -25,8 +25,7 @@ public class MeetingEventMessage {
     private String username;
 
     /**
-     * Event-specific payload. For MEDIA_STATE_CHANGED this is a MediaStateMessage;
-     * for PARTICIPANT_JOINED it is a MeetingParticipantResponse; etc.
+     * Event-specific payload (can be null for events like MEETING_ENDED).
      */
     private Object data;
 
