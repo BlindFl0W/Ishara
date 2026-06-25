@@ -234,8 +234,11 @@ def build_translator(config: Config) -> Translator:
         return MockTranslator(delay_seconds=config.mock_delay_seconds)
     if config.sign_backend == "model":
         return ConformerTranslator(config)
+    if config.sign_backend == "wlasl":
+        from wlasl_translator import WlaslTranslator
+        return WlaslTranslator(config)
     raise NotImplementedError(
-        f"SIGN_BACKEND={config.sign_backend!r} not supported; use 'mock' or 'model'"
+        f"SIGN_BACKEND={config.sign_backend!r} not supported; use 'mock', 'model', or 'wlasl'"
     )
 
 

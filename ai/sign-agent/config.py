@@ -36,6 +36,16 @@ class Config:
     sign_model_file: str        # Conformer (sign→gloss) checkpoint filename
     sign_gloss2text_file: str   # Gloss→Text checkpoint filename
 
+    # ── WLASL SignBart (KD-W1) ─────────────────────────────────────────────────
+    wlasl_model_repo: str
+    wlasl_model_revision: str
+    wlasl_model_folder: str
+    wlasl_model_file: str
+    wlasl_vocab_file: str
+    wlasl_blank_threshold: float
+    wlasl_blank_patience: int
+    wlasl_emit_threshold: float
+
     # ── Output gating / full-pipeline logging (KD-3/KD-4) ──────────────────────
     sign_blank_ratio_max: float     # drop windows whose CTC blank ratio exceeds this
     sign_stability_windows: int     # emit a gloss as final after this many stable repeats
@@ -66,6 +76,12 @@ class Config:
         """Hard cap on one manual utterance in frames (drop-oldest when exceeded)."""
         return int(self.assumed_fps * self.sign_max_segment_seconds)
 
+    @property
+    def feature_dim(self) -> int:
+        """Frame width in floats expected from the frontend for the active backend."""
+        from constants import FEATURE_DIM, WLASL_FEATURE_DIM
+        return WLASL_FEATURE_DIM if self.sign_backend == "wlasl" else FEATURE_DIM
+
     @classmethod
     def from_env(cls) -> "Config":
         return cls(
@@ -85,6 +101,14 @@ class Config:
             sign_model_folder=os.getenv("SIGN_MODEL_FOLDER", "video_upload"),
             sign_model_file=os.getenv("SIGN_MODEL_FILE", "MODEL_CHECKPOINT.pt"),
             sign_gloss2text_file=os.getenv("SIGN_GLOSS2TEXT_FILE", "GLOSS2TEXT_CHECKPOINT.pt"),
+            wlasl_model_repo=os.getenv("WLASL_MODEL_REPO", "A-m-r/GP_Ishara_models"),
+            wlasl_model_revision=os.getenv("HF_REVISION", "main"),
+            wlasl_model_folder=os.getenv("WLASL_MODEL_FOLDER", "video_upload"),
+            wlasl_model_file=os.getenv("WLASL_MODEL_FILE", "SIGNBART_ASL.pth"),
+            wlasl_vocab_file=os.getenv("WLASL_VOCAB_FILE", "wlasl_300_vocab.json"),
+            wlasl_blank_threshold=float(os.getenv("WLASL_BLANK_THRESHOLD", "0.20")),
+            wlasl_blank_patience=int(os.getenv("WLASL_BLANK_PATIENCE", "6")),
+            wlasl_emit_threshold=float(os.getenv("WLASL_EMIT_THRESHOLD", "0.35")),
             sign_blank_ratio_max=float(os.getenv("SIGN_BLANK_RATIO_MAX", "0.99")),
             sign_stability_windows=int(os.getenv("SIGN_STABILITY_WINDOWS", "3")),
             sign_log_gloss2text=os.getenv("SIGN_LOG_GLOSS2TEXT", "1").lower() in ("1", "true", "yes"),

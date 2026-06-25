@@ -36,6 +36,7 @@ SIGN_SEGMENT_TOPIC = "sign-segment"     # client → agent  (reliable JSON, utte
 #   row 73 = Pose landmark 12 (RIGHT_SHOULDER)
 #
 FEATURE_DIM  = 172           # floats per normalised frame (86 keypoints × 2)
+WLASL_FEATURE_DIM = 166      # WLASL backend: 83 keypoints × 2
 N_KEYPOINTS  = 86            # total landmark rows before flatten
 COORDS_PER_KP = 2            # (x, y) only — no z, no visibility
 

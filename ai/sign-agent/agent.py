@@ -1,4 +1,5 @@
 import asyncio
+import dataclasses
 import json
 import logging
 import uuid
@@ -17,7 +18,6 @@ from callback import SignCallback
 from config import Config
 from constants import (
     BATCH_HEADER_SIZE,
-    FEATURE_DIM,
     KEYPOINT_TOPIC,
     MIN_SEGMENT_FRAMES,
     SEGMENT_ACTION_END,
@@ -38,13 +38,22 @@ CONFIG = Config.from_env()
 # Build the translator once per worker process so any model loaded for an earlier
 # meeting stays warm across meetings. Construction is cheap; nothing loads until
 # translate()/warmup() is first called.
-TRANSLATOR: Translator = build_translator(CONFIG)
+TRANSLATORS: dict[str, Translator] = {}
 
+def _get_translator(backend: str) -> Translator:
+    if backend not in TRANSLATORS:
+        conf = dataclasses.replace(CONFIG, sign_backend=backend)
+        TRANSLATORS[backend] = build_translator(conf)
+    return TRANSLATORS[backend]
 
 def _prewarm(_proc) -> None:
     """Load the model before the first job so the first signer doesn't eat the
     cold start (KD-6). No-op for the mock backend."""
-    TRANSLATOR.warmup()
+    if CONFIG.sign_backend == "mock":
+        _get_translator("mock").warmup()
+    else:
+        _get_translator("model").warmup()
+        _get_translator("wlasl").warmup()
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -75,26 +84,35 @@ def _signer_user_id(identity: str) -> int | None:
         return None
 
 
-def _decode_keypoint_batch(data: bytes) -> tuple[int, np.ndarray] | None:
+def _decode_keypoint_batch(data: bytes) -> tuple[int, np.ndarray, int] | None:
     """Parse the binary Float32Array batch from the wire.
 
     Layout (little-endian float32):
         [0]           = seq         (monotonic batch counter)
         [1]           = frameCount  N
-        [2 .. 2+N*172) = N × FEATURE_DIM floats, row-major (172 = 86 kp × 2 coords)
+        [2 .. 2+N*feature_dim) = N × feature_dim floats, row-major
 
-    Returns (seq, frames_array) where frames_array has shape (N, FEATURE_DIM),
+    Returns (seq, frames_array, feature_dim) where frames_array has shape (N, feature_dim),
     or None on any parse error.
     """
     floats_count = len(data) // 4
-    if floats_count < BATCH_HEADER_SIZE + FEATURE_DIM:
+    if floats_count < BATCH_HEADER_SIZE:
         logger.warning("keypoint batch too short: %d bytes", len(data))
         return None
 
     all_floats = np.frombuffer(data, dtype="<f4")   # little-endian float32
     seq = int(all_floats[0])
     n_frames = int(all_floats[1])
-    expected = BATCH_HEADER_SIZE + n_frames * FEATURE_DIM
+    
+    if n_frames <= 0:
+        return seq, np.empty((0, 0), dtype="<f4"), CONFIG.feature_dim
+
+    inferred_dim = (floats_count - BATCH_HEADER_SIZE) // n_frames
+    from constants import FEATURE_DIM, WLASL_FEATURE_DIM
+    if inferred_dim not in (FEATURE_DIM, WLASL_FEATURE_DIM):
+        inferred_dim = CONFIG.feature_dim
+
+    expected = BATCH_HEADER_SIZE + n_frames * inferred_dim
     if floats_count < expected:
         logger.warning(
             "keypoint batch truncated: header says %d frames but only %d floats present",
@@ -102,8 +120,8 @@ def _decode_keypoint_batch(data: bytes) -> tuple[int, np.ndarray] | None:
         )
         return None
 
-    frames = all_floats[BATCH_HEADER_SIZE : expected].reshape(n_frames, FEATURE_DIM).copy()
-    return seq, frames
+    frames = all_floats[BATCH_HEADER_SIZE : expected].reshape(n_frames, inferred_dim).copy()
+    return seq, frames, inferred_dim
 
 
 async def _forward_sign_text(
@@ -151,7 +169,7 @@ async def _signer_worker(
     ctx: JobContext,
     identity: str,
     buffer: KeypointBuffer,
-    translator: Translator,
+    get_translator_fn,
     callback: SignCallback,
     new_batch_event: asyncio.Event,
     stop_event: asyncio.Event,
@@ -210,6 +228,7 @@ async def _signer_worker(
         async def _run_inference(w: np.ndarray, s: int, is_seg: bool) -> None:
             nonlocal in_flight
             try:
+                translator = get_translator_fn()
                 result = await asyncio.to_thread(translator.translate, w, is_seg)
                 if result.text:
                     await _forward_sign_text(
@@ -242,25 +261,31 @@ async def entrypoint(ctx: JobContext) -> None:
     callback.start()
     ctx.add_shutdown_callback(callback.aclose)
 
-    translator = TRANSLATOR
-
     # Per-signer state: buffer + asyncio coordination primitives + running task.
     signer_buffers: dict[str, KeypointBuffer] = {}
     signer_events: dict[str, asyncio.Event] = {}     # signals new batch to worker
     signer_stops: dict[str, asyncio.Event] = {}      # signals worker to exit
     signer_tasks: dict[str, asyncio.Task] = {}
 
-    def _get_or_create_signer(identity: str) -> tuple[KeypointBuffer, asyncio.Event]:
+    def _get_or_create_signer(identity: str, feature_dim: int | None = None) -> tuple[KeypointBuffer, asyncio.Event]:
         if identity not in signer_buffers:
-            buf = KeypointBuffer(CONFIG, signer_identity=identity)
+            buf = KeypointBuffer(CONFIG, signer_identity=identity, feature_dim=feature_dim)
             new_batch = asyncio.Event()
             stop = asyncio.Event()
             signer_buffers[identity] = buf
             signer_events[identity] = new_batch
             signer_stops[identity] = stop
+            
+            def get_trans():
+                from constants import WLASL_FEATURE_DIM
+                if CONFIG.sign_backend == "mock":
+                    return _get_translator("mock")
+                backend = "wlasl" if buf._feature_dim == WLASL_FEATURE_DIM else "model"
+                return _get_translator(backend)
+
             task = asyncio.create_task(
                 _signer_worker(
-                    ctx, identity, buf, translator, callback, new_batch, stop,
+                    ctx, identity, buf, get_trans, callback, new_batch, stop,
                     manual=CONFIG.sign_segmentation == "manual",
                 )
             )
@@ -314,8 +339,14 @@ async def entrypoint(ctx: JobContext) -> None:
         if result is None:
             return
 
-        _, frames = result
-        buf, new_batch_event = _get_or_create_signer(identity)
+        seq, frames, feature_dim = result
+        buf, new_batch_event = _get_or_create_signer(identity, feature_dim)
+        if feature_dim is not None and buf._feature_dim != feature_dim:
+            logger.info("Signer %s changed feature_dim from %s to %s", identity, buf._feature_dim, feature_dim)
+            buf._feature_dim = feature_dim
+            buf._buf.clear()
+            buf._new_since_emit = 0
+            
         buf.push(frames)
         new_batch_event.set()
 
@@ -330,9 +361,10 @@ if __name__ == "__main__":
     # Provision model weights at agent startup (download-if-missing), so the slow
     # download happens now — not on the first meeting join. Download only; the
     # actual model load stays in _prewarm (per job subprocess). No-op for mock.
-    if isinstance(TRANSLATOR, ConformerTranslator):
-        logger.info("checking/provisioning sign models at startup…")
-        TRANSLATOR.provision()
+    if CONFIG.sign_backend in ("model", "wlasl"):
+        logger.info("checking/provisioning models at startup…")
+        _get_translator("model").provision()
+        _get_translator("wlasl").provision()
         logger.info("sign models present — ready to start")
 
     cli.run_app(

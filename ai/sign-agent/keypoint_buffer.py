@@ -4,7 +4,6 @@ from collections import deque
 import numpy as np
 
 from config import Config
-from constants import FEATURE_DIM  # 172 floats per frame: 86 keypoints × (x, y)
 
 logger = logging.getLogger("sign-agent.keypoint_buffer")
 
@@ -37,10 +36,11 @@ class KeypointBuffer:
         Used only for log messages.
     """
 
-    def __init__(self, config: Config, signer_identity: str = "?"):
+    def __init__(self, config: Config, signer_identity: str = "?", feature_dim: int | None = None):
         self._window_frames: int = config.window_frames
         self._stride_frames: int = config.stride_frames
         self._max_frames: int = config.max_buffer_frames
+        self._feature_dim: int = feature_dim if feature_dim is not None else config.feature_dim
         self._identity = signer_identity
 
         # Rolling buffer of individual frames (each a 1-D ndarray of FEATURE_DIM floats).
@@ -68,11 +68,11 @@ class KeypointBuffer:
             return
 
         if frames.ndim == 1:
-            frames = frames[np.newaxis, :]           # (1, 258)
-        if frames.shape[1] != FEATURE_DIM:
+            frames = frames[np.newaxis, :]           # (1, feature_dim)
+        if frames.shape[1] != self._feature_dim:
             logger.warning(
                 "signer %s: unexpected frame width %d (expected %d); dropping batch",
-                self._identity, frames.shape[1], FEATURE_DIM,
+                self._identity, frames.shape[1], self._feature_dim,
             )
             return
 
