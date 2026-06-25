@@ -1,18 +1,11 @@
 """
-pipeline/__init__.py — Public surface of the pipeline package.
+pipeline/__init__.py — Public surface of the text summarization pipeline package.
 """
 
-from pipeline.audio_extractor import extract_audio
-from pipeline.vad_chunker import split_audio_by_vad
-from pipeline.asr_transcriber import transcribe_chunks
-from pipeline.normalizer import normalize_all_chunks
-from pipeline.summarizer import summarize_all_chunks, merge_summaries
+from pipeline.text_chunker import chunk_text
+from pipeline.text_summarizer import summarize_text_document
 
 __all__ = [
-    "extract_audio",
-    "split_audio_by_vad",
-    "transcribe_chunks",
-    "normalize_all_chunks",
-    "summarize_all_chunks",
-    "merge_summaries",
+    "chunk_text",
+    "summarize_text_document",
 ]
