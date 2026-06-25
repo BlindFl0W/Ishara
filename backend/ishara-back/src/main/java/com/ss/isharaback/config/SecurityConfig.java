@@ -63,6 +63,9 @@ public class SecurityConfig {
                         // WebSocket test console (development only — remove in production)
                         .requestMatchers("/ws-test.html").permitAll()
 
+                        // Internal backend callbacks
+                        .requestMatchers("/internal/**").permitAll()
+
                         // LiveKit webhook endpoint — authenticated by LiveKit's own JWT signature,
                         // not our user JWT. See LiveKitWebhookController.
                         .requestMatchers("/api/livekit/webhook").permitAll()

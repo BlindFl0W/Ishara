@@ -60,6 +60,9 @@ public class VideoTranslation extends BaseEntity {
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
 
+    @Column(name = "processing_time_ms")
+    private Long processingTimeMs;
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

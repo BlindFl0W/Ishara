@@ -25,4 +25,5 @@ public class TranslationResponse {
     private String videoTitle;
     private OffsetDateTime createdAt;
     private String errorMessage;
+    private Long processingTimeMs;
 }

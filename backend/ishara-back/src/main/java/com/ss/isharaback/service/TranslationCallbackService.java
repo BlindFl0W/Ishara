@@ -1,8 +1,6 @@
 package com.ss.isharaback.service;
 
-import com.ss.isharaback.config.RabbitMQConfig;
-import com.ss.isharaback.dto.translation.AITranslationResult;
-import com.ss.isharaback.dto.translation.TranslationMessage;
+import com.ss.isharaback.dto.translation.TranslationCallback;
 import com.ss.isharaback.dto.translation.TranslationResponse;
 import com.ss.isharaback.mapper.VideoTranslationMapper;
 import com.ss.isharaback.model.VideoTranslation;
@@ -11,7 +9,6 @@ import com.ss.isharaback.repository.VideoTranslationRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,48 +16,39 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class TranslationConsumer {
+public class TranslationCallbackService {
 
     private final VideoTranslationRepository translationRepository;
-    private final AIService aiService;
     private final SimpMessagingTemplate messagingTemplate;
     private final VideoTranslationMapper mapper;
 
-    /**
-     * Listens on the translation queue and processes video translation jobs.
-     * Downloads the video from MinIO (via the object key), calls the AI service,
-     * and updates the database with the result.
-     * Sends a real-time notification to the user when processing finishes.
-     */
-    @RabbitListener(queues = RabbitMQConfig.QUEUE)
     @Transactional
-    public void processTranslation(TranslationMessage message) {
-        log.info("Received translation job: translationId={}", message.getTranslationId());
+    public void processCallback(Long id, TranslationCallback callback) {
+        log.info("Received callback for translation id={}: status={}", id, callback.getStatus());
 
-        VideoTranslation translation = translationRepository.findById(message.getTranslationId())
+        VideoTranslation translation = translationRepository.findById(id)
                 .orElseThrow(() -> {
-                    log.warn("Translation not found: id={}, will be requeued for retry",
-                            message.getTranslationId());
-                    return new EntityNotFoundException(
-                            "Translation not found: " + message.getTranslationId());
+                    log.error("Translation not found: id={}", id);
+                    return new EntityNotFoundException("Translation not found: " + id);
                 });
 
         try {
-            AITranslationResult result = aiService.translate(
-                    message.getVideoObjectKey(),
-                    message.getSourceLanguageCode(),
-                    message.getTargetLanguageCode()
-            );
-
-            translation.setTranslatedText(result.getTranslatedText());
-            translation.setGlosses(result.getGlosses());
-            translation.setStatus(TranslationStatus.COMPLETED);
-
-            log.info("Translation completed: id={}", message.getTranslationId());
+            if ("COMPLETED".equalsIgnoreCase(callback.getStatus())) {
+                translation.setTranslatedText(callback.getTranslatedText());
+                translation.setGlosses(callback.getGlosses());
+                translation.setProcessingTimeMs(callback.getProcessingTimeMs());
+                translation.setStatus(TranslationStatus.COMPLETED);
+                translation.setErrorMessage(null);
+                log.info("Translation completed successfully for id={}", id);
+            } else {
+                translation.setStatus(TranslationStatus.FAILED);
+                translation.setErrorMessage(callback.getErrorMessage());
+                log.warn("Translation failed for id={}, error={}", id, callback.getErrorMessage());
+            }
         } catch (Exception e) {
             translation.setStatus(TranslationStatus.FAILED);
             translation.setErrorMessage(e.getMessage());
-            log.error("Translation failed: id={}, error={}", message.getTranslationId(), e.getMessage());
+            log.error("Failed to process callback for id={}, error={}", id, e.getMessage());
         }
 
         translation = translationRepository.save(translation);
@@ -83,7 +71,6 @@ public class TranslationConsumer {
             log.info("Sent translation notification to user: {}, translationId: {}",
                     userEmail, translation.getId());
         } catch (Exception e) {
-            // Don't fail the translation if notification fails
             log.warn("Failed to send translation notification: {}", e.getMessage());
         }
     }

@@ -7,13 +7,14 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-// What the AI service returns internally
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class AITranslationResult {
+public class TranslationCallback {
+    private String status; // "COMPLETED" or "FAILED"
     private String translatedText;
     private List<String> glosses;
-    private long processingTimeMs;
+    private Long processingTimeMs;
+    private String errorMessage;
 }
