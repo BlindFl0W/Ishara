@@ -1,21 +1,17 @@
 package com.ss.isharaback.mapper;
 
-import com.ss.isharaback.dto.user.UserRegistrationRequest;
-import com.ss.isharaback.dto.user.UserResponse;
-import com.ss.isharaback.dto.user.UserSummaryResponse;
-import com.ss.isharaback.dto.user.UserUpdateRequest;
+import com.ss.isharaback.dto.user.*;
 import com.ss.isharaback.model.User;
+import com.ss.isharaback.service.MinioStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
-import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
 public class UserMapper {
 
     private final LanguageMapper languageMapper;
+    private final MinioStorageService minioStorageService;
 
     /**
      * Convert User entity to UserResponse DTO
@@ -27,54 +23,63 @@ public class UserMapper {
 
         return UserResponse.builder()
                 .id(user.getId())
-                .username(user.getUsername())
+                .name(user.getName())
                 .email(user.getEmail())
                 .preferredSignLanguage(languageMapper.toDto(user.getPreferredSignLanguage()))
                 .preferredCaptionLanguage(languageMapper.toDto(user.getPreferredCaptionLanguage()))
+                .preferredSpokenLanguage(languageMapper.toDto(user.getPreferredSpokenLanguage()))
                 .createdAt(user.getCreatedAt())
                 .updatedAt(user.getUpdatedAt())
                 .build();
     }
 
     /**
-     * Convert User entity to UserSummaryResponse DTO (lightweight)
+     * Convert User entity to UserProfileResponse DTO
+     * 
+     * @param user      the user entity
+     * @param avatarUrl the generated presigned url for the avatar
+     */
+    public UserProfileResponse toProfileResponse(User user, String avatarUrl) {
+        if (user == null) {
+            return null;
+        }
+
+        return UserProfileResponse.builder()
+                .id(user.getId())
+                .name(user.getName())
+                .email(user.getEmail())
+                .bio(user.getBio())
+                .role(user.getRole())
+                .organization(user.getOrganization())
+                .avatarUrl(avatarUrl)
+                .hasPassword(user.getPasswordHash() != null)
+                .build();
+    }
+
+    /**
+     * Convert User entity to UserSummaryResponse DTO (lightweight).
+     * Includes a presigned avatar URL if the user has an uploaded image.
      */
     public UserSummaryResponse toSummaryResponse(User user) {
         if (user == null) {
             return null;
         }
 
+        String avatarUrl = null;
+        if (user.getImagePath() != null) {
+            try {
+                avatarUrl = minioStorageService.getPresignedUrl(user.getImagePath());
+            } catch (Exception e) {
+                // Non-critical: avatar URL generation failure should not break participant lists
+            }
+        }
+
         return UserSummaryResponse.builder()
                 .id(user.getId())
-                .username(user.getUsername())
+                .name(user.getName())
                 .email(user.getEmail())
+                .avatarUrl(avatarUrl)
                 .build();
-    }
-
-    /**
-     * Convert a list of User entities to list of UserResponse DTOs
-     */
-    public List<UserResponse> toResponseList(List<User> users) {
-        if (users == null) {
-            return null;
-        }
-
-        return users.stream()
-                .map(this::toResponse)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Convert a list of User entities to list of UserSummaryResponse DTOs
-     */
-    public List<UserSummaryResponse> toSummaryResponseList(List<User> users) {
-        if (users == null) {
-            return null;
-        }
-
-        return users.stream()
-                .map(this::toSummaryResponse)
-                .collect(Collectors.toList());
     }
 
     /**
@@ -87,7 +92,7 @@ public class UserMapper {
         }
 
         return User.builder()
-                .username(request.getUsername())
+                .name(request.getName())
                 .email(request.getEmail())
                 .passwordHash(hashedPassword)
                 .build();
@@ -102,14 +107,20 @@ public class UserMapper {
             return;
         }
 
-        if (dto.getUsername() != null) {
-            entity.setUsername(dto.getUsername());
+        if (dto.getName() != null) {
+            entity.setName(dto.getName());
         }
 
-        if (dto.getEmail() != null) {
-            entity.setEmail(dto.getEmail());
+        if (dto.getBio() != null) {
+            entity.setBio(dto.getBio());
         }
 
-        // Language preferences are handled separately with Language entities
+        if (dto.getRole() != null) {
+            entity.setRole(dto.getRole());
+        }
+
+        if (dto.getOrganization() != null) {
+            entity.setOrganization(dto.getOrganization());
+        }
     }
 }

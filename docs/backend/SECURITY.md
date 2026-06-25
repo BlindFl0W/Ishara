@@ -94,19 +94,16 @@ WebSocket connections are authenticated via STOMP protocol, not HTTP headers.
 
 ---
 
-## WebSocket Disconnect Handling
+## Disconnect Handling
 
-`WebSocketEventListener` listens for `SessionDisconnectEvent`:
+Participant presence is strictly managed by **LiveKit Server Webhooks**.
 
-1. Extracts `sessionId` from the disconnect event
-2. Calls `meetingService.handleDisconnect(sessionId)` to find the participant
-3. Sets `leftAt` timestamp (auto-leave)
-4. Broadcasts `PARTICIPANT_LEFT` event to remaining participants
+1. `LiveKitWebhookController` receives a cryptographically signed `participant_left` webhook.
+2. Calls `meetingService.handleDisconnect` with the LiveKit participant SID.
+3. Sets `leftAt` timestamp and logs the `disconnectReason` (e.g. `CLIENT_INITIATED`, `NETWORK_LOST`).
+4. Remaining clients detect the departure natively via the LiveKit SDK (no STOMP broadcast required).
 
-This handles:
-- Browser tab closed
-- Network drop
-- Navigation away from meeting page
+STOMP `SessionDisconnectEvent`s are now solely logged for chat debugging purposes and do not mutate meeting state.
 
 ---
 

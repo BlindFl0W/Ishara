@@ -15,9 +15,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class UserRegistrationRequest {
 
-    @NotBlank(message = "Username is required")
+    @NotBlank(message = "User name is required")
     @Size(min = 3, max = 100, message = "Username must be between 3 and 100 characters")
-    private String username;
+    private String name;
 
     @NotBlank(message = "Email is required")
     @Email(message = "Email should be valid")
@@ -30,5 +30,10 @@ public class UserRegistrationRequest {
     private String password;
 
     private String preferredSignLanguageCode;
+
+    @NotBlank(message = "Preferred caption language code is required")
     private String preferredCaptionLanguageCode;
+
+    @NotBlank(message = "Preferred spoken language code is required")
+    private String preferredSpokenLanguageCode;
 }

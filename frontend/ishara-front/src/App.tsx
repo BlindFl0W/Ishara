@@ -4,6 +4,8 @@ import Landing from './pages/landing/Landing'
 import Login from './pages/auth/Login.tsx'
 import Register from './pages/auth/Register.tsx'
 import ForgotPassword from './pages/auth/ForgotPassword.tsx'
+import ResetPassword from './pages/auth/ResetPassword.tsx'
+import VerifyEmail from './pages/auth/VerifyEmail.tsx'
 import HomeLayout from './pages/main/HomeLayout.tsx'
 import JoinMeeting from './pages/JoinMeeting/JoinMeeting.tsx';
 import MeetingRoom from './pages/MeetingRoom/MeetingRoom.tsx';
@@ -15,6 +17,8 @@ import './App.css'
 const Dashboard = lazy(() => import('./pages/dashboard/Dashboard.tsx'));
 const Upload = lazy(() => import('./pages/upload/Upload.tsx'));
 const Settings = lazy(() => import('./pages/settings/Settings.tsx'));
+const LanguageSettings = lazy(() => import('./pages/settings/LanguageSettings.tsx'));
+const AccountSettings = lazy(() => import('./pages/settings/AccountSettings.tsx'));
 const Profile = lazy(() => import('./pages/profile/Profile.tsx'));
 const History = lazy(() => import('./pages/history/History.tsx'));
 
@@ -31,6 +35,8 @@ function App() {
       <Route path='/login' element={<Login />} />
       <Route path='/register' element={<Register />} />
       <Route path='/forgot-password' element={<ForgotPassword />} />
+      <Route path='/reset-password' element={<ResetPassword />} />
+      <Route path='/verify-email' element={<VerifyEmail />} />
 
       {/* Protected routes */}
       <Route element={<ProtectedRoute />}>
@@ -82,6 +88,24 @@ function App() {
             element={
               <Suspense fallback={<LoadingFallback />}>
                 <Settings />
+              </Suspense>
+            }
+          />
+
+          <Route
+            path="settings/language"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <LanguageSettings />
+              </Suspense>
+            }
+          />
+
+          <Route
+            path="settings/account"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <AccountSettings />
               </Suspense>
             }
           />

@@ -5,39 +5,61 @@
 :root {
   /* Colors */
   --g-900: #151616; /* Main Background */
+  --g-900-hover: #242526;
   --g-800: #27282b; /* Card/Panel Background */
+  --g-800-hover: #3a3c42;
   --g-700: #4d5159;
+  --g-700-hover: #626a73;
   --g-600: #6f7580;
+  --g-600-hover: #8a9199;
   --g-500: #d4d8df;
+  --g-500-hover: #e5e9f0;
+  --g-400: #edeff7;
+  --g-400-hover: #f5f7fc;
+  --g-300: #f7f7f7;
+  --g-300-hover: #ffffff;
   --g-200: #fafbfc;
+  --g-200-hover: #ffffff;
   --g-100: #ffffff; /* Primary Text */
+  --g-100-hover: #f2f2f2;
 
-  /* Lightest to Darkest */
+  /* Primary Colors & Hover States */
   --color-primary-50:  #EEF2FF;
+  --color-primary-50-hover: #e5ebff;
   --color-primary-100: #E0E7FF;
+  --color-primary-100-hover: #d4deff;
   --color-primary-200: #C7D2FE;
+  --color-primary-200-hover: #b8c5fd;
   --color-primary-300: #A5B4FC;
+  --color-primary-300-hover: #96a5fb;
   --color-primary-400: #818CF8;
-
-  /* Main / Base Colors */
+  --color-primary-400-hover: #7279f7;
   --color-primary-500: #6366F1;
+  --color-primary-500-hover: #5558e3;
   --color-primary-600: #4F46E5;
-
-  /* Darker Shades */
+  --color-primary-600-hover: #4338ca;
   --color-primary-700: #4338CA;
+  --color-primary-700-hover: #3730a3;
   --color-primary-800: #3730A3;
+  --color-primary-800-hover: #2d2582;
   --color-primary-900: #312E81;
-  
+  --color-primary-900-hover: #251d60;
+
+  /* Layout Backgrounds */
   --bg-app: var(--g-900);
   --bg-card: var(--g-800);
   --bg-sidebar: var(--g-900);
   --bg-input: transparent;
+  --bg-surface: #f2f2f2;
+  --bg-surface-hover: #e8e8e8;
   --hover-bg: #2c2c2e;
 
+  /* Typography */
   --text-primary: var(--g-100);
   --text-secondary: var(--g-500);
   --text-muted: #646973;
 
+  /* Borders & UI States */
   --border-color: #2c2c2e;
   --border-muted: #646973;
 
@@ -48,6 +70,9 @@
   --blue: #0a50b8;
 
   --state-error: #f16d6d;
+
+  --btn-hover: var(--g-900-hover);
+  --accent-hover: var(--color-primary-500-hover);
 
   /* Spacing */
   --spacing-xs: 0.25rem;

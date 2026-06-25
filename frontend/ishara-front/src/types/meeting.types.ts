@@ -1,52 +1,48 @@
-export type MeetingEventType = 
-  | "PARTICIPANT_JOINED"
-  | "PARTICIPANT_LEFT"
-  | "MEETING_STARTED"
+import type {UserSummaryResponse} from "./user.types.ts";
+
+export type MeetingEventType =
+  | "CHAT_MESSAGE"
+  | "PARTICIPANT_WAITING"
+  | "PARTICIPANT_ADMITTED"
+  | "PARTICIPANT_DENIED"
   | "MEETING_ENDED"
-  | "MEDIA_STATE_CHANGED"
-  | "HAND_RAISED"
-  | "HAND_LOWERED"
-  | "SCREEN_SHARE_STARTED"
-  | "SCREEN_SHARE_STOPPED";
+  | "MEETING_STARTED"
+  | "KNOCK_CANCELED";
 
 export const MeetingEventType = {
-  PARTICIPANT_JOINED: "PARTICIPANT_JOINED" as MeetingEventType,
-  PARTICIPANT_LEFT: "PARTICIPANT_LEFT" as MeetingEventType,
-  MEETING_STARTED: "MEETING_STARTED" as MeetingEventType,
+  CHAT_MESSAGE: "CHAT_MESSAGE" as MeetingEventType,
+  PARTICIPANT_WAITING: "PARTICIPANT_WAITING" as MeetingEventType,
+  PARTICIPANT_ADMITTED: "PARTICIPANT_ADMITTED" as MeetingEventType,
+  PARTICIPANT_DENIED: "PARTICIPANT_DENIED" as MeetingEventType,
   MEETING_ENDED: "MEETING_ENDED" as MeetingEventType,
-  MEDIA_STATE_CHANGED: "MEDIA_STATE_CHANGED" as MeetingEventType,
-  HAND_RAISED: "HAND_RAISED" as MeetingEventType,
-  HAND_LOWERED: "HAND_LOWERED" as MeetingEventType,
-  SCREEN_SHARE_STARTED: "SCREEN_SHARE_STARTED" as MeetingEventType,
-  SCREEN_SHARE_STOPPED: "SCREEN_SHARE_STOPPED" as MeetingEventType,
+  MEETING_STARTED: "MEETING_STARTED" as MeetingEventType,
+  KNOCK_CANCELED: "KNOCK_CANCELED" as MeetingEventType,
 };
 
-export type SignalType = "OFFER" | "ANSWER" | "ICE_CANDIDATE";
-export const SignalType = {
-  OFFER: "OFFER" as SignalType,
-  ANSWER: "ANSWER" as SignalType,
-  ICE_CANDIDATE: "ICE_CANDIDATE" as SignalType
-};
+export type MeetingStatus = "READY" | "SCHEDULED" | "ACTIVE" | "ENDED" | "CANCELED";
 
-export type MeetingStatus = "SCHEDULED" | "ACTIVE" | "ENDED";
+export type MeetingType = "INSTANT" | "LATER" | "SCHEDULED";
 
-export type MeetingType = "INSTANT" | "SCHEDULED";
+export type ParticipantRole = "HOST" | "PARTICIPANT" | "INTERPRETER";
 
-export type ParticipantRole = "HOST" | "GUEST";
+export type WaitingRoomStatus = "PENDING" | "ADMITTED" | "DENIED";
+
+export type KnockStatus = "JOINED" | "WAITING" | "WAITING_FOR_HOST" | "ENDED" | "BLOCKED";
+
+export type MeetingAccessType = "OPEN" | "ADMIT_FIRST";
 
 // REST Response types
-export interface UserSummaryResponse {
-  id: number;
-  username: string;
-  email: string;
-}
-
-export interface MeetingSettings {
-  waitingRoomEnabled?: boolean;
-  muteOnJoin?: boolean;
-  chatEnabled?: boolean;
-  screenShareEnabled?: boolean;
-  maxParticipants?: number;
+export interface InstantMeetingCreatedResponse {
+  meetingId: number;
+  meetingCode: string;
+  title: string;
+  hostName: string;
+  type: MeetingType;
+  joinUrl: string;
+  livekitToken: string;
+  livekitUrl: string;
+  signLanguageCode?: string | null;
+  captionLanguageCode?: string | null;
 }
 
 export interface MeetingCreatedResponse {
@@ -54,10 +50,9 @@ export interface MeetingCreatedResponse {
   meetingCode: string;
   title: string;
   hostName: string;
-  type: string;
-  scheduledStartTime: string;
+  type: MeetingType;
+  scheduledStartTime: string | null;
   joinUrl: string;
-  settings: MeetingSettings;
 }
 
 export interface MeetingParticipantResponse {
@@ -65,11 +60,10 @@ export interface MeetingParticipantResponse {
   user: UserSummaryResponse;
   role: ParticipantRole;
   joinedAt: string;
-  leftAt: string;
-  audioEnabled: boolean;
-  videoEnabled: boolean;
-  screenSharing: boolean;
-  handRaised: boolean;
+  leftAt: string | null;
+  livekitParticipantSid: string | null;
+  disconnectReason: string | null;
+  waitingRoomStatus: WaitingRoomStatus;
 }
 
 export interface ChatMessageResponse {
@@ -78,6 +72,25 @@ export interface ChatMessageResponse {
   senderName: string;
   message: string;
   sentAt: string;
+}
+
+/** A participant who currently has their hand raised (UI view model). */
+export interface RaisedHand {
+  identity: string;
+  name: string;
+  avatarUrl: string | null;
+}
+
+export interface KnockMeetingResponse {
+  token: string | null;
+  url: string | null;
+  status: KnockStatus;
+  isHost: boolean;
+  signLanguageCode?: string | null;
+  captionLanguageCode?: string | null;
+  spokenLanguageCode?: string | null;
+  /** Seconds the user must wait before knocking again — only set when status is "BLOCKED". */
+  retryAfterSeconds?: number | null;
 }
 
 export interface MeetingDetailResponse {
@@ -92,12 +105,15 @@ export interface MeetingDetailResponse {
   actualStartTime: string;
   actualEndTime: string;
   status: MeetingStatus;
+  /** Waiting-room access policy — drives the green-room "Join" vs "Ask to join" CTA. */
+  accessType?: MeetingAccessType;
   createdAt: string;
-  settings: MeetingSettings;
   participants: MeetingParticipantResponse[];
-  recordings: unknown[]; // Or appropriate RecordingResponse type if needed
-  summaries: unknown[]; // Or appropriate SummaryResponse type if needed
+  recordings: unknown[];
+  summaries: unknown[];
   chatMessages: ChatMessageResponse[];
+  /** True when the current user can re-enter without knocking — drives the green-room "Rejoin" CTA. */
+  currentUserAdmitted?: boolean;
 }
 
 export interface MeetingResponse {
@@ -116,45 +132,48 @@ export interface MeetingResponse {
   actualStartTime?: string;
   createdAt: string;
   participantCount: number;
-}
-
-export interface IceServerConfig {
-  urls: string;
-  username?: string;
-  credential?: string;
+  /** True when the current user has an active session — drives the dashboard "Rejoin" CTA. */
+  joined?: boolean;
 }
 
 // Request types
 export interface CreateInstantMeetingRequest {
   title?: string;
   description?: string;
-  settings?: MeetingSettings;
+}
+
+export interface CreateLaterMeetingRequest {
+  title?: string;
+  description?: string;
 }
 
 export interface CreateScheduledMeetingRequest {
-  title: string;
+  title?: string;
   description?: string;
   scheduledStartTime: string;
-  scheduledEndTime: string;
-  settings?: MeetingSettings;
+  scheduledEndTime?: string;
 }
 
-// STOMP message types
-export interface SignalMessage {
-  type: SignalType;
-  targetUserId: number;
-  payload: unknown;
-  senderUserId?: number;
-}
-
-export interface MediaStateMessage {
-  audioEnabled?: boolean | null;
-  videoEnabled?: boolean | null;
-  screenSharing?: boolean | null;
-}
-
+// STOMP message types (only chat remains — signaling removed with LiveKit migration)
 export interface ChatMessageRequest {
   message: string;
+}
+
+export interface ResolveKnockRequest {
+  admit: boolean;
+}
+
+export interface MuteParticipantRequest {
+  trackSid: string;
+  muted: boolean;
+}
+
+export interface RoomMetadataUpdateRequest {
+  metadata: string;
+}
+
+export interface AccessTypeUpdateRequest {
+  accessType: MeetingAccessType;
 }
 
 export interface MeetingEventMessage {

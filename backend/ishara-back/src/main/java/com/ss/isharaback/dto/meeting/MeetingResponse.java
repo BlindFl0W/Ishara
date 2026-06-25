@@ -27,4 +27,10 @@ public class MeetingResponse {
     private MeetingStatus status;
     private OffsetDateTime createdAt;
     private Integer participantCount;
+    /**
+     * True when the current user can re-enter without knocking (most-recent row ADMITTED &
+     * not kicked, meeting still joinable) — drives the dashboard "Rejoin" CTA, even after they
+     * have left.
+     */
+    private boolean joined;
 }

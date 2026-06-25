@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import styles from "./header.module.css";
 import { useNavigate } from "react-router-dom";
-import CreateMeetingModal from "../meetings/CreateMeetingModal";
-import { meetingService } from "../../../../services/meeting.service";
+import NewMeetingDropdown from "./NewMeetingDropdown.tsx";
+import { markFreshMeetingNavigation } from "../../../../utils/meetingNavigation";
 
 interface HeaderProps {
   userName: string;
@@ -13,10 +13,21 @@ const Header = ({ userName, onMeetingCreated }: HeaderProps) => {
   const [searchValue, setSearchValue] = useState("");
   const navigate = useNavigate();
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
+
 
   const handleJoin = () => {
-    const code = searchValue.trim();
+    let code = searchValue.trim();
+    if (!code) return;
+
+    // Extract code from full URLs (e.g. http://localhost/join/abc-def)
+    if (code.includes('/')) {
+      const parts = code.split('/').filter(Boolean);
+      code = parts[parts.length - 1];
+    }
+    
+    // Strip query strings or hash parameters
+    code = code.split('?')[0].split('#')[0];
+
     if (!code) return;
 
     navigate(`/join/${code}`, {
@@ -29,46 +40,22 @@ const Header = ({ userName, onMeetingCreated }: HeaderProps) => {
     handleJoin();
   };
 
-  const handleCreateMeetingSubmit = async (data: unknown, type: 'instant' | 'scheduled') => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const requestData = data as any;
-    if (type === 'instant') {
-        const res = await meetingService.createInstantMeeting(requestData);
-        navigate(`/join/${res.meetingCode}`, { state: { userName } });
-    } else {
-        await meetingService.createScheduledMeeting(requestData as import('../../../../types/meeting.types').CreateScheduledMeetingRequest);
-        onMeetingCreated?.();
-    }
-  };
+
 
   return (
     <section className={styles['main-header']}>
       <h1>Welcome back, {userName}</h1>
       <div className={styles['header-actions']}>
-        <button 
-            className={`${styles.btn} ${styles['btn--primary']}`}
-            onClick={() => setIsModalOpen(true)}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }} 
-        >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <path
-              d="M16 12.75H8C7.59 12.75 7.25 12.41 7.25 12C7.25 11.59 7.59 11.25 8 11.25H16C16.41 11.25 16.75 11.59 16.75 12C16.75 12.41 16.41 12.75 16 12.75Z"
-              fill="#FAFBFC"
-            />
-            <path
-              d="M12 16.75C11.59 16.75 11.25 16.41 11.25 16V8C11.25 7.59 11.59 7.25 12 7.25C12.41 7.25 12.75 7.59 12.75 8V16C12.75 16.41 12.41 16.75 12 16.75Z"
-              fill="#FAFBFC"
-            />
-          </svg>
-          <span>New Meeting</span>
-        </button>
+        <NewMeetingDropdown 
+          onMeetingCreated={onMeetingCreated}
+          onJoinInstant={(code, token, url) => {
+            // Instant meetings skip the green room — mark this as a fresh in-app join so
+            // MeetingRoom doesn't treat it as a reload and bounce it back to the lobby.
+            markFreshMeetingNavigation(code);
+            navigate(`/meeting/${code}`, { state: { livekitToken: token, livekitUrl: url, isHost: true } });
+          }}
+          triggerButtonClassName={`${styles.btn} ${styles['btn--primary']}`}
+        />
 
         <form className={styles['search-wrapper']} onSubmit={onFormSubmit}>
           <div className={styles['search-bar']}>
@@ -115,11 +102,7 @@ const Header = ({ userName, onMeetingCreated }: HeaderProps) => {
           </button>
         </form>
       </div>
-      <CreateMeetingModal 
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSubmit={handleCreateMeetingSubmit}
-      />
+
     </section>
   );
 }
