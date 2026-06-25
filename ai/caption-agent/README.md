@@ -6,12 +6,12 @@ captions. It subscribes to each speaker's audio track in the SFU, gates on energ
 (`lk.transcription`, rendered by the frontend via `useTranscriptions()`), attributed to the
 speaking participant.
 
-`ASR_BACKEND=mock` (the default) returns placeholder text so the whole pipeline can be exercised
-without model weights — used for dev/CI. `ASR_BACKEND=model` runs the real models, routed by the
+`ASR_BACKEND=model` (the default) runs the real models, routed by the
 speaker's spoken language: **EN → faster-whisper `base.en`** (CPU int8), **EGY → NeMo
 EgypTalk-ASR-v2** (CPU-viable). Each model loads lazily on first use, so a room with only English
 speakers never pays the NeMo download/load. Translation across languages is a later slice (see
-`docs/LIVE_CAPTIONS.md`).
+`docs/LIVE_CAPTIONS.md`). `ASR_BACKEND=mock` returns placeholder text with no model weights —
+used for a fast dev loop and CI.
 
 **Demand gate:** the agent only transcribes while `room.metadata.captionsActive` is true. The
 backend sets that flag when at least one participant opens its captions panel (STOMP
