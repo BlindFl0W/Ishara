@@ -11,12 +11,12 @@ import java.util.Optional;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
-    Optional<User> findByUsername(String username);
     Optional<User> findByEmail(String email);
-    boolean existsByUsername(String username);
+    Optional<User> findByGoogleId(String googleId);
+    boolean existsByName(String name);
     boolean existsByEmail(String email);
     @Query("SELECT u FROM User u WHERE " +
-            "LOWER(u.username) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(u.name) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))")
-    List<User> searchByUsernameOrEmail(@Param("keyword") String keyword);
+    List<User> searchByNameOrEmail(@Param("keyword") String keyword);
 }

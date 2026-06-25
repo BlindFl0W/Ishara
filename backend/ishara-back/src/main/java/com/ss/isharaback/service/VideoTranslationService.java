@@ -62,7 +62,7 @@ public class VideoTranslationService {
         VideoTranslation translation = VideoTranslation.builder()
                 .uploader(uploader)
                 .sourceSignLanguage(sourceLang)
-                .targetSpokenLanguage(targetLang)
+                .targetCaptionLanguage(targetLang)
                 .status(TranslationStatus.PROCESSING)
                 .videoTitle(videoTitle)
                 .videoPath(objectKey)
@@ -113,7 +113,7 @@ public class VideoTranslationService {
                 .translationId(translation.getId())
                 .videoObjectKey(translation.getVideoPath())
                 .sourceLanguageCode(translation.getSourceSignLanguage().getCode())
-                .targetLanguageCode(translation.getTargetSpokenLanguage().getCode())
+                .targetLanguageCode(translation.getTargetCaptionLanguage().getCode())
                 .build();
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

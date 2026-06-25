@@ -5,7 +5,7 @@ import com.ss.isharaback.dto.meeting.signal.ChatMessageResponse;
 import com.ss.isharaback.dto.participant.MeetingParticipantResponse;
 import com.ss.isharaback.dto.summary.SummaryResponse;
 import com.ss.isharaback.dto.user.UserSummaryResponse;
-import com.ss.isharaback.model.MeetingSettings;
+import com.ss.isharaback.model.enums.MeetingAccessType;
 import com.ss.isharaback.model.enums.MeetingStatus;
 import com.ss.isharaback.model.enums.MeetingType;
 import lombok.AllArgsConstructor;
@@ -32,10 +32,16 @@ public class MeetingDetailResponse {
     private OffsetDateTime actualStartTime;
     private OffsetDateTime actualEndTime;
     private MeetingStatus status;
+    /** Waiting-room access policy — drives the green-room "Join" vs "Ask to join" CTA. */
+    private MeetingAccessType accessType;
     private OffsetDateTime createdAt;
-    private MeetingSettings settings;
     private List<MeetingParticipantResponse> participants;
     private List<RecordingResponse> recordings;
     private List<SummaryResponse> summaries;
     private List<ChatMessageResponse> chatMessages;
+    /**
+     * True when the current user's most recent participant row is ADMITTED and not kicked,
+     * i.e. they can re-enter without knocking — drives the green-room "Rejoin" CTA.
+     */
+    private boolean currentUserAdmitted;
 }

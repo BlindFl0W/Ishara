@@ -1,5 +1,5 @@
 import { Client, type IMessage, type StompSubscription } from '@stomp/stompjs';
-import type { SignalMessage, ChatMessageRequest, MediaStateMessage, MeetingEventMessage, ChatMessageResponse } from '../types/meeting.types';
+import type { ChatMessageRequest, MeetingEventMessage, ChatMessageResponse } from '../types/meeting.types';
 
 // Use window.location.host so the request goes through the Vite dev-server proxy
 // (ws://localhost:5173/ws → proxied to ws://localhost:8080/ws via vite.config.ts).
@@ -12,6 +12,17 @@ const WS_URL = (() => {
 
 console.log('[STOMP] Will connect to:', WS_URL);
 
+/**
+ * STOMP WebSocket service.
+ * 
+ * After the LiveKit migration, this service is used ONLY for:
+ * - Meeting chat (persisted messages)
+ * - Error notifications
+ * - Waiting room admission decisions
+ * 
+ * All media transport, signaling, presence, and media state are now
+ * handled by LiveKit.
+ */
 class StompService {
   private client: Client | null = null;
   private isConnected = false;
@@ -78,7 +89,11 @@ class StompService {
 
   private reset() {
     if (this.client) {
-      try { this.client.deactivate(); } catch { /* ignore */ }
+      try {
+        if (this.client.active) {
+          this.client.deactivate();
+        }
+      } catch { /* ignore — may already be closing */ }
       this.client = null;
     }
     this.isConnected = false;
@@ -117,12 +132,12 @@ class StompService {
     return this.subscribe(`/topic/meeting/${code}/events`, callback);
   }
 
-  public subscribeMeetingChat(code: string, callback: (message: ChatMessageResponse) => void) {
-    return this.subscribe(`/topic/meeting/${code}/chat`, callback);
+  public subscribeUserMeetingEvents(callback: (event: MeetingEventMessage) => void) {
+    return this.subscribe(`/user/queue/meeting-events`, callback);
   }
 
-  public subscribeSignals(callback: (signal: SignalMessage) => void) {
-    return this.subscribe(`/user/queue/meeting/signal`, callback);
+  public subscribeMeetingChat(code: string, callback: (message: ChatMessageResponse) => void) {
+    return this.subscribe(`/topic/meeting/${code}/chat`, callback);
   }
 
   public subscribeErrors(callback: (error: unknown) => void) {
@@ -131,23 +146,18 @@ class StompService {
 
   // ─── Sends ───────────────────────────────────────────────────────────────────
 
-  public sendJoin(code: string)  { this.send(`/app/meeting/${code}/join`); }
-  public sendLeave(code: string) { this.send(`/app/meeting/${code}/leave`); }
-
-  public sendSignal(code: string, signal: SignalMessage) {
-    this.send(`/app/meeting/${code}/signal`, signal);
-  }
-
   public sendChat(code: string, message: ChatMessageRequest) {
     this.send(`/app/meeting/${code}/chat`, message);
   }
 
-  public sendMediaState(code: string, state: MediaStateMessage) {
-    this.send(`/app/meeting/${code}/media-state`, state);
+  /** Register live-caption demand (client opened its captions panel). */
+  public subscribeCaptions(code: string) {
+    this.send(`/app/meeting/${code}/captions/subscribe`);
   }
 
-  public sendHandRaise(code: string) {
-    this.send(`/app/meeting/${code}/hand-raise`);
+  /** Drop live-caption demand (client closed its captions panel or is leaving). */
+  public unsubscribeCaptions(code: string) {
+    this.send(`/app/meeting/${code}/captions/unsubscribe`);
   }
 }
 

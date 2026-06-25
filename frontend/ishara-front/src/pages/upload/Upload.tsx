@@ -20,7 +20,7 @@ const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB
 const ACCEPTED_FORMATS = { 'video/*': ['.mp4', '.mov', '.avi'] };
 
 export default function Upload() {
-  const { signLanguages, spokenLanguages, isLoading: langsLoading } = useLanguages();
+  const { signLanguages, captionLanguages, isLoading: langsLoading } = useLanguages();
   const {
     file, setFile,
     result, setResult,
@@ -52,15 +52,15 @@ export default function Upload() {
 
   // Set default languages from user preferences once languages are loaded
   useEffect(() => {
-    if (signLanguages.length === 0 && spokenLanguages.length === 0) return;
+    if (signLanguages.length === 0 && captionLanguages.length === 0) return;
 
     authService.getCurrentUser().then(user => {
       resetForm({
         signLanguage: user.preferredSignLanguage?.code ?? signLanguages[0]?.code ?? '',
-        outputLanguage: user.preferredCaptionLanguage?.code ?? spokenLanguages[0]?.code ?? '',
+        outputLanguage: user.preferredCaptionLanguage?.code ?? captionLanguages[0]?.code ?? '',
       });
     });
-  }, [resetForm, signLanguages, spokenLanguages]);
+  }, [resetForm, signLanguages, captionLanguages]);
 
   // Auto-dismiss validation error after 5 seconds
   useEffect(() => {
@@ -178,7 +178,7 @@ export default function Upload() {
 
   // --- Language Options from context ---
   const signLanguageOptions = signLanguages.map(l => ({ value: l.code, label: l.name }));
-  const outputLanguageOptions = spokenLanguages.map(l => ({ value: l.code, label: l.name }));
+  const outputLanguageOptions = captionLanguages.map(l => ({ value: l.code, label: l.name }));
 
   const isUploading = isLoading && uploadProgress < 100 && uploadProgress > 0;
   const isProcessing = isLoading && (uploadProgress >= 100 || pollingId !== null);

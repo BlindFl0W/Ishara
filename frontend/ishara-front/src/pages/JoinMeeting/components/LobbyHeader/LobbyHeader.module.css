@@ -21,5 +21,5 @@
   color: white;
 }
 .logo-link i {
-  color: var(--primary); /* Purple Icon */
+  color: var(--color-primary-600); /* Purple Icon */
 }

@@ -31,12 +31,18 @@ export function useTranslationPolling(translationId: number | null): UseTranslat
 
   useEffect(() => {
     if (!translationId) {
-      stopPolling();
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      queueMicrotask(() => setIsPolling(false));
       return;
     }
 
-    setIsPolling(true);
-    setError(null);
+    queueMicrotask(() => {
+      setIsPolling(true);
+      setError(null);
+    });
 
     const poll = async () => {
       try {

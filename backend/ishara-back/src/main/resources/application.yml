@@ -68,9 +68,29 @@ spring:
           max-interval: 10000       # 10 seconds
           max-retries: 3
 
+  # Mail Configuration
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+  # Redis Configuration
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+
 # MinIO Object Storage Configuration
 minio:
   endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  external-endpoint: ${MINIO_EXTERNAL_ENDPOINT:http://localhost}
   access-key: ${MINIO_ACCESS_KEY:minioadmin}
   secret-key: ${MINIO_SECRET_KEY:minioadmin}
   bucket-name: ${MINIO_BUCKET:ishara-videos}
@@ -111,14 +131,44 @@ jwt:
   expiration: 86400000  # 24 hours
   refresh-expiration: 604800000  # 7 days
 
-# Meeting & WebRTC Configuration
-meeting:
-  default-max-participants: 10      # WebRTC mesh works well up to ~10 peers
-  # Comma-separated STUN URLs served to clients via GET /api/meetings/ice-servers.
-  # Add TURN server URLs here for production (e.g. turn:myserver.com:3478).
-  ice-servers:
-    stun-urls: stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302
+# LiveKit SFU Configuration
+livekit:
+  host: ${LIVEKIT_HOST:http://localhost:7880}
+  api-key: ${LIVEKIT_API_KEY:devkey}
+  api-secret: ${LIVEKIT_API_SECRET:secret}
 
+# Service-to-service auth for the caption agent's persistence callback (/internal/**)
 worker:
-  secret: ${WORKER_SECRET:change_me}
+  secret: ${WORKER_SECRET:dev-worker-secret}
 
+# Google OAuth (Sign in with Google) — only the client id is needed (ID-token verification)
+google:
+  oauth:
+    client-id: ${GOOGLE_CLIENT_ID:}
+
+# Default language assigned to accounts created via Google (must exist in data.sql)
+app:
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+  login-lockout:
+    max-attempts: ${LOGIN_LOCKOUT_MAX_ATTEMPTS:5}
+    window-seconds: 900
+    lockout-seconds: 900
+  oauth:
+    default-language-code: EN
+  verification:
+    code-length: 6
+    code-ttl-minutes: 10
+    resend-cooldown-seconds: 60
+    max-attempts: 5
+  password-reset:
+    code-ttl-minutes: 15
+    resend-cooldown-seconds: 60
+    max-attempts: 5
+  cache:
+    ttl:
+      languages: 24
+      presigned-urls: 50
+  mail:
+    from: ${MAIL_FROM:no-reply@ishara.app}
+    from-name: ${MAIL_FROM_NAME:Ishara}

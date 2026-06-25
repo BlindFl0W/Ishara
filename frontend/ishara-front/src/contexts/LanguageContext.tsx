@@ -1,38 +1,58 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { languageService } from '../services/language.service';
-import type { Language } from '../types/language.types';
+import { type Language } from '../types/language.types';
 
 interface LanguageContextValue {
   signLanguages: Language[];
+  captionLanguages: Language[];
   spokenLanguages: Language[];
   isLoading: boolean;
+  error: Error | null;
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
   signLanguages: [],
+  captionLanguages: [],
   spokenLanguages: [],
   isLoading: true,
+  error: null,
 });
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [signLanguages, setSignLanguages] = useState<Language[]>([]);
+  const [captionLanguages, setCaptionLanguages] = useState<Language[]>([]);
   const [spokenLanguages, setSpokenLanguages] = useState<Language[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
-    Promise.all([
-      languageService.getSignLanguages(),
-      languageService.getSpokenLanguages(),
-    ])
-      .then(([sign, spoken]) => {
-        setSignLanguages(sign);
-        setSpokenLanguages(spoken);
+    const controller = new AbortController();
+
+    languageService.getAllLanguages()
+      .then((langs) => {
+        if (controller.signal.aborted) return;
+
+        const captionSpokenLanguages = langs.filter((lang) => lang.type === 'CAPTION_SPOKEN');
+        const signLanguages = langs.filter((lang) => lang.type === 'SIGN');
+
+        setSignLanguages(signLanguages);
+        setCaptionLanguages(captionSpokenLanguages);
+        setSpokenLanguages(captionSpokenLanguages);
       })
-      .finally(() => setIsLoading(false));
-  }, []); // runs once on mount
+      .catch((err) => {
+        if (!controller.signal.aborted) setError(err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, []);
 
   return (
-    <LanguageContext.Provider value={{ signLanguages, spokenLanguages, isLoading }}>
+    <LanguageContext.Provider
+      value={{ signLanguages, captionLanguages, spokenLanguages, isLoading, error }}
+    >
       {children}
     </LanguageContext.Provider>
   );

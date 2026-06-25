@@ -1,6 +1,5 @@
 package com.ss.isharaback.dto.user;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -13,13 +12,15 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class UserUpdateRequest {
 
-    @Size(min = 3, max = 50, message = "Username must be between 3 and 50 characters")
-    private String username;
+    @Size(max = 50, message = "Name must be between 3 and 50 characters")
+    private String name;
 
-    @Email(message = "Email should be valid")
-    @Size(max = 100, message = "Email must not exceed 100 characters")
-    private String email;
+    @Size(max = 150, message = "Bio must not exceed 150 characters")
+    private String bio;
 
-    private String preferredSignLanguageCode;
-    private String preferredCaptionLanguageCode;
+    @Size(max = 50, message = "Role must not exceed 50 characters")
+    private String role;
+
+    @Size(max = 100, message = "Organization must not exceed 100 characters")
+    private String organization;
 }

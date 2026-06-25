@@ -56,6 +56,7 @@ Tracks active, scheduled, or previously ended collaboration rooms.
 | `actual_start_time` | `TIMESTAMPTZ` | — | Real start timestamp. |
 | `actual_end_time` | `TIMESTAMPTZ` | — | Real end timestamp. |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL` | Time of creation. |
+| `livekit_room_sid` | `VARCHAR(100)`| — | The LiveKit room SID assigned by the SFU. |
 | **Embedded Settings** | | | |
 | `waiting_room_enabled` | `BOOLEAN` | `NOT NULL` | Default: `FALSE`. |
 | `mute_on_join` | `BOOLEAN` | `NOT NULL` | Default: `FALSE`. |
@@ -75,11 +76,10 @@ Stores room attendance records, mic/cam states, and STOMP session keys.
 | `role` | `VARCHAR(50)` | `NOT NULL` | Enum: `HOST`, `PARTICIPANT`, `INTERPRETER`. |
 | `joined_at` | `TIMESTAMPTZ` | `NOT NULL` | Timestamp user joined. |
 | `left_at` | `TIMESTAMPTZ` | — | Timestamp user left (null if active). |
-| `audio_enabled` | `BOOLEAN` | `NOT NULL` | Reflects mic active/muted status. |
-| `video_enabled` | `BOOLEAN` | `NOT NULL` | Reflects camera active/disabled status. |
-| `screen_sharing` | `BOOLEAN` | `NOT NULL` | True if screen share is broadcast. |
-| `hand_raised` | `BOOLEAN` | `NOT NULL` | True if user raised their hand. |
-| `session_id` | `VARCHAR(255)` | — | WebSocket session ID (disconnect hook). |
+| `livekit_participant_sid`| `VARCHAR(100)`| — | LiveKit Participant SID (for webhooks). |
+| `livekit_identity` | `VARCHAR(100)`| — | LiveKit participant identity string. |
+| `disconnect_reason` | `VARCHAR(50)` | — | Why the participant disconnected. |
+| `waiting_room_status` | `VARCHAR(20)` | `NOT NULL` | Enum: `ADMITTED`, `PENDING`, `DENIED`. |
 
 ### 4. `video_translations`
 Stores sign-language video files uploaded by users and their text predictions.
@@ -208,8 +208,7 @@ Stores real-time text chat logs associated with meeting sessions.
 ### MeetingParticipant
 - **Table**: `meeting_participants`
 - **Indexes**: `meeting_id`, `user_id`
-- **Tracks**: join/leave times, media state (audio, video, screen, hand raise)
-- **`sessionId`**: Links to the STOMP WebSocket session for auto-leave on disconnect
+- **Tracks**: join/leave times, LiveKit identifiers, waiting room status, disconnect reason
 - **Equality**: based on `meeting` + `user` combination
 
 ### VideoTranslation
@@ -256,6 +255,7 @@ Stores real-time text chat logs associated with meeting sessions.
 | `ParticipantRole` | `HOST`, `PARTICIPANT`, `INTERPRETER` |
 | `SignalType` | `OFFER`, `ANSWER`, `ICE_CANDIDATE` |
 | `TranslationStatus` | `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED` |
+| `WaitingRoomStatus` | `ADMITTED`, `PENDING`, `DENIED` |
 
 ---
 
