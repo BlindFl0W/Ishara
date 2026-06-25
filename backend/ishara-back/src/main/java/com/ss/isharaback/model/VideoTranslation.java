@@ -36,13 +36,8 @@ public class VideoTranslation extends BaseEntity {
     private Language sourceSignLanguage;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-<<<<<<< HEAD
     @JoinColumn(name = "target_spoken_language", referencedColumnName = "code", nullable = false)
     private Language targetOutputLanguage;
-=======
-    @JoinColumn(name = "target_caption_language", referencedColumnName = "code", nullable = false)
-    private Language targetCaptionLanguage;
->>>>>>> main
 
     @Column(name = "video_title")
     private String videoTitle;

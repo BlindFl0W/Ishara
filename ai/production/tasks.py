@@ -134,7 +134,7 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
                 _fail(translationId, "ASL model (SignBart) is not loaded on this worker.")
             source_text = run_signbart_inference(signbart_keypoints, _signbart_model, _signbart_idx2gloss)
             logger.info(f"SignBart result: '{source_text}'")
-            glosses = [source_text] if asl_gloss else []
+            glosses = [source_text] if source_text else []
         else:
             _fail(translationId, f"Unsupported source language code: {sourceLanguageCode}")
 
