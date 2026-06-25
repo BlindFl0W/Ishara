@@ -1,5 +1,6 @@
 package com.ss.isharaback.model;
 
+import com.ss.isharaback.model.enums.MeetingAccessType;
 import com.ss.isharaback.model.enums.MeetingStatus;
 import com.ss.isharaback.model.enums.MeetingType;
 import jakarta.persistence.*;
@@ -63,11 +64,30 @@ public class Meeting {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20)
     @Builder.Default
-    private MeetingStatus status = MeetingStatus.SCHEDULED;
+    private MeetingStatus status = MeetingStatus.READY;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    /**
+     * The LiveKit room SID assigned by the SFU when the room is first created.
+     * Populated via the {@code room_started} webhook event.
+     * Useful for cross-referencing with LiveKit server logs or admin APIs.
+     */
+    @Column(name = "livekit_room_sid", length = 100)
+    private String livekitRoomSid;
+
+    /**
+     * Waiting-room access policy for non-host joiners. {@code ADMIT_FIRST} (default)
+     * routes them through the waiting room; {@code OPEN} lets them in directly. This is
+     * the single server-side source of truth for the join gate — updated only via the
+     * dedicated access-type endpoint (no longer carried in LiveKit room metadata).
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "access_type", length = 20)
+    @Builder.Default
+    private MeetingAccessType accessType = MeetingAccessType.ADMIT_FIRST;
 
     // Relationships - all lazy loaded for performance
     @OneToMany(mappedBy = "meeting", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
@@ -93,24 +113,6 @@ public class Meeting {
     @OneToMany(mappedBy = "meeting", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<MeetingChat> chatMessages = new ArrayList<>();
-
-    /**
-     * Per-meeting configuration (waiting room, mute-on-join, chat, screen share, max participants).
-     */
-    @Embedded
-    @Builder.Default
-    private MeetingSettings settings = new MeetingSettings();
-
-    // Helper methods
-    public void addParticipant(MeetingParticipant participant) {
-        participants.add(participant);
-        participant.setMeeting(this);
-    }
-
-    public void removeParticipant(MeetingParticipant participant) {
-        participants.remove(participant);
-        participant.setMeeting(null);
-    }
 
     @Override
     public boolean equals(Object o) {

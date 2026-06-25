@@ -3,11 +3,13 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 16px;
-  gap: 12px;
+  padding: 0;
+  gap: 8px;
+  /* Reduced from 12px */
   min-width: 0;
-  transition: opacity 0.3s ease;
+  min-height: 0;
   overflow: hidden;
+  transition: opacity 0.3s ease;
 }
 
 .video-stage.dimmed {
@@ -15,343 +17,229 @@
   pointer-events: none;
 }
 
-/* --- Base Container configuration --- */
-.presentation-container {
-  flex: 3;
+.grid-layout,
+.focus-layout {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   width: 100%;
-  height: 100%;
-  background-color: #000;
-  border-radius: 12px;
-  overflow: hidden;
-  position: relative;
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
-.tiles-container {
-  flex: 1;          /* fills remaining height, shrinks when captions expand */
-  min-height: 0;   /* let flex shrink below intrinsic size */
-  width: 100%;
+.grid-layout {
+  --lk-grid-gap: 8px;
+  /* Reduced from 12px */
+}
+
+.focus-layout {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 8px;
+}
+
+.carousel-layout {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  order: 2;
+}
+
+.focus-shell {
+  order: 1;
   position: relative;
-  align-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+  container-type: size;
+  display: flex;
   justify-content: center;
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  align-items: center;
 }
 
-/* --- Grid Layouts (Normal Mode) --- */
-/* 1 Participant - Maximize */
-.grid-1 {
-  grid-template-columns: 1fr;
-  grid-template-rows: 1fr;
+.tile-container {
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
-/* 2 Participants - Side by Side */
-.grid-2 {
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: 1fr;
-}
-
-/* 3 to 4 Participants - 2x2 Grid */
-.grid-3, .grid-4 {
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-}
-
-/* 5 to 6 Participants - 3 Columns, up to 2 Rows */
-.grid-5, .grid-6 {
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-}
-
-/* 7 to 9 Participants - 3x3 Grid */
-.grid-7, .grid-8, .grid-9 {
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-}
-
-/* --- Presentation Mode Layout --- */
-.layout-presentation {
-  flex-direction: row; /* Switch to horizontal layout */
-  padding-bottom: 24px;
-}
-
-.sidebar-grid {
-  flex: 0 0 240px; /* Fixed width sidebar for tiles */
-  grid-template-columns: 1fr; /* 1 column */
-  grid-auto-rows: 150px; /* Fixed height for tiles */
-  align-content: flex-start;
-  overflow-y: auto;
-  padding-right: 8px; /* for scrollbar */
-}
-
-/* Scrollbar styles for sidebar grid */
-.sidebar-grid::-webkit-scrollbar {
-  width: 6px;
-}
-.sidebar-grid::-webkit-scrollbar-thumb {
-  background-color: var(--g-600);
-  border-radius: 4px;
-}
-
-/* --- Individual Video Section --- */
-.video-section {
+.tile-shell {
   position: relative;
-  background-color: var(--bg-panel);
+  width: min(100cqw, 100cqh * 16 / 9, 1000px);
+  height: min(100cqh, 100cqw * 9 / 16, 562.5px);
+  aspect-ratio: 16 / 9;
   border-radius: 12px;
   overflow: hidden;
+  background: var(--bg-card);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  width: 100%;
 }
 
-.video-feed {
+/* Live camera / screen-share video fills the tile */
+.tile-video {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scaleX(-1); /* Mirror effect by default */
 }
 
-.screen-share-presentation .screen-share-video {
-  object-fit: contain; /* Screen shares shouldn't be cropped */
-  transform: none; /* Screen share shouldn't be mirrored */
-  background: black;
+.screen-share-tile .tile-video {
+  object-fit: contain;
+  background: #000;
 }
 
-.video-feed.hidden {
-  display: none;
-}
-
-/* Optional: Make specific videos not mirrored if requested later, but usually webcams are mirrored */
-
-/* --- Pagination Controls --- */
-.pagination-controls {
-  position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
+/* Camera-off: colored background with a centered avatar */
+.tile-bg {
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
-  gap: 16px;
-  background: rgba(0,0,0,0.6);
-  padding: 6px 16px;
-  border-radius: 20px;
-  color: white;
-  z-index: 10;
-  backdrop-filter: blur(4px);
-}
-.pagination-controls button {
-  background: none;
-  border: none;
-  color: white;
-  cursor: pointer;
-}
-.pagination-controls button:disabled {
-  color: var(--g-600);
-  cursor: not-allowed;
-}
-
-.sidebar-pagination {
-  position: absolute;
-  bottom: 0;
-  right: 16px;
-  display: flex;
-  gap: 8px;
-}
-.sidebar-pagination button {
-  background: var(--bg-panel);
-  border: none;
-  color: white;
-  width: 32px;
-  height: 32px;
-  border-radius: 16px;
-  cursor: pointer;
-}
-.sidebar-pagination button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* --- Existing Placeholders & Overlays --- */
-
-.camera-placeholder {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
   justify-content: center;
-  align-items: center;
-  gap: 16px;
-  animation: fadeIn 0.4s ease;
-  z-index: 1; /* Below the label/badges */
 }
 
-.permission-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  background: rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(8px);
-  z-index: 20;
-  border-radius: 12px;
-  text-align: center;
-  padding: 24px;
-}
-
-.permission-overlay i {
-  font-size: 32px;
-  color: #fbbf24;
-  margin-bottom: 12px;
-}
-
-.permission-overlay h3 {
-  font-size: 18px;
-  font-weight: 500;
-  margin-bottom: 8px;
-}
-
-.permission-overlay p {
-  color: var(--g-500);
-  font-size: 14px;
-}
-
-.avatar-preview {
-  width: 100px;
-  height: 100px;
+.tile-avatar,
+.tile-initial {
+  width: clamp(48px, 28cqmin, 132px);
+  height: clamp(48px, 28cqmin, 132px);
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--i-600) 0%, var(--i-800) 100%);
+  object-fit: cover;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.tile-initial {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 40px;
-  font-weight: 500;
-  color: var(--text-main);
-  box-shadow:
-    0 12px 24px -8px rgba(0, 0, 0, 0.5),
-    inset 0 2px 4px rgba(255, 255, 255, 0.2);
-}
-
-.camera-placeholder p {
-  color: var(--g-400);
-  font-size: 14px;
-  font-weight: 500;
-  background: rgba(0, 0, 0, 0.4);
-  padding: 4px 12px;
-  border-radius: 100px;
-  backdrop-filter: blur(4px);
-}
-
-.badge-signing {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  background: rgba(34, 197, 94, 0.15); /* Green tint */
-  border: 1px solid rgba(34, 197, 94, 0.3);
-  color: #4ade80; /* Brighter green text */
-  padding: 6px 12px;
-  border-radius: 100px;
-  font-size: 13px;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  backdrop-filter: blur(8px);
-  z-index: 2;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
-.badge-hand-raised {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  background: rgba(234, 179, 8, 0.9);
-  color: #111;
-  padding: 8px 12px;
-  border-radius: 100px;
-  font-size: 14px;
+  color: #fff;
   font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  z-index: 2;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-
-  /* Hidden by default */
-  opacity: 0;
-  transform: translateY(-10px);
-  /* Use pointer-events none to prevent blocking clicks when hidden */
-  pointer-events: none;
-  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  font-size: clamp(20px, 12cqmin, 56px);
+  text-transform: uppercase;
 }
 
-/* The .visible class to show it with the slide-down bounce */
-.badge-hand-raised.visible {
+/* Mic-muted indicator — top-right, transparent, scales with the tile */
+.mic-indicator {
+  position: absolute;
+  top: clamp(8px, 4cqmin, 18px);
+  right: clamp(8px, 4cqmin, 18px);
+  color: var(--red);
+  font-size: clamp(13px, 6cqmin, 26px);
+  line-height: 1;
+  z-index: 2;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+/* Name tag — bottom-left, transparent background, scales with the tile */
+.name-tag {
+  position: absolute;
+  bottom: clamp(8px, 4cqmin, 18px);
+  left: clamp(8px, 4cqmin, 18px);
+  max-width: calc(100% - 2 * clamp(8px, 4cqmin, 18px));
+  display: flex;
+  align-items: center;
+  padding: clamp(3px, 1.6cqmin, 7px) clamp(8px, 3cqmin, 14px);
+  border-radius: 100px;
+  background: transparent;
+  overflow: hidden;
+  z-index: 2;
+  transition: background 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.name-tag-label {
+  color: #fff;
+  font-size: clamp(11px, 4cqmin, 18px);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+/* Hand icon stays clipped below the pill until the hand is raised */
+.name-tag-hand {
+  color: #fff;
+  font-size: clamp(11px, 4cqmin, 18px);
+  line-height: 1;
+  width: 0;
+  margin-right: 0;
+  opacity: 0;
+  transform: translateY(120%);
+  transition:
+    transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+    opacity 0.2s ease,
+    width 0.3s ease,
+    margin-right 0.3s ease;
+}
+
+/* Google-Meet-style raise: green pill, hand slides up, name re-slides in beside it */
+.name-tag.raised {
+  background: var(--green);
+}
+
+.name-tag.raised .name-tag-hand {
+  width: 1em;
+  margin-right: clamp(4px, 1.5cqmin, 8px);
   opacity: 1;
   transform: translateY(0);
 }
 
-/* Hide text on mobile */
-@media (max-width: 600px) {
-  .badge-hand-raised span {
-    display: none;
+.name-tag.raised .name-tag-label {
+  animation: nameReentry 0.45s ease;
+}
+
+@keyframes nameReentry {
+  0% {
+    opacity: 1;
+    transform: translateX(0);
   }
-  .badge-hand-raised {
-    padding: 8px;
+
+  35% {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
-.participant-label {
-  position: absolute;
-  bottom: 16px;
-  left: 16px;
-  background: rgba(21, 22, 22, 0.7);
-  backdrop-filter: blur(8px);
-  padding: 6px 12px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  z-index: 2;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+/* Active-speaker glow */
+.speaking {
+  animation: speakingPulse 1.4s ease-in-out infinite;
 }
 
-.participant-label span {
-  font-weight: 500;
-  font-size: 14px;
-  color: var(--g-100);
+@keyframes speakingPulse {
+
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 2px var(--green),
+      0 0 8px rgba(34, 197, 94, 0.4);
+  }
+
+  50% {
+    box-shadow:
+      inset 0 0 0 2px var(--green),
+      0 0 18px rgba(34, 197, 94, 0.7);
+  }
 }
 
-/* Captions Section — slides in from bottom, shares space with the grid (Google Meet style) */
 .captions-section {
-  /* Participates in the stage's flex column flow */
   width: 100%;
-  max-height: 0;
+  height: 0;
   overflow: hidden;
   opacity: 0;
-  /* Smooth height expansion */
   transition:
-    max-height 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    height 0.4s cubic-bezier(0.16, 1, 0.3, 1),
     opacity 0.3s ease,
     padding 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-  /* Layout */
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 0;
-  background: rgba(15, 15, 28, 0.85);
-  backdrop-filter: blur(12px);
-  border-radius: 12px;
-  border: 1px solid transparent;
+  background: transparent;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
   pointer-events: none;
@@ -359,96 +247,103 @@
 }
 
 .captions-section.active {
-  max-height: 180px;
+  /* Fixed height (~3 message rows); newest line auto-scrolled into view by CaptionsPanel. */
+  height: 210px;
   opacity: 1;
   overflow-y: auto;
-  padding: 14px 16px;
-  border-color: rgba(255, 255, 255, 0.07);
-  box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.4);
+  /* Wide horizontal inset on desktop, shrinking with the viewport; fully transparent. */
+  padding: 10px clamp(16px, 18%, 600px);
   pointer-events: auto;
 }
 
-/* ---- Generic Message Row Framework ---- */
 .message-row {
   display: flex;
-  align-items: flex-end; /* Avatars jump to bottom */
-  gap: 12px;
+  /* Avatar sits at the bottom of the message and rides up as the text grows. */
+  align-items: flex-end;
+  gap: 10px;
   width: 100%;
+  animation: captionFadeIn 0.3s ease forwards;
+}
+
+/* Anchor turns to the bottom so they roll upward (newest at the bottom), like Google Meet,
+   while keeping normal scroll-up when the thread overflows the fixed height. */
+.message-row:first-child {
+  margin-top: auto;
 }
 
 .avatar {
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  background: var(--blue); /* Default for remote */
+  /* Background color is set per-speaker inline (matches their video tile). */
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 18px;
   font-weight: 600;
   color: white;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .message-content {
   display: flex;
   flex-direction: column;
-  max-width: 75%;
+  flex: 1;
+  min-width: 0;
 }
 
 .sender-name {
-  font-size: 11px;
-  color: var(--g-500);
-  margin-bottom: 4px;
-  font-weight: 500;
+  font-size: 15px;
+  color: var(--g-200);
+  margin-bottom: 2px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
 .message-text {
-  padding: 10px 14px;
-  border-radius: 12px;
-  font-size: 14px;
+  width: 100%;
+  padding: 0;
+  font-size: 22px;
   line-height: 1.5;
   color: white;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 
-/* ---- Variants: Remote vs Local ---- */
-
-/* Remote messages: Avatar on left, dark gray bubble */
-.message-row.remote {
+/* English (and default) — avatar on the left, text aligned left. */
+.message-row.left {
   flex-direction: row;
 }
 
-.message-row.remote .message-content {
-  align-items: flex-start; /* Name on left */
+.message-row.left .message-content {
+  text-align: left;
 }
 
-.message-row.remote .message-text {
-  background: var(--g-800);
-  border: 1px solid var(--g-700);
-  border-bottom-left-radius: 4px;
-}
-
-/* Local messages: Avatar on right, blue bubble */
-.message-row.local {
+/* Arabic — avatar on the right, text aligned right and rendered RTL via dir="rtl". */
+.message-row.right {
   flex-direction: row-reverse;
 }
 
-.message-row.local .message-content {
-  align-items: flex-end; /* Name on right */
+.message-row.right .message-content {
+  text-align: right;
 }
 
-.message-row.local .message-text {
-  background: var(--i-600);
-  border-bottom-right-radius: 4px;
+.captions-empty {
+  margin: auto;
+  text-align: center;
+  color: var(--g-500);
+  font-size: 14px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 
-.message-row.local .local-avatar {
-  background: var(--i-800); /* Purple-ish for 'You' */
-}
-
-/* --- Scrollbar styling --- */
 .captions-section::-webkit-scrollbar {
   width: 6px;
 }
@@ -466,32 +361,48 @@
   background-color: var(--g-600);
 }
 
-/* Optional: Fade in animation for individual captions */
 @keyframes captionFadeIn {
   from {
     opacity: 0;
     transform: translateY(10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
-.message-row {
-  animation: captionFadeIn 0.3s ease forwards;
+@media (max-width: 900px) {
+  .focus-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) 120px;
+  }
+
+  .carousel-layout {
+    order: 2;
+  }
+
+  .focus-shell {
+    order: 1;
+  }
+
+  .captions-section.active {
+    padding: 8px clamp(12px, 8%, 64px);
+  }
 }
 
-@media (max-width: 900px) {
-  .layout-presentation {
-    flex-direction: column;
+@media (max-width: 600px) {
+  .video-stage {
+    padding: 2px;
+    gap: 4px;
   }
-  .sidebar-grid {
-    flex: 0 0 auto;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    grid-auto-rows: 100px;
-    height: 120px;
-    overflow-y: hidden;
-    overflow-x: auto;
+
+  .grid-layout {
+    --lk-grid-gap: 4px;
+  }
+
+  .captions-section.active {
+    padding: 6px 10px;
   }
 }

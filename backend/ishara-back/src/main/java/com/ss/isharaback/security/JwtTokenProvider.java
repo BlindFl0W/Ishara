@@ -58,7 +58,7 @@ public class JwtTokenProvider {
     }
 
     /**
-     * Generate JWT access token from username
+     * Generate JWT access token from name
      */
     public String generateToken(String username) {
         Map<String, Object> claims = new HashMap<>();
@@ -99,6 +99,7 @@ public class JwtTokenProvider {
         return Jwts.builder()
                 .claims(claims)
                 .subject(subject)
+                .id(java.util.UUID.randomUUID().toString())
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(getSigningKey(), Jwts.SIG.HS512)
@@ -106,10 +107,17 @@ public class JwtTokenProvider {
     }
 
     /**
-     * Extract username from token
+     * Extract name from token
      */
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
+    }
+
+    /**
+     * Extract JWT ID (jti) from token
+     */
+    public String extractJti(String token) {
+        return extractClaim(token, Claims::getId);
     }
 
     /**
@@ -117,6 +125,13 @@ public class JwtTokenProvider {
      */
     public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
+    }
+
+    /**
+     * Extract issued-at date (iat) from token
+     */
+    public Date extractIssuedAt(String token) {
+        return extractClaim(token, Claims::getIssuedAt);
     }
 
     /**

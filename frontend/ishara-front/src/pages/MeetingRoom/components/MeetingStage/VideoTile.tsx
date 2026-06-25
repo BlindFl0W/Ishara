@@ -1,104 +1,89 @@
-import { useEffect, useRef } from 'react';
-import styles from './MeetingStage.module.css';
-import { MIC_ON_SVG, MIC_OFF_SVG, Raise_Hand_SVG } from '../MeetingIcons';
-import type { MeetingParticipantResponse } from '../../../../types/meeting.types';
+import type { TrackReferenceOrPlaceholder } from "@livekit/components-core";
+import { isTrackReference } from "@livekit/components-core";
+import {
+  VideoTrack,
+  useIsSpeaking,
+  useMaybeTrackRefContext,
+  useTrackMutedIndicator,
+} from "@livekit/components-react";
+import { Track } from "livekit-client";
+import styles from "./MeetingStage.module.css";
+import { parseParticipantMetadata } from "../../../../utils/livekitMetadata";
+import { getAvatarColor } from "../../../../utils/avatarColor";
+import { useTileInfo } from "./TileInfoContext";
 
 interface VideoTileProps {
-  stream: MediaStream | null;
-  participant?: MeetingParticipantResponse;
-  isLocal?: boolean;
-  micError?: boolean;
-  camError?: boolean;
+  trackRef?: TrackReferenceOrPlaceholder;
   isScreenSharePlayer?: boolean;
-  fallbackName?: string;
-  isCamOn?: boolean;
-  isMicOn?: boolean;
-  isHandRaised?: boolean;
 }
 
-export default function VideoTile({ 
-    stream, 
-    participant, 
-    isLocal, 
-    micError, 
-    camError, 
-    isScreenSharePlayer,
-    fallbackName,
-    isCamOn,
-    isMicOn,
-    isHandRaised
+export default function VideoTile({
+  trackRef,
+  isScreenSharePlayer,
 }: VideoTileProps) {
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const contextTrackRef = useMaybeTrackRefContext();
+  const tileTrackRef = trackRef ?? contextTrackRef;
+  const participant = tileTrackRef?.participant;
 
-  useEffect(() => {
-    if (videoRef.current && stream) {
-      if (videoRef.current.srcObject !== stream) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play().catch(e => console.error("Play error:", e));
-      }
-    } else if (videoRef.current) {
-        videoRef.current.srcObject = null;
-    }
-  }, [stream]);
+  const tileInfo = useTileInfo(participant?.identity ?? "");
+  // Watch the participant's microphone (a placeholder ref reads `isMuted` as
+  // true when no mic is published, and stays reactive to mute/publish events).
+  const micRef = participant
+    ? ({ participant, source: Track.Source.Microphone } as TrackReferenceOrPlaceholder)
+    : undefined;
+  const { isMuted: micMuted } = useTrackMutedIndicator(micRef);
+  const isSpeaking = useIsSpeaking(participant);
 
-  const rawName = participant?.user?.username || fallbackName || "User";
-  const name = isLocal && !isScreenSharePlayer ? `${rawName} (You)` : rawName;
-  
-  // For the local tile: always trust the explicit isCamOn prop (authoritative).
-  // For remote tiles: use participant.videoEnabled.
-  // isScreenSharePlayer tiles are always "video on" (screen itself).
-  const isVideoOn = isScreenSharePlayer 
-    ? true 
-    : isLocal 
-      ? (isCamOn ?? (participant?.videoEnabled ?? false))
-      : (participant?.videoEnabled ?? false);
+  // Prefer the LiveKit name (set from the token, available on connect) over the backend
+  // lookup, which lags a render or two behind a join. Only fall back to "Participant" for
+  // the name tag; the avatar shows no letter until a real name is known (no "P" flash).
+  const resolvedName = participant?.name || tileInfo.name || "";
+  const name = resolvedName || "Participant";
+  const initial = resolvedName ? resolvedName.charAt(0).toUpperCase() : "";
+  const avatarUrl = tileInfo.avatarUrl;
+  const handRaised = parseParticipantMetadata(participant?.metadata).handRaised ?? false;
+  const hasVideo = isTrackReference(tileTrackRef) && !tileTrackRef.publication.isMuted;
+  const color = getAvatarColor(participant?.identity ?? name);
 
-  const audioOn = isLocal 
-    ? (isMicOn ?? (participant?.audioEnabled ?? true))
-    : (participant?.audioEnabled ?? true);
-    
-  // For local tile: prefer explicit isHandRaised prop (may arrive before participant sync)
-  const handRaised = isLocal 
-    ? (isHandRaised ?? participant?.handRaised ?? false)
-    : (participant?.handRaised ?? false);
+  const shellClassName = [
+    styles["tile-shell"],
+    isScreenSharePlayer ? styles["screen-share-tile"] : "",
+    !isScreenSharePlayer && isSpeaking && !micMuted ? styles.speaking : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <div className={`${styles["video-section"]} ${isScreenSharePlayer ? styles["screen-share-presentation"] : ""}`}>
-      <video
-        ref={videoRef}
-        className={`${styles["video-feed"]} ${isVideoOn ? "" : styles.hidden} ${isScreenSharePlayer ? styles["screen-share-video"] : ""}`}
-        autoPlay
-        playsInline
-        muted={isLocal} // always mute local to prevent echo
-      />
-
-      {!isVideoOn && !camError && !isScreenSharePlayer && (
-        <div className={styles["camera-placeholder"]}>
-          <div className={styles["avatar-preview"]}>
-            {rawName.charAt(0).toUpperCase()}
-          </div>
-          {isLocal && <p>Your camera is off</p>}
-        </div>
-      )}
-
-      {/* Hand Raised Badge */}
-      <div className={`${styles["badge-hand-raised"]} ${handRaised ? styles.visible : ""}`}>
-        {Raise_Hand_SVG}
-      </div>
-
-      {/* Label */}
-      <div className={styles["participant-label"]}>
-        <span>{name} {isScreenSharePlayer ? "'s Screen" : ""}</span>
-        {!isScreenSharePlayer && (
-            <div className={styles["mic-icon"]}>
-            {micError ? (
-                <i className="fa-solid fa-exclamation-circle" style={{ color: "#ff4d4d" }}></i>
-            ) : audioOn ? (
-                MIC_ON_SVG
+    <div className={styles["tile-container"]}>
+      <div className={shellClassName}>
+        {hasVideo ? (
+          <VideoTrack trackRef={tileTrackRef} className={styles["tile-video"]} />
+        ) : (
+          <div className={styles["tile-bg"]} style={{ background: color.bg }}>
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={name} className={styles["tile-avatar"]} />
             ) : (
-                MIC_OFF_SVG
+              <div className={styles["tile-initial"]} style={{ background: color.base }}>
+                {initial}
+              </div>
             )}
+          </div>
+        )}
+
+        {!isScreenSharePlayer && (
+          <>
+            {micMuted && (
+              <i
+                className={`fa-solid fa-microphone-slash ${styles["mic-indicator"]}`}
+                aria-hidden="true"
+              />
+            )}
+
+            <div className={`${styles["name-tag"]} ${handRaised ? styles.raised : ""}`}>
+              <i className={`fa-solid fa-hand ${styles["name-tag-hand"]}`} aria-hidden="true" />
+              <span className={styles["name-tag-label"]}>{name}</span>
             </div>
+          </>
         )}
       </div>
     </div>

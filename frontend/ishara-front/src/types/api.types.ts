@@ -19,4 +19,5 @@ export interface ErrorResponse {
   message: string;
   path: string;
   validationErrors?: ValidationError[];
+  details?: Record<string, unknown>;
 }

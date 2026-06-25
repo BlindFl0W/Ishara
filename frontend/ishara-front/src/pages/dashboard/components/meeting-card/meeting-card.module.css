@@ -27,7 +27,7 @@
   color: inherit;
 }
 .card-header:focus-visible {
-  outline: 2px solid var(--i-500);
+  outline: 2px solid var(--color-primary-500);
   outline-offset: -2px;
 }
 
@@ -68,7 +68,7 @@
 .title {
   font-size: 15px;
   font-weight: 600;
-  color: var(--text-main);
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -167,23 +167,126 @@ code.detail-value {
   letter-spacing: 0.06em;
 }
 
-/* ── Join button ────────────────────────────────────────── */
-.join-btn {
+/* ── Actions ────────────────────────────────────────────── */
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.join-btn, .start-btn, .cancel-meeting-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 9px 22px;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--i-600), var(--i-800));
-  color: #fff;
   font-size: 14px;
   font-weight: 600;
   border: none;
   cursor: pointer;
-  transition: opacity 0.2s ease, transform 0.15s ease;
+  transition: opacity 0.2s ease, transform 0.15s ease, background-color 0.2s ease;
 }
-.join-btn:hover  { opacity: 0.9; transform: translateY(-1px); }
-.join-btn:active { transform: translateY(0); }
+
+.join-btn {
+  background: linear-gradient(135deg, var(--color-primary-600), var(--color-primary-800));
+  color: #fff;
+}
+
+.start-btn {
+  background: #22c55e;
+}
+
+.cancel-meeting-btn {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.cancel-meeting-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+
+.join-btn:hover, .start-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+.join-btn:active, .start-btn:active, .cancel-meeting-btn:active { transform: translateY(0); }
+
+/* ── Cancel Confirm Dialog ─────────────────────────────── */
+.confirmOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+}
+
+.confirmDialog {
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 24px;
+  max-width: 400px;
+  width: 100%;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+}
+
+.confirmHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.confirmHeader h3 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.confirmDialog p {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.cancelConfirmBtn, .dangerBtn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.cancelConfirmBtn {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.cancelConfirmBtn:hover {
+  background: var(--hover-bg);
+}
+
+.dangerBtn {
+  background: #ef4444;
+  color: white;
+  border: none;
+}
+
+.dangerBtn:hover {
+  background: #dc2626;
+}
 
 /* ── Mobile ─────────────────────────────────────────────── */
 @media (max-width: 600px) {

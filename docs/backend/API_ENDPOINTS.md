@@ -117,6 +117,11 @@ All endpoints require authentication (`@PreAuthorize("isAuthenticated()")`).
 | `GET` | `/meetings/{code}/chat` | ✅ | — | `List<ChatMessageResponse>` | Full chat history. |
 | `GET` | `/meetings/my` | ✅ | — | `List<MeetingResponse>` | Meetings hosted by current user. |
 | `GET` | `/meetings/ice-servers` | ✅ | — | `List<IceServerConfig>` | ICE/STUN/TURN server config for WebRTC. |
+| `POST` | `/meetings/{code}/participants/{userId}/admit` | ✅ | `AdmitParticipantRequest` | `void` | Admit or deny from waiting room. Host only. |
+| `DELETE`| `/meetings/{code}/participants/{userId}/kick` | ✅ | — | `void` | Kick participant. Host only. |
+| `POST` | `/meetings/{code}/participants/{userId}/mute` | ✅ | `MuteParticipantRequest` | `void` | Mute participant track. Host only. |
+| `PUT` | `/meetings/{code}/spotlight/{identity}` | ✅ | — | `void` | Spotlight participant. Host only. |
+| `DELETE`| `/meetings/{code}/spotlight` | ✅ | — | `void` | Clear spotlight. Host only. |
 
 ### DTOs
 
@@ -166,6 +171,44 @@ All endpoints require authentication (`@PreAuthorize("isAuthenticated()")`).
 ```
 
 **`MeetingDetailResponse`**: Full meeting object with nested `participants[]`, `recordings[]`, `summaries[]`, `chatMessages[]`.
+
+**`AdmitParticipantRequest`**:
+```json
+{
+  "admit": "boolean (required)"
+}
+```
+
+**`MuteParticipantRequest`**:
+```json
+{
+  "trackSid": "string (required)",
+  "muted": "boolean (required)"
+}
+```
+
+---
+
+## LiveKit (`/api/livekit`)
+
+Client endpoints require authentication. Webhooks require a valid LiveKit signature.
+
+| Method | Path | Auth | Request Body | Response Data | Notes |
+|--------|------|------|-------------|---------------|-------|
+| `GET` | `/livekit/token?meetingCode=...` | ✅ | — | `LiveKitTokenResponse` | Returns access token and WS URL. Handles waiting room gating. |
+| `POST` | `/livekit/webhook` | ❌ | `application/webhook+json` | `void` | Webhook endpoint for LiveKit Server. Not for clients. |
+
+### DTOs
+
+**`LiveKitTokenResponse`**:
+```json
+{
+  "token": "string (signed JWT)",
+  "url": "string (WebSocket URL)",
+  "status": "WAITING | JOINED",
+  "isHost": "boolean"
+}
+```
 
 ---
 

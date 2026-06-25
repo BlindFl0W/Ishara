@@ -11,6 +11,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class UserSummaryResponse {
     private Long id;
-    private String username;
+    private String name;
     private String email;
+    /** Presigned MinIO URL for the user's avatar. Null if no avatar uploaded. */
+    private String avatarUrl;
 }

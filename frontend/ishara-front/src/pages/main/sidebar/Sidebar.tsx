@@ -1,14 +1,16 @@
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import Logo from "../../../components/Logo.tsx";
 import styles from "./Sidebar.module.css";
-import {authService} from "../../../services/auth.service.ts";
+import { authService } from "../../../services/auth.service.ts";
 
 const Sidebar = () => {
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+
   const handleLogout = () => {
-    if (window.confirm('Are you sure you want to logout?')) {
-      authService.logout();
-    }
+    authService.logout();
   };
+
 
   return (
     <aside className={styles.sidebar} role="navigation" aria-label="Main navigation">
@@ -53,7 +55,7 @@ const Sidebar = () => {
         </NavLink>
 
         <button
-          onClick={handleLogout}
+          onClick={() => setIsLogoutModalOpen(true)}
           className={styles['logout-btn']}
           aria-label="Logout"
         >
@@ -61,6 +63,29 @@ const Sidebar = () => {
           <span className={styles['nav-text']}>Logout</span>
         </button>
       </nav>
+
+      {isLogoutModalOpen && (
+        <div className={styles["modal-overlay"]} onClick={() => setIsLogoutModalOpen(false)}>
+          <div className={styles["confirm-modal"]} onClick={(e) => e.stopPropagation()}>
+            <h3>Logout</h3>
+            <p>Are you sure you want to logout of your account?</p>
+            <div className={styles["modal-actions"]}>
+              <button
+                className={styles["modal-cancel"]}
+                onClick={() => setIsLogoutModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className={styles["modal-delete"]}
+                onClick={handleLogout}
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

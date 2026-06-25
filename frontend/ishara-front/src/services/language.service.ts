@@ -12,8 +12,8 @@ export const languageService = {
     return response.data;
   },
 
-  getSpokenLanguages: async (): Promise<Language[]> => {
-    const response = await apiClient.get<Language[]>('/languages/spoken');
+  getCaptionLanguages: async (): Promise<Language[]> => {
+    const response = await apiClient.get<Language[]>('/languages/caption');
     return response.data;
   },
 

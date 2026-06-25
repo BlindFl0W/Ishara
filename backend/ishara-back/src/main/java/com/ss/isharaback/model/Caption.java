@@ -1,15 +1,19 @@
 package com.ss.isharaback.model;
 
-import com.ss.isharaback.dto.CaptionSegment;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 import java.time.OffsetDateTime;
-import java.util.List;
 
+/**
+ * One finalized caption utterance — a single continuous stretch of speech, attributed to the
+ * speaker and stamped with the language it was spoken in.
+ * <p>
+ * Written by the caption agent's persistence callback (one row per utterance). This replaced the
+ * old file/subtitle-style design (a JSONB list of {@code {start,end,text}} segments per recording),
+ * which did not fit the live, per-speaker transcription pipeline.
+ */
 @Entity
 @Table(
         name = "captions",
@@ -33,21 +37,26 @@ public class Caption {
     @JoinColumn(name = "meeting_id", nullable = false)
     private Meeting meeting;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
-    private User user;
-
+    /** The participant who spoke this utterance. */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "language", referencedColumnName = "code", nullable = false)
-    private Language language;
+    @JoinColumn(name = "user_id", nullable = false)
+    private User speaker;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "caption_data", columnDefinition = "jsonb")
-    private List<CaptionSegment> captionData;
+    /** The language the utterance was spoken in (= the speaker's spokenLanguageCode). */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "spoken_language", referencedColumnName = "code", nullable = false)
+    private Language spokenLanguage;
+
+    @Column(name = "text", nullable = false, columnDefinition = "text")
+    private String text;
+
+    /** When the utterance was spoken (finalized by the agent), not when the row was inserted. */
+    @Column(name = "spoken_at", nullable = false)
+    private OffsetDateTime spokenAt;
 
     @CreationTimestamp
-    @Column(name = "generated_at", nullable = false, updatable = false)
-    private OffsetDateTime generatedAt;
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
 
     @Override
     public boolean equals(Object o) {

@@ -1,6 +1,6 @@
 package com.ss.isharaback.model.enums;
 
 public enum LanguageType {
-    SPOKEN,
-    SIGN
+    CAPTION_SPOKEN,
+    SIGN,
 }

@@ -36,7 +36,7 @@ const settingsItems = [
   {
     id: "language",
     title: "In-Meeting Language",
-    description: "Choose your preferred sign and spoken languages easily.",
+    description: "Choose your preferred sign and caption languages easily.",
     path: "language",
     icon: (
       <svg

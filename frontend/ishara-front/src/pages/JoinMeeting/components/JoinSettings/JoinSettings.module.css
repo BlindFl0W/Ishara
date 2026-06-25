@@ -1,8 +1,8 @@
 .join-options-card {
-  background: var(--bg-card);
+  background: rgba(39, 40, 43, 0.7);
   backdrop-filter: blur(20px);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 24px;
   padding: 40px;
   display: flex;
   flex-direction: column;
@@ -21,7 +21,7 @@
 .input-wrapper input {
   width: 100%;
   background: rgba(0, 0, 0, 0.2);
-  border: 1px solid var(--border-color);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   padding: 14px;
   border-radius: 12px;
   color: white;
@@ -29,7 +29,7 @@
   outline: none;
 }
 .input-wrapper input:focus {
-  border-color: var(--primary);
+  border-color: var(--color-primary-600);
 }
 
 .device-settings {
@@ -59,7 +59,7 @@
   width: 100%;
   padding: 16px;
   border-radius: 12px;
-  background: var(--primary);
+  background: var(--color-primary-600);
   color: white;
   text-align: center;
   font-weight: 600;
@@ -67,14 +67,95 @@
   transition: 0.2s;
   text-decoration: none;
   display: inline-block;
+  border: 0;
+  cursor: pointer;
 }
 .btn--full:hover {
-  background: var(--primary-hover);
+  background: var(--color-primary-600-hover);
   transform: translateY(-2px);
 }
 
-.disabled-link {
+.btn--full:disabled {
   opacity: 0.5;
-  pointer-events: none;
   background: #333;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.language-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 20px;
+}
+.language-settings-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.language-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.language-field label {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.language-field select {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 12px 14px;
+  border-radius: 12px;
+  color: white;
+  font-size: 14px;
+  outline: none;
+  cursor: pointer;
+}
+.language-field select:focus {
+  border-color: var(--color-primary-600);
+}
+.language-field select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.language-field select option {
+  background: #222;
+}
+.remember-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.remember-row input {
+  cursor: pointer;
+}
+
+.join-status {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 12px 14px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.join-status--waiting {
+  border-color: rgba(79, 70, 229, 0.45);
+  color: #c7d2fe;
+  background: rgba(79, 70, 229, 0.14);
+}
+
+.join-status--denied,
+.join-status--error {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.12);
 }

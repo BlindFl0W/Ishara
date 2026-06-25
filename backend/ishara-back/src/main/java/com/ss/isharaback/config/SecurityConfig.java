@@ -58,10 +58,19 @@ public class SecurityConfig {
                         // WebSocket handshake must be permitted at HTTP level.
                         // Actual authentication is enforced at the STOMP layer by
                         // WebSocketAuthInterceptor (validates JWT on every CONNECT frame).
-                        .requestMatchers("/ws", "/ws/**", "/ws-sockjs", "/ws-sockjs/**").permitAll()
+                        .requestMatchers("/ws", "/ws/**", "/ws-sockjs", "/ws-sockjs/**", "/ws-raw", "/ws-raw/**").permitAll()
 
                         // WebSocket test console (development only — remove in production)
                         .requestMatchers("/ws-test.html").permitAll()
+
+                        // LiveKit webhook endpoint — authenticated by LiveKit's own JWT signature,
+                        // not our user JWT. See LiveKitWebhookController.
+                        .requestMatchers("/api/livekit/webhook").permitAll()
+
+                        // Internal service-to-service endpoints (e.g. the caption agent's
+                        // persistence callback) — guarded by the X-Worker-Secret header in the
+                        // controller, not by a user JWT.
+                        .requestMatchers("/internal/**").permitAll()
 
                         // User endpoints
                         .requestMatchers(HttpMethod.GET, "/api/users/**").authenticated()
@@ -113,7 +122,7 @@ public class SecurityConfig {
         configuration.setAllowedOriginPatterns(List.of("*"));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
-        configuration.setExposedHeaders(Arrays.asList("Authorization", "X-Total-Count"));
+        configuration.setExposedHeaders(Arrays.asList("Authorization", "X-Total-Count", "Retry-After"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

@@ -25,11 +25,12 @@ All services are annotated with `@Service` and use constructor-based dependency 
   * **Scheduled Meetings**: Created via `createScheduledMeeting()`. Initially marked as `SCHEDULED`. The host starts it later via `startScheduledMeeting()`, shifting status to `ACTIVE`.
   * **Ending Meetings**: Host calls `endMeeting()`, set status to `ENDED`, and sets `leftAt` timestamps on all active participant sessions.
 * **Participant Tracking**:
-  * Tracks participant state (`audioEnabled`, `videoEnabled`, `screenSharing`, `handRaised`).
+  * LiveKit handles real-time state (`audioEnabled`, `videoEnabled`, `screenSharing`, `handRaised`) via its native SDKs.
   * Validates limits (maximum allowed participants, checked against `MeetingSettings`).
-  * WebSocket disconnects are handled via `handleDisconnect(String sessionId)`, mapping the Spring WebSocket sessionId to the `MeetingParticipant` record to mark them as left.
-* **WebRTC Signaling Relay**:
-  * Relays Session Description Protocol (SDP) offers, answers, and ICE candidates dynamically between peers without storing the media streams themselves.
+  * Disconnects are handled via `LiveKitWebhookController` receiving `participant_left` webhooks, mapped to the `MeetingParticipant` record via the LiveKit participant SID.
+* **LiveKit Service Integration**:
+  * `LiveKitService` generates secure JWT access tokens for participants joining a room, enforcing waiting room admission status and host roles.
+  * Uses the LiveKit Server API to execute host commands (muting, kicking, spotlighting, ending rooms).
 * **Real-time Chat**:
   * `saveChatMessage()` persists text chat in the database (linked to `Meeting`) after verifying that chat is enabled in the meeting's settings.
 
