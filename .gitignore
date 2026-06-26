@@ -237,3 +237,5 @@ ai/frames_07_0051_original/
 *.pth
 *~
 
+docs/thesis_latex/figures
+docs/thesis_latex/Logos
