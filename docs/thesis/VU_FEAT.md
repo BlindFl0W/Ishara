@@ -190,34 +190,32 @@ for status.
 
 ```mermaid
 flowchart TB
-    subgraph Client["React SPA (browser)"]
-        UP["Upload page<br/>• multipart POST of the video<br/>• polls GET /{id} every 3 s"]
-    end
-
-    subgraph API["Spring API"]
-        VC["VideoTranslationController<br/>POST /api/translations (multipart)"]
-        VS["VideoTranslationService (~345 lines)<br/>upload + lifecycle + queries +<br/>quota + publish + sanitize"]
-        MS["MinioStorageService<br/>(storage gateway + file-validation policy)"]
-        CB["Callback endpoint<br/>/internal/** (static X-Worker-Secret)"]
-    end
-
-    subgraph Infra["Infrastructure"]
-        S3[("MinIO<br/>ishara-videos")]
-        DB[("PostgreSQL<br/>video_translations")]
-        MQ[["RabbitMQ<br/>translation.queue<br/>(no DLQ)"]]
-    end
-
-    W["AI Worker<br/>(black box — [reference ai-worker here])"]
-
-    UP -- "multipart video (browser→Spring→MinIO)" --> VC
+ subgraph Client["React SPA (browser)"]
+        UP["Upload page<br>• multipart POST of the video<br>• polls GET /{id} every 3 s"]
+  end
+ subgraph API["Spring API"]
+        VC["VideoTranslationController<br>"]
+        VS["VideoTranslationService (~345 lines)<br>upload + lifecycle + queries<br>+ publish + sanitize<br>(no qouta or rate limit)"]
+        MS["MinioStorageService<br>(storage gateway + file-validation policy)"]
+        CB["Callback endpoint<br>/internal/** (static X-Worker-Secret)"]
+  end
+ subgraph Infra["Infrastructure"]
+        S3[("MinIO<br>ishara-videos")]
+        DB[("PostgreSQL<br>video_translations")]
+        MQ[["RabbitMQ<br>translation.queue<br>(no DLQ)"]]
+  end
+    UP -- "multipart video<span style=background-color:>POST /api/translations (multipart)</span><br>(browser→Spring→MinIO)" --> VC
     VC --> VS
-    VS -- "read once to store + read again for Tika" --> MS --> S3
+    VS -- read once to store + read again for Tika --> MS
+    MS --> S3
     VS --> DB
-    VS -- "afterCommit publish" --> MQ --> W
-    W -- "download video" --> S3
-    W -- "POST result (static secret)" --> CB --> DB
-    CB -. "uncoordinated STOMP toast" .-> UP
-    UP -- "GET /{id} every 3 s" --> VC
+    VS -- afterCommit publish --> MQ
+    MQ --> W["AI Worker<br>(black box — [reference ai-worker here])"]
+    W -- download video --> S3
+    W -- POST result (static secret) --> CB
+    CB --> DB
+    CB -. uncoordinated STOMP toast .-> UP
+    UP -- GET /{id} every 3 s --> VC
 ```
 
 The video travelled **browser → Spring → MinIO**, and Spring read it **twice** (once to store it,
@@ -325,33 +323,42 @@ file-validation *policy* moved out into `VideoUploadValidator`.
 
 ```mermaid
 sequenceDiagram
-    actor U as Browser (Upload.tsx)
+    actor U as Browser
     participant API as Spring API
     participant S3 as MinIO
     participant DB as PostgreSQL
-    participant MQ as RabbitMQ
+    participant MQ as RabbitMQ (+DLQ)
     participant W as AI Worker
 
-    U->>API: POST /api/translations (multipart: video + langs + title) [JWT]
-    API->>API: validate — size, ext, client MIME, Tika magic bytes
-    API->>S3: putObject users/{uid}/videos/{uuid}.ext
-    API->>DB: INSERT VideoTranslation (PROCESSING)
-    API-->>U: 200 { translationId, status: PROCESSING }
-    API->>MQ: publish job (afterCommit)
-
-    par Status — polling
-        loop every 3 s until COMPLETED / FAILED
-            U->>API: GET /api/translations/{id}
-            API-->>U: status (+ text/glosses when done)
-        end
-    and Worker — inference (black box)
-        MQ->>W: deliver task
-        W->>S3: download → temp file
-        W->>W: run pipeline  [reference ai-worker here]
-        W->>API: POST /internal/.../complete (static X-Worker-Secret)
-        API->>DB: UPDATE COMPLETED / FAILED
-        API-->>U: STOMP toast (separate, uncoordinated channel)
+    U->>API: POST /api/translations/init (filename, size, contentType, langs) [JWT]
+    API->>API: quota + rate-limit + type/size validation
+    API->>DB: INSERT translation (PENDING)
+    API->>S3: presign PUT (object key, short TTL, region-pinned)
+    API-->>U: { translationId, uploadUrl }
+    U->>S3: PUT video directly (native upload progress)
+    alt client commits
+        U->>API: POST /api/translations/{id}/commit
+    else commit abandoned (tab closed after PUT)
+        S3-->>MQ: ObjectCreated event (AMQP)
+        MQ-->>API: storage.events.queue → reconcileFromStorageEvent
     end
+    API->>S3: stat object (exists, size)
+    API->>DB: status = QUEUED
+    API->>MQ: enqueue job (afterCommit)
+    API-->>U: 200 { status: QUEUED } — subscribe over WebSocket
+
+    MQ->>W: deliver job
+    W->>API: POST /internal/.../stage EXTRACTING (HMAC)
+    API-->>U: STOMP stage push (stepper)
+    W->>S3: download → temp file
+    W->>W: run pipeline  [reference ai-worker here]
+    W->>API: stage RECOGNIZING → TRANSLATING (HMAC)
+    API-->>U: STOMP stage pushes
+    W->>API: POST /internal/.../complete (HMAC body + deliveryId)
+    API->>API: verify signature + timestamp, dedupe by deliveryId
+    API->>DB: COMPLETED / FAILED (+ text, glosses, time)
+    API-->>U: STOMP push (primary&#59; reconcile fetch only as fallback)
+    Note over API,DB: Timeout sweeper fails rows stuck past threshold&#59; DLQ captures poison messages
 ```
 
 The upload call returns immediately with `PROCESSING`, but the bytes travelled through Spring on the

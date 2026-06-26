@@ -40,7 +40,7 @@ public class TranslationLifecycleService {
             throw new IllegalStateException("Only failed translations can be retried");
         }
 
-        translation.setStatus(TranslationStatus.PROCESSING);
+        translation.setStatus(TranslationStatus.QUEUED);
         translation.setErrorMessage(null);
         translation.setTranslatedText(null);
         translation.setGlosses(null);
