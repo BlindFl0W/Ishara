@@ -1,0 +1,119 @@
+\documentclass[12pt, a4paper]{report}
+
+% --- Font and Layout Formatting ---
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx} 
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\onehalfspacing 
+
+% --- Table of Contents, Figures, and Tables ---
+% CRITICAL FIX: tocloft must be loaded before parskip
+\usepackage{tocloft}
+\usepackage{chngcntr}
+
+\usepackage{parskip} 
+
+% --- Heading Refactoring ---
+\usepackage{titlesec}
+\usepackage{fmtcount} 
+\usepackage{enumitem} 
+\usepackage{xcolor} 
+
+% Unnumbered Chapters
+\titleformat{name=\chapter,numberless}
+  {\normalfont\normalsize\centering\bfseries}{}{0pt}{}
+\titlespacing*{name=\chapter,numberless}{0pt}{-40pt}{20pt}
+
+% Numbered Chapters 
+\titleformat{\chapter}[display]
+  {\normalfont\large\centering}
+  {\textit{Chapter \Numberstring{chapter}}}
+  {10pt}
+  {\large\bfseries\thechapter\quad\scshape}
+\titlespacing*{\chapter}{0pt}{-40pt}{20pt}
+
+% Sections and Subsections 
+\titleformat{\section}
+  {\normalfont\large\bfseries\scshape}{\thesection\quad}{0pt}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}{\thesubsection\quad}{0pt}{}
+
+% --- TOC Bridging Constraints ---
+% --- TOC Bridging Constraints ---
+% 1. Dot Leaders: Off for main headings, On for Subsections
+\renewcommand{\cftchapdotsep}{\cftnodots}
+\renewcommand{\cftsecdotsep}{\cftnodots}
+\renewcommand{\cftsubsecdotsep}{\cftdotsep} 
+
+\renewcommand{\cftfigdotsep}{\cftnodots}
+\renewcommand{\cfttabdotsep}{\cftnodots}
+
+% 2. Styling: Centered explicitly using \hspace*{\fill}, Large, Bold, Small Caps
+\renewcommand{\cfttoctitlefont}{\hspace*{\fill}\Large\bfseries\scshape}
+\renewcommand{\cftaftertoctitle}{\hspace*{\fill}}
+\renewcommand{\cftloftitlefont}{\hspace*{\fill}\Large\bfseries\scshape}
+\renewcommand{\cftafterloftitle}{\hspace*{\fill}}
+\renewcommand{\cftlottitlefont}{\hspace*{\fill}\Large\bfseries\scshape}
+\renewcommand{\cftafterlottitle}{\hspace*{\fill}}
+
+% Rename headings to match exact casing
+\renewcommand{\contentsname}{TABLE OF CONTENTS}
+\renewcommand{\listfigurename}{List of figures}
+\renewcommand{\listtablename}{List of tables}
+
+% Section & Chapter font styling in TOC
+\renewcommand{\cftchapfont}{\bfseries}
+\renewcommand{\cftchappagefont}{\bfseries}
+\renewcommand{\cftsecfont}{\bfseries}
+\renewcommand{\cftsecpagefont}{\bfseries}
+\renewcommand{\cftsubsecfont}{\normalfont}
+\renewcommand{\cftsubsecpagefont}{\normalfont}
+
+% --- Essential Packages ---
+\usepackage{graphicx}
+\usepackage{amsmath, amssymb}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{cite}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    filecolor=black,      
+    urlcolor=black,
+    citecolor=black,
+}
+
+\begin{document}
+
+% --- Frontmatter ---
+\input{frontmatter/00_title}
+\input{frontmatter/01_dedication}
+\input{frontmatter/02_acknowledgment}
+\input{frontmatter/03_declaration}
+\input{frontmatter/04_abstract}
+
+% --- TOC & Lists ---
+\newpage
+\tableofcontents
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{List of figures}
+\listoffigures
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{List of tables}
+\listoftables
+
+\input{frontmatter/05_acronyms}
+
+% --- Main Content ---
+\input{chapters/01_introduction}
+\input{chapters/02_formatting_description}
+\input{chapters/03_references}
+
+\end{document}
