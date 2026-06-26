@@ -392,10 +392,10 @@ sequenceDiagram
     participant RD as Redis
 
     U->>FE: Click "Log out"
-    FE->>AC: POST /api/auth/logout (Bearer access; body: refreshToken)
+    FE->>AC: POST /api/auth/logout (Bearer access&#59; body: refreshToken)
     AC->>AS: logout(accessToken, refreshToken)
-    AS->>RD: SET revoked:jti:{access jti} TTL = remaining life
-    AS->>RD: SET revoked:jti:{refresh jti} TTL = remaining life
+    AS->>RD: SET revoked:jti&#58;&#123;access jti&#125; TTL = remaining life
+    AS->>RD: SET revoked:jti&#58;&#123;refresh jti&#125; TTL = remaining life
     AS-->>FE: 200
     FE->>FE: remove tokens from localStorage → /login
 ```
