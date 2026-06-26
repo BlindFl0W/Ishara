@@ -51,12 +51,6 @@ public class MinioStorageService {
     @Value("${minio.bucket-name}")
     private String bucketName;
 
-    @Value("${minio.external-endpoint:}")
-    private String externalEndpoint;
-
-    @Value("${minio.endpoint}")
-    private String internalEndpoint;
-
     private static final Set<String> ALLOWED_IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
     private static final Set<String> ALLOWED_IMAGE_MIME_TYPES = Set.of(
             "image/jpeg", "image/png", "image/webp"
@@ -150,19 +144,13 @@ public class MinioStorageService {
             return null;
         }
         try {
-            String url = minioClient.getPresignedObjectUrl(
+            return presignClient.getPresignedObjectUrl(
                     GetPresignedObjectUrlArgs.builder()
                             .method(Method.GET)
                             .bucket(bucketName)
                             .object(objectKey)
                             .expiry(1, TimeUnit.HOURS)
                             .build());
-
-            // Rewrite internal docker network host to external host if configured
-            if (externalEndpoint != null && !externalEndpoint.trim().isEmpty() && internalEndpoint != null) {
-                return url.replace(internalEndpoint, externalEndpoint);
-            }
-            return url;
         } catch (Exception e) {
             log.error("Failed to generate pre-signed URL for: {}", objectKey);
             throw new RuntimeException("Failed to generate presigned URL", e);
