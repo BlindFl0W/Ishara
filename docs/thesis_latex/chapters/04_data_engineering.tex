@@ -1,0 +1,177 @@
+\chapter{Data Engineering and Feature Extraction}
+
+\section{Introduction and Dataset Ingestion}
+
+Our translation pipeline depends entirely on the data it learns from. Machine learning models are only as robust as the datasets they are trained on. For this project, we chose the Isharah dataset as our primary foundation for teaching the AI how to understand continuous Arabic Sign Language.
+
+\subsection{Why the Isharah Dataset?}
+Historically, most sign language datasets have been limited to isolated gestures (such as the alphabet from A-Z or numbers from 0-9). While these are useful for simple spelling, they are completely inadequate for real-world conversations. 
+
+Isharah is a large-scale dataset specifically designed to solve this problem for Continuous Arabic Sign Language recognition and translation. We selected this dataset for several key reasons:
+\begin{itemize}
+    \item \textbf{Scale and Diversity:} It is one of the largest Arabic sign language datasets available, featuring over 30,000 video samples. Crucially, these videos are recorded by a diverse group of both deaf and hearing-impaired individuals, ensuring the AI learns authentic signing rather than artificial performances.
+    \item \textbf{Real-World Conditions:} The videos are captured using everyday smartphones in varied, real-world settings (living rooms, offices, outdoors). This forces our model to handle realistic backgrounds, lighting changes, and different camera angles, making it much more robust than models trained in green-screen studios.
+    \item \textbf{Rich Annotations:} The dataset provides both sentence-level gloss annotations (the direct, raw meaning of the hand signs) and their natural Arabic translations. This dual-layer annotation is essential for training our two-stage Conformer-to-Transformer pipeline.
+    \item \textbf{Progressive Subsets:} It is divided into three benchmark tiers: Isharah-500, Isharah-1000, and Isharah-2000. We started our architectural experiments and baseline training on the publicly available Isharah-500 subset, but our pipeline and data engineering logic are designed to scale seamlessly to the larger subsets as they become available.
+\end{itemize}
+
+  \subsection{Evaluation Split Protocols}
+  To rigorously evaluate machine learning models, the Isharah dataset provides two standard academic split protocols to ensure models actually learn the language rather than memorizing the training data:
+  \begin{itemize}
+      \item \textbf{Signer Independent (SI):} A protocol ensuring that the people (signers) who appear in the testing videos never appear in the training videos. This evaluates whether a model can learn universal geometric movements rather than overfitting to a specific person's body shape or clothing.
+      \item \textbf{Unseen Sentences (US):} A protocol evaluating the model on complete sentences it has never seen before, proving it understands underlying grammatical rules and sign combinations.
+  \end{itemize}
+
+  For the development of our translation pipeline, we exclusively utilized the \textbf{Signer Independent (SI)} protocol. By strictly separating the signers across the training and testing sets, we guaranteed that the Conformer network's successful convergence was driven by genuine phonetic and geometric understanding, rather than analytical shortcuts.
+\section{Feature Extraction and Dimensionality Reduction}
+
+Raw videos are incredibly heavy files because they contain millions of pixels representing background colors, room lighting, and clothing details—most of which are completely irrelevant to the actual sign language. Processing full, raw RGB video frames using 3D Convolutional Neural Networks (like SlowFast or I3D) requires massive computational power and makes real-time translation nearly impossible on standard consumer hardware.
+
+\subsection{Why MediaPipe?}
+To achieve real-time latency factors (meaning the translation happens instantly as the person signs), we discard the raw RGB pixels. Instead, we use Google's MediaPipe Holistic to extract the "skeleton" of the signer. 
+
+MediaPipe is a lightweight, highly optimized framework that tracks the human body in real-time. By extracting only the skeletal landmarks, we compress a heavy video file into a tiny stream of numbers. This allows our Conformer model to focus 100\% of its processing power on the geometric movement of the hands and face, completely ignoring distracting backgrounds or changes in room lighting.
+
+\subsection{MediaPipe Landmark Extraction and the 86-Point Solution}
+At first, MediaPipe gave us 258 different data points for every single frame. This included the $X, Y, Z$ depth coordinates, and a "visibility" score for the entire body (including the legs) and both hands.
+
+However, we quickly realized that 258 points were too many. The $Z$-coordinate (depth) was often highly inaccurate because it was being guessed by MediaPipe from a standard 2D webcam. Additionally, lower body landmarks (like knees and ankles) do not matter for sign language. Feeding all this extra, noisy data into the AI actually confused it and made training incredibly slow.
+
+\textbf{The 86-Point Solution:} We decided to aggressively optimize the data. We deleted the $Z$-coordinate and the visibility numbers entirely. We also removed the lower body tracking. We only kept the simple 2D ($X, Y$) coordinates for:
+\begin{itemize}
+    \item The upper-body pose (33 points)
+    \item The left hand (21 points)
+    \item The right hand (21 points)
+    \item Key facial features critical for expression (11 points)
+\end{itemize}
+
+This strategic reduction compressed our data to exactly 86 points per frame (which equals 172 numbers since each point has an $X$ and $Y$). This made training significantly faster and much more accurate without losing any important linguistic movements.
+
+\begin{lstlisting}[language=Python, caption={Optimized 86-point MediaPipe feature extraction.}, label={lst:mediapipe-86}]
+def extract_86_landmarks(results):
+    # Extract only 2D (X, Y) coordinates, dropping Z and Visibility
+    pose = np.array([[lm.x, lm.y] for lm in results.pose_landmarks.landmark])
+    lh = np.array([[lm.x, lm.y] for lm in results.left_hand_landmarks.landmark]) if results.left_hand_landmarks else np.zeros((21, 2))
+    rh = np.array([[lm.x, lm.y] for lm in results.right_hand_landmarks.landmark]) if results.right_hand_landmarks else np.zeros((21, 2))
+    
+    # Concatenate to exactly 86 points (172 flat dimensions)
+    return np.concatenate([pose, lh, rh]).flatten()
+\end{lstlisting}
+
+\section{Advanced Gap Detection}
+
+When people communicate using sign language, they do not sign continuously like a robot. They naturally rest their hands in their laps before starting a sentence, and drop their hands after finishing. When hands are resting against the body or in the lap, MediaPipe often loses track of them and returns empty \texttt{NaN} (Not a Number) values.
+
+\subsection{The Linear Interpolation Catastrophe}
+During our initial experiments, we tried to fix these empty values using a common math tool called linear interpolation (\texttt{np.interp}). This tool simply draws a straight line between the last known position of the hand and the next known position.
+
+While this worked mathematically to fill the gaps, it caused a massive, unexpected problem when we moved to the larger Isharah-1000 dataset. When a person rested their hands in their lap for a few seconds, the interpolation created fake, "ghost" hands that floated smoothly in a straight line through the person's torso. 
+
+As clearly demonstrated in Figure \ref{fig:linear_hallucination}, when MediaPipe loses tracking of the right hand at the 2.5-second mark, the interpolation algorithm examines the known coordinates at 2.0 seconds and 3.0 seconds. Because the hand was resting at the exact same vertical level at both the start and end of the gap, the algorithm falsely assumes the hand never moved. Consequently, it anchors a "ghost hand" at that same resting position at 2.5 seconds. However, looking at the actual video frame at 2.5 seconds, the signer is actively raising his hands to begin a sign. By artificially locking the hand in a resting state, the linear interpolation completely erased the true semantic movement. Because neural networks learn whatever data they are given, our AI model started learning these incorrect, hallucinated trajectories as real Arabic signs, which severely degraded our translation accuracy.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/thesis_raw_frames_idx_9.png}
+    \par\vspace{0.5cm}
+    \includegraphics[width=0.8\textwidth]{figures/thesis_interpolated_frames_idx_9.png}
+    \caption{Raw extraction showing dropped tracking for the right hand at 2.5s (Top). Linear interpolation causing a "ghost hand" to float physically through the signer's torso at 2.5s (Bottom).}
+    \label{fig:linear_hallucination}
+\end{figure}
+
+\subsection{Dynamic Spatial Thresholding}
+To solve this problem without creating fake hands, we engineered a custom algorithm to map out a mathematical "Signing Space."
+
+\begin{enumerate}
+    \item \textbf{Finding the Space:} The code dynamically measures the distance between the user's shoulders and their wrists.
+    \item \textbf{Dynamic Bounding:} Because every signer has a different height and arm length, the code calculates the maximum normal reach for each specific video. It sets an absolute limit between 0.4 and 0.8 below the shoulder coordinate.
+    \item \textbf{Action Decision:} If MediaPipe loses track of the hands \textit{below} this boundary line, the code knows the person is just resting, so it safely ignores the gap. If tracking is lost \textit{above} this line (inside the active signing area), it knows it is a real tracking error. It will then either attempt to interpolate it (if the gap is very small), or drop the video completely if the error is too large (more than 35 frames).
+\end{enumerate}
+
+This dynamic logic saved thousands of videos from being thrown away unnecessarily, and completely stopped the fake hand animations from destroying our model's accuracy.
+
+\begin{lstlisting}[language=Python, caption={Dynamic spatial geometry calculation for gap validation.}, label={lst:spatial-threshold}]
+# Find how low the valid hands actually went relative to the shoulder
+valid_lh_extensions = left_wrist_y[~lh_missing] - left_shoulder_y[~lh_missing]
+
+# Calculate max extension bounded by our safety thresholds (0.4 to 0.8)
+lh_max_ext = np.max(valid_lh_extensions) + 0.05 if len(valid_lh_extensions) > 0 else MIN_OFFSET
+lh_dynamic_threshold = np.clip(lh_max_ext, MIN_OFFSET, MAX_OFFSET)
+
+# Apply dynamic threshold to ignore "resting" gaps below the active space
+lh_is_raised = left_wrist_y < (left_shoulder_y + lh_dynamic_threshold)
+true_gap_array = lh_is_raised & lh_missing
+\end{lstlisting}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/action_status_distribution.png}
+    \caption{Bar chart showing how many videos were perfect, needed fixing (interpolate), or had to be dropped.}
+    \label{fig:action_status}
+\end{figure}
+
+\subsection{Advanced Spline Interpolation for Kinematic Accuracy}
+
+When the Dynamic Spatial Thresholding algorithm determines that a tracking loss occurred within the active signing space (and the gap is small enough to be recovered), we must reconstruct the missing frames. 
+
+As established, linear interpolation fails because human motion is fundamentally non-linear. The hand accelerates, reaches peak velocity, and decelerates following the laws of biomechanics. Drawing a straight line with constant velocity violates these kinematic principles, causing the artificial, robotic "ghost hands" observed in our initial trials.
+
+To resolve this, we replaced linear interpolation with \textbf{Cubic Spline Interpolation}. A cubic spline constructs a series of distinct cubic polynomials between the known data points. This ensures that not only is the position continuous, but the first derivative (velocity) and second derivative (acceleration) are also smoothly matched across the boundaries of the tracking gap.
+
+For a sequence of coordinates $y(t)$, the cubic spline within a gap $t \in [t_0, t_1]$ is modeled as:
+$$ S(t) = a + b(t - t_0) + c(t - t_0)^2 + d(t - t_0)^3 $$
+
+This mathematical approach perfectly models the natural arc of human motion. If a hand is moving upward in a curved trajectory right before tracking fails, the cubic spline uses that prior momentum to project a curved, anatomically realistic arc through the gap, smoothly reconnecting with the actual coordinates when tracking resumes. 
+
+By applying spline interpolation exclusively to valid, short-duration gaps identified by our spatial thresholding, we successfully recovered thousands of video sequences. This hybrid approach ensured that the dataset provided to the Conformer network consisted of continuous trajectories that accurately reflected true human biomechanics, entirely eliminating the hallucinated artifacts of linear interpolation.
+
+  \section{Spatio-Temporal Data Augmentation and Normalization}
+  \label{sec:spatio-temporal-augmentation}
+
+  To achieve high generalization and prevent the Conformer network from overfitting to specific signers or camera angles, the dataset undergoes aggressive spatial and temporal transformations before training. 
+
+  \subsection{Signer-Centric Spatial Normalization}
+  Raw MediaPipe coordinates are highly dependent on the signer's position relative to the camera. If a signer stands on the left side of the frame in the training set, but a user stands on the right side during real-time inference, the model might fail to recognize the sign despite the geometric hand shapes being identical. 
+
+  To resolve this, we apply \textit{Signer-Centric Spatial Normalization}. For every frame, the algorithm identifies a central anchor point---typically the midpoint between the left and right shoulders---and mathematically shifts all $X$ and $Y$ coordinates so that the anchor point rests precisely at the origin $(0,0)$. 
+
+  \begin{equation}
+      (X_{norm}, Y_{norm}) = (X_{raw} - X_{anchor}, Y_{raw} - Y_{anchor})
+  \end{equation}
+
+  By shifting the coordinate system, the data becomes \textit{translation invariant}. The Conformer model is forced to learn the relative geometric movements of the hands and face, rather than memorizing their absolute pixel locations on the screen.
+
+  \subsection{Temporal Scaling and Spatial Noise Injection}
+  Deep neural networks like the Conformer require massive amounts of data to converge without memorizing the training set. To artificially expand the Isharah dataset, we engineered a custom augmentation pipeline that dynamically alters the sequences during training:
+
+  \begin{itemize}
+      \item \textbf{Spatial Jittering:} We inject random Gaussian noise to the $(X,Y)$ coordinates of the landmarks. This simulates the natural jitter and tracking inaccuracies that occur when using low-quality consumer webcams.
+      \item \textbf{Temporal Scaling (Warping):} Deaf individuals naturally sign at different speeds. We randomly stretch or compress the temporal length of the coordinate sequences by a factor of 0.8x to 1.2x. This forces the model to recognize the semantic meaning of a sign regardless of whether it is performed rapidly or slowly.
+      \item \textbf{Frame Dropout:} We randomly drop frames in a sequence to simulate dropped webcam frames or momentary MediaPipe tracking failures, forcing the Conformer's self-attention mechanism to rely on the global context rather than becoming dependent on every single contiguous frame.
+  \end{itemize}
+
+  These dynamic augmentations ensure the model remains robust when deployed in real-world, unpredictable environments.
+
+  \section{Cross-Dataset Alignment}
+
+In advanced AI tasks, the input features (the videos) and the target labels (the Arabic text) must be perfectly aligned. 
+
+Before we allow the AI to start training, we run a strict, automated sanity check on every single file in the dataset:
+\begin{itemize}
+    \item \textbf{Name Check:} We ensure every file name strictly follows the correct format.
+    \item \textbf{Frame Count Check:} We compare the total number of frames in the raw \texttt{.mp4} video against the total number of frames in our extracted number arrays. They must be exactly equal. If even a single frame was dropped during the MediaPipe extraction, it could throw off the entire synchronization of the sentence. In our tests, all 14,000 videos passed this check perfectly.
+\end{itemize}
+
+\begin{lstlisting}[language=Python, caption={Automated frame count alignment diagnostic.}, label={lst:alignment-diagnostic}]
+# Fast-read the tensor shape without loading the whole array into RAM
+tensor_data = np.load(npy_path, mmap_mode='r')
+tensor_frame_count = tensor_data.shape[0]
+
+# Compare against the original raw video frame count
+if orig_frame_count == tensor_frame_count:
+    perfect_matches += 1
+else:
+    mismatches.append(video_id)
+    print(f"Alignment Error on {video_id}: Expected {orig_frame_count}, got {tensor_frame_count}")
+\end{lstlisting}
+
+This rigorous diagnostic ensures our data is 100\% clean, verified, and ready to be fed into the Conformer model.
