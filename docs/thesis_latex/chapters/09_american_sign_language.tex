@@ -1,2 +1,500 @@
 \chapter{American Sign Language (ASL) Translation}
-% TODO: Abdullah will document the ASL dataset, architecture, and results here.
+
+\chapter{American Sign Language Recognition}
+\label{ch:asl-recognition}
+
+\section{Introduction}
+\label{sec:introduction}
+
+Sign language is the primary mode of communication for millions of deaf and hard-of-hearing individuals worldwide [1].
+However, the barrier between sign language users and the hearing community remains significant due to the lack of accessible, automated translation tools [2].
+American Sign Language (ASL), one of the most widely used sign languages, presents a unique challenge for machine learning systems: signs are expressed through complex, continuous hand and body movements that must be accurately segmented, extracted, and recognized when uploading a video for a signer [3], [4].
+This chapter presents the ASL recognition module developed as part of this project.
+It covers the dataset used for training and evaluation, the preprocessing and feature extraction pipeline, the model architecture designed for isolated sign recognition, and the integration of the module into offline (video upload) processing workflows.
+
+\section{Related Public Datasets}
+\label{sec:related-public-datasets}
+
+Several publicly available datasets have been introduced to advance research in sign language recognition.
+Among the most widely used American Sign Language (ASL) datasets are ASL Citizen, How2Sign, and WLASL.
+While WLASL is specifically designed for isolated sign recognition, ASL Citizen and How2Sign have also become important benchmarks for developing and evaluating sign language understanding systems.
+
+\subsection{ASL Citizen}
+\label{subsec:asl-citizen}
+
+The ASL Citizen dataset is a large-scale, community-sourced dataset for Isolated Sign Language Recognition (ISLR).
+It contains approximately 83,000 video clips representing 2,731 distinct ASL signs performed by 52 signers in diverse real-world environments.
+Unlike many earlier datasets collected under controlled conditions, ASL Citizen emphasizes signer diversity and natural recording settings, making it particularly suitable for evaluating the robustness and generalization of ISLR models [5].
+
+\subsection{How2Sign}
+\label{subsec:how2sign}
+
+How2Sign is a large-scale multimodal dataset designed primarily for Continuous Sign Language Recognition (CSLR) and sign language translation.
+It contains more than 80 hours of continuous ASL videos together with synchronized English transcripts, gloss annotations, depth data, and 2D/3D skeletons.
+Although it is mainly intended for continuous signing tasks, the dataset has also been widely used for representation learning and pretraining in sign language recognition research [6].
+
+\section{WLASL Dataset Description}
+\label{sec:wlasl-dataset-description}
+
+The Word-Level American Sign Language (WLASL) dataset is one of the largest publicly available datasets for Isolated American Sign Language (ASL) recognition.
+It contains approximately 21,000 video clips representing 2,000 ASL words (glosses) performed by 119 different signers.
+Each video contains a single isolated sign, making the dataset well suited for training and evaluating Isolated Sign Language Recognition (ISLR) models [7].
+
+Unlike datasets collected in controlled environments, WLASL includes videos captured under diverse real-world conditions, such as varying backgrounds, lighting, camera angles, and signing styles.
+This diversity makes the dataset more challenging while improving the ability of trained models to generalize to real-world applications.
+
+To support different research scales, WLASL is provided in four benchmark subsets: WLASL100, WLASL300, WLASL1000, and WLASL2000, containing 100, 300, 1,000, and 2,000 sign classes, respectively.
+These subsets enable researchers to evaluate models on progressively larger vocabularies using a standardized benchmark.
+
+The following figure illustrates different ASL signs performed by different signers.
+Each image represents a unique gloss and a representative frame from the corresponding video.
+
+\begin{figure}[htbp]
+    \centering
+    % \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/Figure_X-1.png}
+    \caption{Different ASL signs performed by different signers}
+    \label{fig:different-asl-signs}
+\end{figure}
+
+To demonstrate the diversity of our dataset, each sign is performed by multiple different signers, which enhances the model's ability to generalize.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/Figure_X-2.png}
+    \caption{Same ASL signs performed by different signers}
+    \label{fig:same-asl-signs}
+\end{figure}
+
+\section{Preprocessing Pipeline}
+\label{sec:preprocessing-pipeline}
+
+The preprocessing pipeline is responsible for transforming raw sign language video recordings into a compact, structured numerical representation suitable for deep learning.
+The pipeline consists of five sequential stages: landmark extraction and filtering, key point assembly, part-wise normalization, sequence alignment, and data augmentation [8].
+
+\subsection{Landmark Extraction and Filtering}
+\label{subsec:landmark-extraction}
+
+Rather than feeding raw pixel data into the model, which is computationally expensive and sensitive to irrelevant visual factors such as background, clothing, and lighting, the system operates entirely on body keypoints extracted using MediaPipe Holistic, a real-time multi-task landmark detection framework developed by Google.
+
+For each frame of a video, MediaPipe Holistic produces four streams of anatomical landmarks:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Key points extracted from each frame}
+    \label{tab:keypoints-frame}
+    \begin{tabular}{lllc}
+        \hline
+        \textbf{Landmark Stream} & \textbf{Full Output} & \textbf{Selected Subset} & \textbf{Count} \\
+        \hline
+        Body Pose & 33 body landmarks & Shoulders, elbows, wrists, hips (indices 11--16, 23--24) & 8 \\
+        Face Mesh & 468 face landmarks & 33 semantically relevant lip, eyebrow, and jaw landmarks & 33 \\
+        Left Hand & 21 hand landmarks & All 21 finger-joint landmarks & 21 \\
+        Right Hand & 21 hand landmarks & All 21 finger-joint landmarks & 21 \\
+        \hline
+        & & \textbf{Total keypoints per frame} & \textbf{83} \\
+        \hline
+    \end{tabular}
+\end{table}
+
+The pose subset is restricted to the upper body joints only. Lower-body landmarks (knees, ankles, feet) are discarded, as they carry no signing information.
+The face subset retains 33 landmarks that encode the shape of the lips, jaw, and eyebrows --- facial regions known to carry grammatical meaning in ASL, such as question mouthing and lexical modulation.
+
+For each selected landmark, only the horizontal ($x$) and vertical ($y$) screen coordinates are retained.
+The depth estimate ($z$) and landmark visibility score provided by MediaPipe are discarded, as they are less reliable and not required for 2D recognition.
+
+For a video of $T$ frames, this produces a three-dimensional array of shape $(T \times 83 \times 2)$, where:
+\begin{itemize}
+    \item $T$ is the number of frames (variable across samples, typically 10--200)
+    \item 83 is the fixed total number of keypoints
+    \item 2 represents the $(x, y)$ coordinate pair for each keypoint
+\end{itemize}
+
+A validity check is applied during loading: samples where any of the four streams has an inconsistent frame count --- which may occur due to MediaPipe detection failures --- are discarded from the dataset.
+
+\subsection{Part-Wise Bounding Box Normalization}
+\label{subsec:part-wise-normalization}
+
+Raw MediaPipe coordinates are expressed in normalized screen space, but their absolute position and scale vary significantly across signers due to differences in body size, camera distance, and video framing.
+A signer recorded close to the camera will produce larger coordinate ranges than one recorded from a distance, even when performing the identical sign.
+
+To address this inter-signer spatial variability, the system applies an independent bounding-box normalization to each of the three anatomical regions separately:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Key points extracted from each body parts}
+    \label{tab:keypoints-body-parts}
+    \begin{tabular}{llc}
+        \hline
+        \textbf{Region} & \textbf{Key-point Indices} & \textbf{Number of Points} \\
+        \hline
+        Body (Pose + Face) & 0 -- 40 & 41 \\
+        Left Hand & 41 -- 61 & 21 \\
+        Right Hand & 62 -- 82 & 21 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+For each region, the normalization procedure is as follows:
+\begin{enumerate}
+    \item All key-points belonging to the region are pooled across the entire temporal sequence to obtain a global coordinate distribution.
+    \item The minimum and maximum $x$ and $y$ values are computed across all valid (non-zero) key-points in that pool.
+    \item The bounding box is expanded by a 5\% margin in each direction to prevent boundary clipping.
+    \item Every valid key-point is rescaled to the range $[0, 1]$ using the formula:
+\end{enumerate}
+
+\begin{align}
+    x_{\mathrm{scaled}} &= \frac{x - x_{\mathrm{min}}}{x_{\mathrm{max}} - x_{\mathrm{min}}} \\
+    y_{\mathrm{scaled}} &= \frac{y - y_{\mathrm{min}}}{y_{\mathrm{max}} - y_{\mathrm{min}}}
+\end{align}
+
+Key-points that were not detected by MediaPipe in a given frame (represented as zero vectors) are left unchanged after normalization.
+
+Normalizing each body region independently is a deliberate design decision.
+A single global normalization over all 83 key-points would be dominated by the spatial extent of the body, causing hand key-points to be compressed into a very narrow numerical range and losing the fine-grained finger-joint positions that are essential for distinguishing signs.
+By computing separate bounding boxes for the hands and the body, each region occupies its own normalized coordinate space, preserving discriminative detail at every scale.
+
+\subsection{Coordinate Stream Splitting}
+\label{subsec:coordinate-stream-splitting}
+
+After normalization, the $(T \times 83 \times 2)$ tensor is split along the coordinate axis into two independent sequences:
+\begin{itemize}
+    \item $I_x$ --- the horizontal coordinate stream, of shape $(T \times 83)$
+    \item $I_y$ --- the vertical coordinate stream, of shape $(T \times 83)$
+\end{itemize}
+
+This separation allows the SignBart model to process horizontal and vertical motion through two independent projection pathways, each with its own learnable linear layer and Layer Normalization sublayer.
+This gives the model the flexibility to learn distinct feature representations for lateral movement (relevant to spatial grammar in ASL) and vertical movement (relevant to sign height and handshape transitions) before combining them in the encoder.
+
+\subsection{Sequence Alignment and Mask Generation}
+\label{subsec:sequence-alignment}
+
+Since video recordings vary in length, all sequences are aligned to a fixed length of 128 frames before batching:
+\begin{itemize}
+    \item If $T \geq 128$, the sequence is trimmed to the first 128 frames.
+    \item If $T < 128$, the sequence is zero-padded at the end to reach 128 frames.
+\end{itemize}
+
+Simultaneously, a Boolean attention mask of length 128 is generated for each sample, where a value of True marks a real (informative) frame and False marks a padding frame.
+This mask is passed to every Transformer self-attention layer as a key-padding mask, ensuring that the model's attention mechanism ignores padded positions entirely and does not treat them as meaningful content.
+
+\subsection{Data Augmentation (Training Phase Only)}
+\label{subsec:data-augmentation}
+
+To reduce overfitting and improve the model's robustness to natural variability in signing speed, style, and recording conditions, a five-stage coordinate-space augmentation pipeline is applied exclusively during training, after normalization and before sequence padding.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Augmentation Stages for key-points}
+    \label{tab:augmentation-stages}
+    \begin{tabular}{cp{4.5cm}p{7.5cm}}
+        \hline
+        \textbf{Stage} & \textbf{Augmentation} & \textbf{Details} \\
+        \hline
+        1 & Gaussian Noise & Independent Gaussian noise added to every coordinate ($\mu = 0, \sigma = 0.005$) \\
+        2 & Random Spatial Scaling & Skeleton zoomed in or out around center (0.5, 0.5) with scale factor $\in [0.90, 1.10]$ \\
+        3 & Horizontal Flip + Hand Swap & All $x$-coordinates mirrored ($x' = 1 - x$) and left/right hand keypoint blocks swapped simultaneously; applied with 50\% probability \\
+        4 & Temporal Speed Jitter & Frame sequence resampled via linear interpolation to a new length in the range [70\%, 130\%] of the original, simulating faster or slower signing \\
+        5 & Temporal Masking & 1 to 3 consecutive windows of 3--8 frames are zeroed out at random positions \\
+        \hline
+    \end{tabular}
+\end{table}
+
+Stage 3 requires special attention. A naive horizontal flip without swapping the hand blocks would produce anatomically invalid samples --- for example, a right-hand-dominant sign would appear to be performed with the left hand.
+The simultaneous hand swap ensures that the augmented sample remains a physically plausible, mirrored version of the original sign.
+
+Stage 5 (Temporal Masking) is inspired by the SpecAugment technique used in automatic speech recognition, adapted here to the temporal domain of body motion.
+It trains the model to reconstruct missing sign motion from surrounding context, which improves robustness to frame drops that can occur during real-time video inference.
+
+All augmentation operations are performed entirely in coordinate space, requiring no image decoding or pixel-level processing, and thus add negligible computational overhead to the training loop.
+
+\subsection{Pipeline Summary}
+\label{subsec:pipeline-summary}
+
+The following image can describe the whole process in visual way:
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/Figure_X-3.png}
+    \caption{The whole processing Pipeline for ASL SignBart}
+    \label{fig:processing-pipeline}
+\end{figure}
+
+The final representation encodes 166 coordinate values per frame (83 keypoints $\times$ 2 axes), split across two streams of length 128. This compact format discards all pixel-level redundancy while preserving the complete geometric structure of the signer's body, hands, and face.
+
+\section{Model Architecture: SignBart}
+\label{sec:model-architecture}
+
+\subsection{Design Logic}
+\label{subsec:design-logic}
+
+Sign language recognition is fundamentally a sequence understanding problem: a sign is not defined by a single pose, but by the evolution of hand shape, position, and body motion over time.
+The model must therefore process a variable-length sequence of body keyframes and map it to a single discrete output label (the sign's gloss).
+
+A sequence-to-sequence (Seq2Seq) encoder-decoder architecture is well suited to this task for two reasons.
+First, the encoder can build a rich contextual representation of the full temporal sequence by allowing every frame to attend to every other frame through self-attention.
+Second, the decoder can act as a learned aggregator that queries the encoder's memory to extract the most classification-relevant information, rather than relying on a simple average or last-frame pooling.
+
+This design is directly inspired by the BART (Bidirectional and Auto-Regressive Transformer) architecture, adapted here for the isolated sign recognition task rather than text generation [8].
+
+\subsection{Architecture Overview}
+\label{subsec:architecture-overview}
+
+\subsubsection{Dual-Stream Input Projection}
+The horizontal ($I_x$) and vertical ($I_y$) coordinate streams produced by the preprocessing pipeline are each independently projected from the keypoint dimension (83) to the model's internal dimension (128) through a \texttt{CoordProjection} module, which consists of a linear layer followed by a Layer Normalization sublayer.
+This produces two learned embedding sequences of shape $(128 \times 128)$, one per coordinate axis.
+
+\subsubsection{Positional Encoding}
+A fixed sinusoidal positional encoding is added to each of the two embedding sequences to inject frame-order information into the otherwise permutation-invariant attention mechanism.
+Separate positional encodings are applied to the $x$ and $y$ streams independently.
+
+\subsubsection{Encoder}
+The $x$-coordinate embedding sequence is passed through a Transformer Encoder consisting of 2 Pre-Layer-Norm (Pre-LN) encoder layers.
+Each layer applies multi-head self-attention (4 heads) followed by a position-wise feed-forward network (hidden dimension 512).
+The padding mask generated during preprocessing ensures that attention is restricted to real frames only.
+
+\subsubsection{Decoder}
+The $y$-coordinate embedding sequence is used as the decoder's target sequence, while the encoder output serves as the cross-attention memory.
+The Transformer Decoder also consists of 2 Pre-LN decoder layers, each applying masked self-attention, cross-attention over the encoder memory, and a feed-forward sublayer.
+Both padding masks are passed to the decoder to suppress padded positions in both the target and memory sequences.
+
+\subsubsection{Pooling and Classification Head}
+The decoder output sequence is reduced to a single vector through masked mean pooling: only the real (non-padded) frame representations are averaged.
+The pooled vector is passed through a final Layer Normalization layer and then through a linear classifier of shape $(128 \rightarrow 300)$, producing a probability distribution over the 300 WLASL sign classes.
+
+\subsection{Hyperparameter Configuration}
+\label{subsec:hyperparameter-configuration}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Hyperparameter Configurations}
+    \label{tab:hyperparameters}
+    \begin{tabular}{lc}
+        \hline
+        \textbf{Hyperparameter} & \textbf{Value} \\
+        \hline
+        Model dimension ($d_{\mathrm{model}}$) & 128 \\
+        Feed-forward dimension & 512 \\
+        Attention heads & 4 \\
+        Encoder layers & 2 \\
+        Decoder layers & 2 \\
+        Maximum sequence length & 128 frames \\
+        Output classes & 300 \\
+        Dropout & 0.10 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Parameter Count}
+\label{subsec:parameter-count}
+
+The total number of learnable parameters in SignBart is approximately 986,000, broken down as follows:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Parameters Count in SignBart}
+    \label{tab:parameter-count}
+    \begin{tabular}{lc}
+        \hline
+        \textbf{Component} & \textbf{Parameters} \\
+        \hline
+        Input projections ($\times 2$, one per axis) & $\sim 22,000$ \\
+        Transformer Encoder (2 layers) & $\sim 397,000$ \\
+        Transformer Decoder (2 layers) & $\sim 529,000$ \\
+        Final LayerNorm + Classifier head & $\sim 39,000$ \\
+        \hline
+        \textbf{Total} & \textbf{$\sim 987,000$} \\
+        \hline
+    \end{tabular}
+\end{table}
+
+This places SignBart firmly in the sub-1M parameter range, making it a lightweight model that can be trained on a single GPU and deployed for real-time inference without specialized hardware.
+For reference, general-purpose large language models typically contain hundreds of millions to billions of parameters.
+
+\subsection{Training Configuration}
+\label{subsec:training-configuration}
+
+\subsubsection{Dataset Split}
+The model is trained on the WLASL-300 dataset, which contains video recordings of the 300 most frequent American Sign Language words.
+The dataset is partitioned into training and validation subsets according to the official WLASL metadata:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Dataset Split}
+    \label{tab:dataset-split}
+    \begin{tabular}{ll}
+        \hline
+        \textbf{Split} & \textbf{Role} \\
+        \hline
+        Train & Model weight optimization \\
+        Validation & Accuracy monitoring and early stopping \\
+        \hline
+    \end{tabular}
+\end{table}
+
+To address the inherent class imbalance in the dataset (some signs have many more recorded samples than others), a \texttt{WeightedRandomSampler} is used during training to ensure that all 300 classes are sampled with approximately equal frequency in every batch.
+
+\subsubsection{Optimizer and Learning Rate Schedule}
+The model is trained using the \texttt{AdamW} optimizer with a weight decay of 0.01 to regularize the model weights.
+The learning rate schedule consists of two phases:
+\begin{itemize}
+    \item \textbf{Linear warmup} over the first 15 epochs, gradually increasing the learning rate from near zero to the target value of $2 \times 10^{-4}$.
+    \item \textbf{Cosine annealing} for the remaining epochs, smoothly decaying the learning rate to a minimum of $5 \times 10^{-6}$.
+\end{itemize}
+
+\subsubsection{Loss Function}
+The Cross-Entropy loss with label smoothing of 0.1 is used as the training objective.
+Label smoothing prevents the model from becoming overconfident in its predictions by assigning a small probability mass to all non-target classes, which has been shown to improve generalization.
+
+\subsubsection{Additional Training Details}
+\begin{table}[htbp]
+    \centering
+    \caption{Training Details}
+    \label{tab:training-details}
+    \begin{tabular}{lc}
+        \hline
+        \textbf{Setting} & \textbf{Value} \\
+        \hline
+        Batch size & 64 \\
+        Maximum epochs & 800 \\
+        Early stopping patience & 200 epochs \\
+        Mixed-precision training & Enabled (\texttt{torch.amp autocast} + \texttt{GradScaler}) \\
+        Gradient clipping & Max norm = 1.0 \\
+        Best model criterion & Highest validation Top-1 accuracy \\
+        \hline
+    \end{tabular}
+\end{table}
+
+Mixed-precision training (FP16) is enabled throughout to reduce GPU memory consumption and accelerate training without measurable impact on model accuracy.
+
+\subsection{AI Pipeline Summary}
+\label{subsec:ai-pipeline-summary}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/Figure_X-4.png}
+    \caption{SignBart Architecture Pipeline}
+    \label{fig:signbart-pipeline}
+\end{figure}
+
+The Figure presents the overall SignBart architecture, showing the flow from the preprocessed coordinate sequences through the input projection, positional encoding, Transformer encoder--decoder, masked mean pooling, and the final classifier to produce the predicted sign gloss.
+
+\section{Model Evaluation \& Performance}
+\label{sec:model-evaluation}
+
+This presents the training and validation results obtained from the SignBart model trained on the WLASL-300 dataset.
+The model was evaluated using two standard metrics for multi-class classification: Top-1 accuracy (the correct class is the model's single highest-confidence prediction) and Top-5 accuracy (the correct class appears among the model's five highest-confidence predictions).
+
+\subsection{Training Loss Convergence}
+\label{subsec:training-loss-convergence}
+
+The training loss curve, shown in the left panel of Figure \ref{fig:training-curves}, exhibits a characteristic two-phase convergence pattern:
+\begin{itemize}
+    \item \textbf{Rapid descent phase (epochs 1--50):} The loss drops steeply from its initial value, corresponding to the model quickly learning the most discriminative patterns in the data. This phase coincides with the linear learning rate warmup schedule applied over the first 15 epochs, which prevents unstable large gradient updates at the start of training.
+    \item \textbf{Smooth convergence phase (epochs 50--400+):} The loss continues to decrease at a progressively slower rate as the cosine annealing schedule reduces the learning rate.
+\end{itemize}
+
+The curve remains monotonically decreasing with no visible spikes or instability, which indicates that the gradient clipping (max norm = 1.0) and mixed-precision training settings were effective throughout.
+The loss curve shows no signs of divergence or loss explosion, confirming that the model architecture and training configuration are numerically stable.
+
+\subsection{Validation Accuracy}
+\label{subsec:validation-accuracy}
+
+The right panel of Figure \ref{fig:training-curves} shows the progression of training accuracy and validation accuracy (Top-1 and Top-5) over the training epochs.
+The three curves correspond to:
+\begin{itemize}
+    \item \textbf{Training Accuracy} (green) --- accuracy on the training set after each epoch
+    \item \textbf{Validation Top-5 Accuracy} (yellow/orange) --- whether the correct gloss appears in the top 5 predictions on the held-out validation set
+    \item \textbf{Validation Top-1 Accuracy} (red/pink) --- whether the correct gloss is the single top prediction on the held-out validation set
+\end{itemize}
+
+All three curves rise sharply during the early epochs and gradually plateau, consistent with the model successfully learning sign representations before reaching its capacity limit on this dataset.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Summary of Final Performance}
+    \label{tab:final-performance}
+    \begin{tabular}{lc}
+        \hline
+        \textbf{Metric} & \textbf{Value} \\
+        \hline
+        Training Accuracy & 100\% \\
+        Validation Top-5 Accuracy & 81\% \\
+        Validation Top-1 Accuracy & 61\% \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Analysis and Discussion}
+\label{subsec:analysis-discussion}
+
+\subsubsection{Generalization Gap}
+The training accuracy reached 100\%, while the validation Top-1 accuracy settled at 61\%, indicating that the model fully memorized the training set over the extended 800-epoch training schedule.
+This gap between training and validation performance is a known characteristic of training on small-scale sign language datasets and reflects the following inherent challenges:
+\begin{itemize}
+    \item \textbf{Inter-signer variability:} The validation set contains signers not seen during training. Despite operating on abstract keypoint coordinates rather than raw pixels, the model is still exposed to variation in hand trajectory speed, sign extent, and articulation style that was not sufficiently covered in the training distribution.
+    \item \textbf{Dataset size:} With 300 classes and typically fewer than 20--30 video samples per class, the WLASL-300 dataset is inherently small for a deep learning model. A model of this capacity will naturally overfit to the training set given enough epochs.
+    \item \textbf{Class imbalance:} Despite the use of \texttt{WeightedRandomSampler}, some rare glosses remain underrepresented, leading to higher error rates on low-frequency classes in the validation set.
+\end{itemize}
+
+It is worth noting that a 61\% Top-1 validation accuracy on a 300-class problem still represents meaningful learning --- a random classifier would achieve only 0.33\% accuracy on this task.
+
+\subsubsection{Top-5 Accuracy as a Practical Metric}
+The Validation Top-5 accuracy of 83\% is a strong and practically meaningful metric for this task.
+In a real-world deployment scenario; such as the upload-video or real-time translation features of this system; presenting the top 5 candidate glosses to the user allows for post-correction, significantly improving the effective usability of the system.
+An 83\% Top-5 accuracy means that for 4 out of every 5 signs, the correct gloss is present in the model's top 5 predictions, even when the single best prediction is incorrect.
+
+\subsubsection{Training Stability}
+The smooth, monotonic behavior of all three curves across the full training run confirms that:
+\begin{itemize}
+    \item The linear warmup + cosine annealing schedule was effective in preventing early training instability.
+    \item The label smoothing (0.1) prevented overconfident predictions and contributed to better-calibrated output probabilities.
+    \item The early stopping mechanism (patience = 200 epochs) ensured that the best checkpoint was preserved without overfitting to training noise in later epochs.
+\end{itemize}
+
+\subsection{Training Curves}
+\label{subsec:training-curves}
+
+Figure \ref{fig:training-curves} illustrates SignBart training curves on WLASL-300. Left: Cross-entropy training loss over epochs.
+Right: Training accuracy (green), Validation Top-5 accuracy (orange), and Validation Top-1 accuracy (red) over epochs.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/Figure_X-5.png}
+    \caption{SignBart training curves}
+    \label{fig:training-curves}
+\end{figure}
+
+\subsection{Summary}
+\label{subsec:summary}
+
+The SignBart model achieves 61\% Top-1 and 81\% Top-5 validation accuracy on the 300-class WLASL isolated sign recognition benchmark, with 100\% training accuracy after the full training run.
+These results demonstrate that the model successfully learns discriminative representations of ASL signs across a 300-word vocabulary.
+While the training--validation gap reflects the data scarcity inherent to the WLASL-300 dataset, the 81\% Top-5 accuracy confirms that the model generalizes well enough to support practical use in both real-time and upload-based translation scenarios.
+
+\begin{thebibliography}{99}
+
+\bibitem{who2021}
+World Health Organization, \textit{World Report on Hearing}. Geneva, Switzerland: WHO, 2021.
+
+\bibitem{mayer2010}
+Richard E. Mayer and Rachel I. Mayberry, ``The importance of accessible communication for deaf individuals,'' in \textit{The Oxford Handbook of Deaf Studies, Language, and Education}, New York, NY, USA: Oxford University Press, 2010.
+
+\bibitem{li2020}
+Dongxu Li, Cristina Rodriguez, Xin Yu, and Hongdong Li, ``Word-level Deep Sign Language Recognition from Video: A New Large-scale Dataset and Methods Comparison,'' in \textit{Proc. IEEE Winter Conf. Applications of Computer Vision (WACV)}, 2020.
+
+\bibitem{camgoz2017}
+Necati Cihan Camgoz, Simon Hadfield, Oscar Koller, and Richard Bowden, ``SubUNets: End-to-End Hand Shape and Continuous Sign Language Recognition,'' in \textit{Proc. IEEE Int. Conf. Computer Vision (ICCV)}, 2017.
+
+\bibitem{desai2023}
+Aashaka Desai, Lauren Berger, Fyodor O. Minakov \textit{et al.}, ``ASL Citizen: A Community-Sourced Dataset for Advancing Isolated Sign Language Recognition,'' in \textit{Advances in Neural Information Processing Systems (NeurIPS)}, vol. 36, 2023.
+
+\bibitem{duarte2021}
+Amanda Duarte, Shruti Palaskar, Lucas Ventura \textit{et al.}, ``How2Sign: A Large-Scale Multimodal Dataset for Continuous American Sign Language,'' in \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2021, pp. 2734--2743.
+
+\bibitem{li2020wlasl}
+Dongxu Li, Cristina Rodriguez, Xin Yu, and Hongdong Li, ``Word-Level Deep Sign Language Recognition from Video: A New Large-Scale Dataset and Methods Comparison,'' in \textit{Proceedings of the IEEE Winter Conference on Applications of Computer Vision (WACV)}, Snowmass Village, CO, USA, 2020, pp. 1459--1469.
+
+\bibitem{nguyen2025}
+Tinh Nguyen and Minh Khue Phan Tran, ``SignBart---New Approach with the Skeleton Sequence for Isolated Sign Language Recognition,'' \textit{arXiv preprint} arXiv:2506.21592, Jun. 2025. doi: 10.48550/arXiv.2506.21592.
+
+\end{thebibliography}

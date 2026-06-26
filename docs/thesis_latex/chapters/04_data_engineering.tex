@@ -58,25 +58,9 @@ def extract_86_landmarks(results):
     return np.concatenate([pose, lh, rh]).flatten()
 \end{lstlisting}
 
-\section{Advanced Gap Detection}
+\section{Advanced Gap Detection and Trajectory Reconstruction}
 
 When people communicate using sign language, they do not sign continuously like a robot. They naturally rest their hands in their laps before starting a sentence, and drop their hands after finishing. When hands are resting against the body or in the lap, MediaPipe often loses track of them and returns empty \texttt{NaN} (Not a Number) values.
-
-\subsection{The Linear Interpolation Catastrophe}
-During our initial experiments, we tried to fix these empty values using a common math tool called linear interpolation (\texttt{np.interp}). This tool simply draws a straight line between the last known position of the hand and the next known position.
-
-While this worked mathematically to fill the gaps, it caused a massive, unexpected problem when we moved to the larger Isharah-1000 dataset. When a person rested their hands in their lap for a few seconds, the interpolation created fake, "ghost" hands that floated smoothly in a straight line through the person's torso. 
-
-As clearly demonstrated in Figure \ref{fig:linear_hallucination}, when MediaPipe loses tracking of the right hand at the 2.5-second mark, the interpolation algorithm examines the known coordinates at 2.0 seconds and 3.0 seconds. Because the hand was resting at the exact same vertical level at both the start and end of the gap, the algorithm falsely assumes the hand never moved. Consequently, it anchors a "ghost hand" at that same resting position at 2.5 seconds. However, looking at the actual video frame at 2.5 seconds, the signer is actively raising his hands to begin a sign. By artificially locking the hand in a resting state, the linear interpolation completely erased the true semantic movement. Because neural networks learn whatever data they are given, our AI model started learning these incorrect, hallucinated trajectories as real Arabic signs, which severely degraded our translation accuracy.
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.8\textwidth]{figures/thesis_raw_frames_idx_9.png}
-    \par\vspace{0.5cm}
-    \includegraphics[width=0.8\textwidth]{figures/thesis_interpolated_frames_idx_9.png}
-    \caption{Raw extraction showing dropped tracking for the right hand at 2.5s (Top). Linear interpolation causing a "ghost hand" to float physically through the signer's torso at 2.5s (Bottom).}
-    \label{fig:linear_hallucination}
-\end{figure}
 
 \subsection{Dynamic Spatial Thresholding}
 To solve this problem without creating fake hands, we engineered a custom algorithm to map out a mathematical "Signing Space."
@@ -109,9 +93,25 @@ true_gap_array = lh_is_raised & lh_missing
     \label{fig:action_status}
 \end{figure}
 
-\subsection{Advanced Spline Interpolation for Kinematic Accuracy}
-
+\subsection{The Linear Interpolation Catastrophe}
 When the Dynamic Spatial Thresholding algorithm determines that a tracking loss occurred within the active signing space (and the gap is small enough to be recovered), we must reconstruct the missing frames. 
+
+During our initial experiments, we tried to fix these empty values using a common math tool called linear interpolation (\texttt{np.interp}). This tool simply draws a straight line between the last known position of the hand and the next known position.
+
+While this worked mathematically to fill the gaps, it caused a massive, unexpected problem when we moved to the larger Isharah-1000 dataset. When a person rested their hands in their lap for a few seconds, the interpolation created fake, "ghost" hands that floated smoothly in a straight line through the person's torso. 
+
+As clearly demonstrated in Figure \ref{fig:linear_hallucination}, when MediaPipe loses tracking of the right hand at the 2.5-second mark, the interpolation algorithm examines the known coordinates at 2.0 seconds and 3.0 seconds. Because the hand was resting at the exact same vertical level at both the start and end of the gap, the algorithm falsely assumes the hand never moved. Consequently, it anchors a "ghost hand" at that same resting position at 2.5 seconds. However, looking at the actual video frame at 2.5 seconds, the signer is actively raising his hands to begin a sign. By artificially locking the hand in a resting state, the linear interpolation completely erased the true semantic movement. Because neural networks learn whatever data they are given, our AI model started learning these incorrect, hallucinated trajectories as real Arabic signs, which severely degraded our translation accuracy.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/thesis_raw_frames_idx_9.png}
+    \par\vspace{0.5cm}
+    \includegraphics[width=0.8\textwidth]{figures/thesis_interpolated_frames_idx_9.png}
+    \caption{Raw extraction showing dropped tracking for the right hand at 2.5s (Top). Linear interpolation causing a "ghost hand" to float physically through the signer's torso at 2.5s (Bottom).}
+    \label{fig:linear_hallucination}
+\end{figure}
+
+\subsection{Advanced Spline Interpolation for Kinematic Accuracy}
 
 As established, linear interpolation fails because human motion is fundamentally non-linear. The hand accelerates, reaches peak velocity, and decelerates following the laws of biomechanics. Drawing a straight line with constant velocity violates these kinematic principles, causing the artificial, robotic "ghost hands" observed in our initial trials.
 
@@ -122,7 +122,27 @@ $$ S(t) = a + b(t - t_0) + c(t - t_0)^2 + d(t - t_0)^3 $$
 
 This mathematical approach perfectly models the natural arc of human motion. If a hand is moving upward in a curved trajectory right before tracking fails, the cubic spline uses that prior momentum to project a curved, anatomically realistic arc through the gap, smoothly reconnecting with the actual coordinates when tracking resumes. 
 
-By applying spline interpolation exclusively to valid, short-duration gaps identified by our spatial thresholding, we successfully recovered thousands of video sequences. This hybrid approach ensured that the dataset provided to the Conformer network consisted of continuous trajectories that accurately reflected true human biomechanics, entirely eliminating the hallucinated artifacts of linear interpolation.
+As visually demonstrated in Figure \ref{fig:spline-vs-linear}, the mathematical shortcomings of linear interpolation become obvious when applied to biomechanics. The linear approach forces a sharp, rigid, straight-line path between data points, creating impossible, jagged "corners" in the hand's trajectory. Conversely, the Cubic Spline leverages its polynomial foundation to map a smooth, continuous arc. By matching the first and second derivatives (velocity and acceleration) at every boundary point, the cubic spline naturally mimics the smooth acceleration and deceleration of human muscles.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.0\textwidth]{figures/spline_interpolation.png}
+    \caption{A visual comparison between Linear Interpolation and Cubic Spline Interpolation. The cubic spline algorithm successfully maps the non-linear acceleration and curved kinematic trajectory of the human hand, whereas linear interpolation forces an artificial straight line.}
+    \label{fig:spline-vs-linear}
+\end{figure}
+
+While Cubic Spline interpolation is vastly superior to linear interpolation, it introduces a new edge case in highly dynamic kinematic data: \textit{overshooting}. Standard cubic splines prioritize global smoothness (maintaining second derivative continuity). However, if a signer performs a rapid, sharp change in direction---such as an abrupt stop at the end of a sign---the cubic spline's mathematical momentum can cause it to "overshoot" the actual physical limits of the hand's trajectory before swinging back to the target coordinate.
+
+To analyze and mitigate this, we evaluated \textbf{Hermite Splines (Piecewise Cubic Hermite Interpolating Polynomials)}. As illustrated in Figure \ref{fig:hermite-vs-cubic}, Hermite splines strictly preserve monotonicity. This mathematical property guarantees that the interpolated curve will never exceed the local minimum or maximum of the surrounding known data points. While Hermite splines sacrifice a minor degree of absolute smoothness compared to standard cubic splines, they completely eliminate dangerous spatial overshoots. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.0\textwidth]{figures/hermitVSCubic.jpg}
+    \caption{A mathematical comparison of Cubic Spline versus Hermite Spline interpolation. The Cubic Spline may overshoot the data bounds during sharp changes to maintain maximum smoothness, whereas the Hermite Spline strictly respects the local extrema, preventing artificial kinematic overshoots.}
+    \label{fig:hermite-vs-cubic}
+\end{figure}
+
+Through empirical testing on the Isharah dataset, we found that understanding these polynomial differences is critical. Maintaining strict boundary adherence (Hermite) is invaluable for sharp linguistic boundaries, whereas standard Cubic Splines excel for continuous, flowing signs. By leveraging these advanced polynomial techniques exclusively on valid, short-duration gaps identified by our spatial thresholding, we successfully recovered thousands of video sequences. This hybrid approach ensured that the dataset provided to the Conformer network consisted of continuous, realistic trajectories, entirely eliminating both the hallucinated artifacts of linear interpolation and mathematical overshoots.
 
   \section{Spatio-Temporal Data Augmentation and Normalization}
   \label{sec:spatio-temporal-augmentation}
