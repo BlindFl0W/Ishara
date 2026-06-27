@@ -1,5 +1,6 @@
 package com.ss.isharaback.dto.meeting;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -8,6 +9,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Data
 @Builder
@@ -26,4 +29,11 @@ public class CreateScheduledMeetingRequest {
 
     /** Optional — meeting has no fixed end time if not provided. */
     private OffsetDateTime scheduledEndTime;
+
+    /** When true and the host has connected Google Calendar, create a Calendar event. */
+    private boolean addToGoogleCalendar;
+
+    /** Attendee emails to invite on the Google Calendar event. */
+    @Builder.Default
+    private List<@Email(message = "Invalid attendee email") String> attendeeEmails = new ArrayList<>();
 }
