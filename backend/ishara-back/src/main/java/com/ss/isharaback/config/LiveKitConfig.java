@@ -1,5 +1,6 @@
 package com.ss.isharaback.config;
 
+import io.livekit.server.AgentDispatchServiceClient;
 import io.livekit.server.RoomServiceClient;
 import io.livekit.server.WebhookReceiver;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,6 +31,15 @@ public class LiveKitConfig {
     @Bean
     public RoomServiceClient roomServiceClient() {
         return RoomServiceClient.createClient(livekitHost, apiKey, apiSecret);
+    }
+
+    /**
+     * AgentDispatchServiceClient dispatches named agents to specific rooms.
+     * Used when a room starts to send both caption-agent and sign-agent into it.
+     */
+    @Bean
+    public AgentDispatchServiceClient agentDispatchServiceClient() {
+        return AgentDispatchServiceClient.createClient(livekitHost, apiKey, apiSecret);
     }
 
     /**

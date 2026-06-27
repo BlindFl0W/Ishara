@@ -231,7 +231,7 @@ if __name__ == "__main__":
     cli.run_app(
         WorkerOptions(
             entrypoint_fnc=entrypoint,
-            # agent_name left empty => automatic dispatch to every room.
+            agent_name="caption-agent",
             # NOTE: hidden=False. A hidden participant's published transcriptions are not
             # delivered to other participants (hidden makes it invisible to the SFU's relay to
             # peers), so with hidden=True the browser never receives any caption. The agent

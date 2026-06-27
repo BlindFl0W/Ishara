@@ -339,11 +339,10 @@ if __name__ == "__main__":
         WorkerOptions(
             entrypoint_fnc=entrypoint,
             prewarm_fnc=_prewarm,
-            # agent_name left empty => automatic dispatch to every room.
+            agent_name="sign-agent",
             # NOTE: hidden=False is required.  A hidden participant's published data
             # is not delivered to other participants by the SFU relay to peers, so
             # with hidden=True no browser would ever receive sign-text messages.
-            # (Same footgun documented in caption-agent/agent.py.)
             permissions=WorkerPermissions(
                 can_publish=True,
                 can_subscribe=True,
