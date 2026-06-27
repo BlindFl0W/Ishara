@@ -38,6 +38,7 @@ interface Props {
 export default function ScheduleMeetingModal({ isOpen, onClose, onCreated }: Props) {
   const [calendarConnected, setCalendarConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isSuccess, setIsSuccess] = useState(false);
 
   const {
     register,
@@ -55,9 +56,11 @@ export default function ScheduleMeetingModal({ isOpen, onClose, onCreated }: Pro
 
   useEffect(() => {
     if (isOpen) {
+      setIsSuccess(false);
+      reset();
       googleCalendarService.getStatus().then(setCalendarConnected).catch(() => {});
     }
-  }, [isOpen]);
+  }, [isOpen, reset]);
 
   const connectCalendar = useGoogleLogin({
     flow: 'auth-code',
@@ -92,9 +95,8 @@ export default function ScheduleMeetingModal({ isOpen, onClose, onCreated }: Pro
         addToGoogleCalendar: v.addToGoogleCalendar && calendarConnected,
         attendeeEmails,
       });
-      reset();
+      setIsSuccess(true);
       onCreated?.();
-      onClose();
     } catch (e: unknown) {
       const msg =
         (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
@@ -126,179 +128,197 @@ export default function ScheduleMeetingModal({ isOpen, onClose, onCreated }: Pro
         </div>
 
         {/* ── Error banner ── */}
-        {error && (
+        {error && !isSuccess && (
           <div className={styles.errorBanner}>
             <i className="fa-solid fa-circle-exclamation" style={{ marginTop: '0.05rem', flexShrink: 0 }} />
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)}>
-
-          {/* ── Title ── */}
-          <div className={styles.field}>
-            <label className={styles.label}>
-              Title <span className={styles.optional}>(optional)</span>
-            </label>
-            <input
-              className={styles.input}
-              type="text"
-              {...register('title')}
-              placeholder="e.g. Team Standup"
-              autoFocus
-            />
-          </div>
-
-          {/* ── Description ── */}
-          <div className={styles.field}>
-            <label className={styles.label}>
-              Description <span className={styles.optional}>(optional)</span>
-            </label>
-            <input
-              className={styles.input}
-              type="text"
-              {...register('description')}
-              placeholder="What is this meeting about?"
-            />
-          </div>
-
-          {/* ── Start Datetime ── */}
-          <div className={styles.field}>
-            <label className={styles.label}>Start</label>
-            <div className={styles.datetimeWrapper}>
-              <i className={`fa-regular fa-clock ${styles.datetimeIcon}`} />
-              <Controller
-                name="start"
-                control={control}
-                render={({ field }) => (
-                  <DatePicker
-                    selected={field.value}
-                    onChange={field.onChange}
-                    showTimeSelect
-                    dateFormat="MMM d, yyyy h:mm aa"
-                    className={styles.datetimeInput}
-                  />
-                )}
-              />
+        {isSuccess ? (
+          <div className={styles.successView}>
+            <div className={styles.successIcon}>
+              <i className="fa-solid fa-check-circle" />
             </div>
-            {errors.start && <span className={styles.fieldError}>{errors.start.message}</span>}
+            <h3 className={styles.successTitle}>Meeting Scheduled!</h3>
+            <p className={styles.successDesc}>
+              Your meeting has been successfully created.
+              {wantsCalendar && calendarConnected && (
+                <><br/>Calendar invites have been sent to all attendees.</>
+              )}
+            </p>
+            <button className={styles.submitBtn} onClick={onClose} style={{ width: '100%', justifyContent: 'center' }}>
+              Done
+            </button>
           </div>
+        ) : (
+          <form onSubmit={handleSubmit(onSubmit)}>
 
-          {/* ── End Datetime ── */}
-          <div className={styles.field}>
-            <label className={styles.label}>
-              End <span className={styles.optional}>(optional)</span>
-            </label>
-            <div className={styles.datetimeWrapper}>
-              <i className={`fa-regular fa-clock ${styles.datetimeIcon}`} />
-              <Controller
-                name="end"
-                control={control}
-                render={({ field }) => (
-                  <DatePicker
-                    selected={field.value}
-                    onChange={field.onChange}
-                    showTimeSelect
-                    dateFormat="MMM d, yyyy h:mm aa"
-                    placeholderText="Select end time"
-                    className={styles.datetimeInput}
-                    isClearable
-                  />
-                )}
-              />
-            </div>
-            {errors.end && <span className={styles.fieldError}>{errors.end.message}</span>}
-          </div>
-
-          {/* ── Attendees — always visible ── */}
-          <div className={styles.field}>
-            <label className={styles.label}>
-              Invite attendees <span className={styles.optional}>(optional)</span>
-            </label>
-            <input
-              className={styles.input}
-              type="text"
-              {...register('attendees')}
-              placeholder="alice@example.com, bob@example.com"
-            />
-            <span className={styles.attendeesHint}>
-              <i className="fa-solid fa-envelope" style={{ marginRight: '0.35rem', color: '#6366f1' }} />
-              Each address will receive an email invitation with the meeting link.
-            </span>
-          </div>
-
-          <div className={styles.divider} />
-
-          {/* ── Google Calendar toggle card ── */}
-          <div className={styles.calendarSection}>
-            <div className={styles.toggleRow}>
-              <div className={styles.toggleLabel}>
-                <div className={styles.toggleLabelIcon}>
-                  <i className="fa-brands fa-google" />
-                </div>
-                <div>
-                  <div className={styles.toggleLabelText}>Add to Google Calendar</div>
-                  <div className={styles.toggleLabelSub}>
-                    Creates an event and sends calendar invites
-                  </div>
-                </div>
-              </div>
-
-              {/* Toggle switch */}
-              <label className={styles.switch}>
-                <input
-                  className={styles.switchInput}
-                  type="checkbox"
-                  {...register('addToGoogleCalendar')}
-                />
-                <span className={styles.switchTrack} />
+            {/* ── Title ── */}
+            <div className={styles.field}>
+              <label className={styles.label}>
+                Title <span className={styles.optional}>(optional)</span>
               </label>
+              <input
+                className={styles.input}
+                type="text"
+                {...register('title')}
+                placeholder="e.g. Team Standup"
+                autoFocus
+              />
             </div>
 
-            {/* Expanded area when toggle is on */}
-            {wantsCalendar && (
-              <div className={styles.calendarDetails}>
-                {calendarConnected ? (
-                  <div className={styles.connectedBadge}>
-                    <i className="fa-solid fa-circle-check" />
-                    Google Calendar connected — attendees will also get a calendar invite
-                  </div>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className={styles.connectGoogleBtn}
-                      onClick={() => connectCalendar()}
-                    >
-                      <i className="fa-brands fa-google" />
-                      Connect Google Calendar
-                    </button>
-                    <p className={styles.connectHint}>
-                      A consent popup will ask for calendar access once.
-                    </p>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+            {/* ── Description ── */}
+            <div className={styles.field}>
+              <label className={styles.label}>
+                Description <span className={styles.optional}>(optional)</span>
+              </label>
+              <input
+                className={styles.input}
+                type="text"
+                {...register('description')}
+                placeholder="What is this meeting about?"
+              />
+            </div>
 
-          {/* ── Actions ── */}
-          <div className={styles.actions}>
-            <button type="button" className={styles.cancelBtn} onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className={styles.submitBtn}
-              disabled={isSubmitting || (wantsCalendar && !calendarConnected)}
-            >
-              {isSubmitting
-                ? <><i className="fa-solid fa-spinner fa-spin" /> Scheduling…</>
-                : <><i className="fa-solid fa-calendar-plus" /> Schedule</>
-              }
-            </button>
-          </div>
-        </form>
+            {/* ── Start Datetime ── */}
+            <div className={styles.field}>
+              <label className={styles.label}>Start</label>
+              <div className={styles.datetimeWrapper}>
+                <i className={`fa-regular fa-clock ${styles.datetimeIcon}`} />
+                <Controller
+                  name="start"
+                  control={control}
+                  render={({ field }) => (
+                    <DatePicker
+                      selected={field.value}
+                      onChange={field.onChange}
+                      showTimeSelect
+                      dateFormat="MMM d, yyyy h:mm aa"
+                      className={styles.datetimeInput}
+                    />
+                  )}
+                />
+              </div>
+              {errors.start && <span className={styles.fieldError}>{errors.start.message}</span>}
+            </div>
+
+            {/* ── End Datetime ── */}
+            <div className={styles.field}>
+              <label className={styles.label}>
+                End <span className={styles.optional}>(optional)</span>
+              </label>
+              <div className={styles.datetimeWrapper}>
+                <i className={`fa-regular fa-clock ${styles.datetimeIcon}`} />
+                <Controller
+                  name="end"
+                  control={control}
+                  render={({ field }) => (
+                    <DatePicker
+                      selected={field.value}
+                      onChange={field.onChange}
+                      showTimeSelect
+                      dateFormat="MMM d, yyyy h:mm aa"
+                      placeholderText="Select end time"
+                      className={styles.datetimeInput}
+                      isClearable
+                    />
+                  )}
+                />
+              </div>
+              {errors.end && <span className={styles.fieldError}>{errors.end.message}</span>}
+            </div>
+
+            {/* ── Attendees — always visible ── */}
+            <div className={styles.field}>
+              <label className={styles.label}>
+                Invite attendees <span className={styles.optional}>(optional)</span>
+              </label>
+              <input
+                className={styles.input}
+                type="text"
+                {...register('attendees')}
+                placeholder="alice@example.com, bob@example.com"
+              />
+              <span className={styles.attendeesHint}>
+                <i className="fa-solid fa-envelope" style={{ marginRight: '0.35rem', color: '#6366f1' }} />
+                Each address will receive an email invitation with the meeting link.
+              </span>
+            </div>
+
+            <div className={styles.divider} />
+
+            {/* ── Google Calendar toggle card ── */}
+            <div className={styles.calendarSection}>
+              <div className={styles.toggleRow}>
+                <div className={styles.toggleLabel}>
+                  <div className={styles.toggleLabelIcon}>
+                    <i className="fa-brands fa-google" />
+                  </div>
+                  <div>
+                    <div className={styles.toggleLabelText}>Add to Google Calendar</div>
+                    <div className={styles.toggleLabelSub}>
+                      Creates an event and sends calendar invites
+                    </div>
+                  </div>
+                </div>
+
+                {/* Toggle switch */}
+                <label className={styles.switch}>
+                  <input
+                    className={styles.switchInput}
+                    type="checkbox"
+                    {...register('addToGoogleCalendar')}
+                  />
+                  <span className={styles.switchTrack} />
+                </label>
+              </div>
+
+              {/* Expanded area when toggle is on */}
+              {wantsCalendar && (
+                <div className={styles.calendarDetails}>
+                  {calendarConnected ? (
+                    <div className={styles.connectedBadge}>
+                      <i className="fa-solid fa-circle-check" />
+                      Google Calendar connected — attendees will also get a calendar invite
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.connectGoogleBtn}
+                        onClick={() => connectCalendar()}
+                      >
+                        <i className="fa-brands fa-google" />
+                        Connect Google Calendar
+                      </button>
+                      <p className={styles.connectHint}>
+                        A consent popup will ask for calendar access once.
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* ── Actions ── */}
+            <div className={styles.actions}>
+              <button type="button" className={styles.cancelBtn} onClick={onClose}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className={styles.submitBtn}
+                disabled={isSubmitting || (wantsCalendar && !calendarConnected)}
+              >
+                {isSubmitting
+                  ? <><i className="fa-solid fa-spinner fa-spin" /> Scheduling…</>
+                  : <><i className="fa-solid fa-calendar-plus" /> Schedule</>
+                }
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
