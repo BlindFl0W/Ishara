@@ -33,6 +33,10 @@ class Config:
     whisper_beam_size: int
     nemo_model_id: str
     nemo_model_file: str
+    # Provisioning (mirrors sign-agent): weights live in assets_dir; HF_REVISION pins the commit.
+    assets_dir: str
+    nemo_model_revision: str
+    whisper_model_revision: str
 
     @property
     def chunk_samples(self) -> int:
@@ -56,4 +60,10 @@ class Config:
             whisper_beam_size=int(os.getenv("WHISPER_BEAM_SIZE", "5")),
             nemo_model_id=os.getenv("NEMO_MODEL_ID", "NAMAA-Space/EgypTalk-ASR-v2"),
             nemo_model_file=os.getenv("NEMO_MODEL_FILE", "asr-egyptian-nemo-v2.0.nemo"),
+            assets_dir=os.getenv(
+                "ASSETS_DIR",
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"),
+            ),
+            nemo_model_revision=os.getenv("HF_REVISION", "main"),
+            whisper_model_revision=os.getenv("HF_REVISION", "main"),
         )

@@ -16,7 +16,7 @@ from livekit.agents import (
 from audio_buffer import AudioChunker
 from callback import CaptionCallback
 from config import Config
-from transcriber import Transcriber, build_transcriber
+from transcriber import RoutingTranscriber, Transcriber, build_transcriber
 from vad import is_speech
 
 logging.basicConfig(level=logging.INFO)
@@ -28,6 +28,16 @@ CONFIG = Config.from_env()
 # so a process that handles several meetings keeps each model warm across them instead of paying
 # a cold reload every meeting. Construction is cheap; nothing loads until transcribe()/warmup().
 TRANSCRIBER = build_transcriber(CONFIG)
+
+
+def _prewarm(_proc) -> None:
+    """Load ASR models into memory before the first job runs in this subprocess.
+
+    Files are already on disk (provisioned at startup); this only does torch.load.
+    No-op in mock mode.
+    """
+    _warm(TRANSCRIBER, "en")    # loads faster-whisper (files already on disk from startup)
+    _warm(TRANSCRIBER, "EGY")   # loads NeMo (files already on disk from startup)
 
 
 def _warm(transcriber: Transcriber, language: str) -> None:
@@ -228,9 +238,18 @@ async def entrypoint(ctx: JobContext) -> None:
 
 
 if __name__ == "__main__":
+    # Provision model weights at agent startup (download-if-missing), so the slow
+    # download happens now — not on the first meeting join. Download only; the
+    # actual model load stays in _prewarm (per job subprocess). No-op for mock.
+    if isinstance(TRANSCRIBER, RoutingTranscriber):
+        logger.info("checking/provisioning ASR models at startup…")
+        TRANSCRIBER.provision()
+        logger.info("ASR models present — ready to start")
+
     cli.run_app(
         WorkerOptions(
             entrypoint_fnc=entrypoint,
+            prewarm_fnc=_prewarm,
             agent_name="caption-agent",
             # NOTE: hidden=False. A hidden participant's published transcriptions are not
             # delivered to other participants (hidden makes it invisible to the SFU's relay to
