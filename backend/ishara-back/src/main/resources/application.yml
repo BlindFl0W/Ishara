@@ -176,9 +176,10 @@ translation:
   rate-limit:
     capacity: ${TRANSLATION_RATE_CAPACITY:5}               # init requests per window
     refill-period-seconds: ${TRANSLATION_RATE_REFILL_SECONDS:60}
-  # Reclaim storage by deleting the source video once a translation completes (opt-in; off so a
-  # completed translation's video remains available). FAILED rows keep their video for retry.
-  delete-video-after-complete: ${TRANSLATION_DELETE_VIDEO_AFTER_COMPLETE:false}
+  # Reclaim storage by automatically deleting the source video from MinIO for any translation 
+  # that has been in the system past the retention window, regardless of its terminal state.
+  retention:
+    video-retention-days: ${TRANSLATION_VIDEO_RETENTION_DAYS:30}
 
 # Google OAuth (Sign in with Google) — only the client id is needed (ID-token verification)
 google:
