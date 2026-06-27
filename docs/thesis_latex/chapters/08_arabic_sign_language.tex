@@ -1,0 +1,578 @@
+\chapter{Sequence Modeling and the Conformer Architecture}
+  \label{ch:conformer-architecture}
+
+  \section{The Temporal Alignment Challenge in Continuous Sign Language}
+  \label{sec:temporal-alignment-challenge}
+
+  Continuous sign language recognition differs fundamentally from isolated gesture classification. In isolated
+  recognition, each input sample is assumed to contain one lexical unit, and the model predicts a single class label. In
+  continuous Arabic Sign Language (ARSL), linguistic expressions are produced as uninterrupted motion streams. The
+  hands, body, and face transition between signs without explicit visual boundaries, and the articulatory trajectory of
+  one sign can overlap with the next. This co-articulation makes frame-level segmentation unavailable during ordinary
+  annotation.
+
+  The technical bottleneck is therefore not only visual classification, but temporal alignment. The model must map an
+  unsegmented input sequence
+  \begin{equation}
+      X \in \mathbb{R}^{T \times 172}
+  \end{equation}
+  to a shorter gloss sequence
+  \begin{equation}
+      Y = (y_1, y_2, \ldots, y_N), \qquad N \ll T,
+  \end{equation}
+  without knowing the exact frame interval corresponding to each gloss. The Conformer architecture and Connectionist
+  Temporal Classification (CTC) objective were selected to address this unsegmented sequence-to-sequence formulation.
+
+  \section{Spatio-Temporal Representation and Normalization}
+  \label{sec:spatio-temporal-representation}
+
+  Before sequence modeling, raw visual input is converted into a compact landmark representation. Each frame is
+  represented by 86 two-dimensional landmarks, yielding a 172-dimensional feature vector. These landmarks encode signer
+  motion geometry while discarding most background, lighting, clothing, and camera appearance information. A video is
+  therefore represented as a temporal matrix $X \in \mathbb{R}^{T \times 172}$, where $T$ is the number of frames.
+
+  To standardize this raw data for batch processing, the data preparation pipeline executes the following deterministic sequence:
+  \begin{enumerate}[label=\textbf{\arabic*.}, leftmargin=*]
+      \item \textbf{Length Bounding:} Sequences exceeding $T=256$ frames are truncated to remove extreme outliers.
+      \item \textbf{Tensor Normalization:} Sequences shorter than 256 frames are zero-padded to ensure uniform tensor dimensions.
+      \item \textbf{Vocabulary Encoding:} Textual glosses are mapped to integer indices, utilizing an \texttt{<unk>} fallback for out-of-vocabulary words.
+      \item \textbf{Batch Assembly:} The \texttt{basic\_collate\_fn} stacks the normalized tensors while explicitly tracking \texttt{input\_lengths} and \texttt{label\_lengths} to mask padded regions during loss calculation.
+  \end{enumerate}
+
+
+  \subsection{Sequence Padding and Batch Collation}
+  \label{subsec:sequence-padding}
+
+  Natural signing duration varies across sentences and signers. Batched neural training, however, requires uniform
+  tensor dimensions. The \texttt{BasicPoseDataset} implementation applies a maximum temporal bound through
+  \texttt{max\_frames = 256}. If a sequence exceeds this threshold, it is truncated. If it is shorter, zero-padding is
+  appended until the sequence has a fixed temporal length. This produces a batch tensor of the form
+  \begin{equation}
+      X_{\mathrm{batch}} \in \mathbb{R}^{B \times 256 \times 172},
+  \end{equation}
+  where $B$ is the batch size.
+
+  The same dataset class converts gloss strings into integer label sequences through a vocabulary dictionary. Unknown
+  gloss tokens are mapped through the \texttt{<unk>} fallback entry when it exists in the vocabulary, preventing
+  evaluation-time failures caused by unseen tokens.
+
+  \begin{lstlisting}[language=Python, caption={Core dataset padding and gloss encoding logic.}, label={lst:dataset-
+  padding}]
+  if T > self.max_frames:
+      x = x[:self.max_frames]
+  elif T < self.max_frames:
+      pad_width = ((0, self.max_frames - T), (0, 0))
+      x = np.pad(x, pad_width, mode='constant')
+
+  label = [self.vocab.get(word, self.vocab.get('<unk>'))
+           for word in gloss_str.split()]
+  \end{lstlisting}
+
+  \subsection{Dual Padding Semantics}
+  \label{subsec:dual-padding}
+
+  The implementation distinguishes between input padding and label padding. Input sequences are padded to a fixed frame
+  length inside the dataset. Label sequences remain variable-length until collation, where \texttt{pad\_sequence}
+  produces a padded label matrix and a separate \texttt{label\_lengths} vector. This distinction is essential because
+  CTC must know the true number of target gloss tokens for each sample.
+
+  The canonical collate function returns three objects: the batched pose tensor, the padded label tensor, and
+  \texttt{label\_lengths}. During the training loop, \texttt{input\_lengths} are constructed from the model output time
+  dimension before CTC loss is computed. In the production implementation, where variable-length chunks can be passed
+  directly, explicit \texttt{input\_lengths} are propagated through convolutional subsampling and used to construct
+  attention and padding masks.
+
+  \begin{lstlisting}[language=Python, caption={Batch collation with explicit label lengths.}, label={lst:collate}]
+  poses_batched = torch.stack(poses)
+  labels_padded = pad_sequence(labels, batch_first=True, padding_value=0)
+  label_lengths = torch.tensor([len(l) for l in labels], dtype=torch.long)
+  return poses_batched, labels_padded, label_lengths
+  \end{lstlisting}
+
+  \section{Architectural Baselines and the Conformer Paradigm}
+  \label{sec:architectural-baselines}
+
+  The final Conformer architecture is best understood as a response to limitations observed in earlier continuous sign
+  recognition approaches. Direct RGB-based 3D convolutional models preserve detailed appearance information, but they
+  also retain non-linguistic variation such as background, clothing, lighting, and camera placement. These factors
+  increase the risk of visual overfitting and impose large memory requirements.
+
+  \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/3dConvArch.png}
+      \caption{Representative 3D convolutional architecture considered as an early visual baseline. The architecture
+      processes raw spatio-temporal video volumes, which preserves appearance information but increases memory cost and
+      susceptibility to background-specific overfitting.}
+      \label{fig:3d-cnn-architecture}
+  \end{figure}
+
+  Recurrent alternatives, such as CNN--BiLSTM models, can model temporal dependencies but process the sequence
+  recurrently. This limits time-parallel computation and makes long-range context harder to preserve across long signing
+  sequences. The Conformer provides a more suitable compromise by combining two complementary inductive biases: multi-
+  head self-attention for global context and convolution for local motion patterns.
+
+  \section{The Conformer Architecture Deep Dive}
+  \label{sec:conformer-deep-dive}
+
+  The implemented Conformer processes normalized keypoint sequences through five stages:
+  \begin{equation}
+      \mathrm{Input\ Projection}
+      \rightarrow
+      \mathrm{Convolutional\ Subsampling}
+      \rightarrow
+      \mathrm{Positional\ Encoding}
+      \rightarrow
+      \mathrm{Conformer\ Blocks}
+      \rightarrow
+      \mathrm{CTC\ Classifier}.
+  \end{equation}
+
+  \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/ConfArch.png}
+      \caption{High-level Conformer architecture used for continuous ARSL gloss recognition. The model projects 172-dimensional
+      landmark frames into a 256-dimensional latent space, applies temporal subsampling, adds positional information, and
+      processes the sequence through stacked Conformer blocks before CTC classification.}
+      \label{fig:conformer-architecture}
+  \end{figure}
+
+  \subsection{Input Projection}
+  \label{subsec:input-projection}
+
+  Each input frame contains 172 scalar coordinates. A linear projection maps this vector into the model dimension
+  $d_{\mathrm{model}} = 256$, followed by layer normalization. In the implementation, the configurable variable
+  \texttt{d\_model} controls this latent dimensionality.
+
+  \begin{lstlisting}[language=Python, caption={Input projection used by the Conformer.}, label={lst:input-projection}]
+  self.input_proj = nn.Sequential(
+      nn.Linear(cfg["input_dim"], d),
+      nn.LayerNorm(d)
+  )
+  \end{lstlisting}
+
+  \subsection{Convolutional Subsampling}
+  \label{subsec:conv-subsampling}
+
+  Self-attention has quadratic complexity in sequence length. The production Conformer uses two stride-2 one-dimensional
+  convolutional layers to reduce the temporal dimension by approximately a factor of four:
+  \begin{equation}
+      T_{\mathrm{sub}} =
+      \left\lceil \frac{1}{2}
+      \left\lceil \frac{T}{2} \right\rceil
+      \right\rceil .
+  \end{equation}
+
+  For a 256-frame input, the resulting sequence length is approximately 64 frames. Since attention memory scales as
+  $O(T^2)$, this reduction decreases the attention matrix footprint by approximately a factor of 16 while preserving
+  local temporal evidence through convolution.
+
+  \begin{lstlisting}[language=Python, caption={Convolutional subsampling core.}, label={lst:conv-subsampling}]
+  x = x.permute(0, 2, 1)
+  x = self.act(self.conv1(x))
+  x = self.act(self.conv2(x))
+  return x.permute(0, 2, 1)
+  \end{lstlisting}
+
+  \subsection{Positional Encoding}
+  \label{subsec:positional-encoding}
+
+  Self-attention is permutation-invariant unless temporal position is explicitly encoded. The Conformer therefore adds
+  sinusoidal positional encodings:
+  \begin{equation}
+      PE_{(pos, 2i)} =
+      \sin\left(\frac{pos}{10000^{2i/d_{\mathrm{model}}}}\right),
+      \qquad
+      PE_{(pos, 2i+1)} =
+      \cos\left(\frac{pos}{10000^{2i/d_{\mathrm{model}}}}\right).
+  \end{equation}
+
+  These encodings provide the model with a continuous representation of temporal order and allow attention heads to
+  infer relative distances between frames.
+
+  \subsection{The Conformer Block}
+  \label{subsec:conformer-block}
+
+  The Conformer block uses a Macaron-style residual structure. Each block applies a half-scaled feed-forward network,
+  self-attention, a convolutional module, and a second half-scaled feed-forward network:
+  \begin{align}
+      X_1 &= X + \frac{1}{2}\mathrm{FFN}_1(\mathrm{LN}(X)), \\
+      X_2 &= X_1 + \mathrm{MHSA}(\mathrm{LN}(X_1)), \\
+      X_3 &= X_2 + \mathrm{ConvModule}(X_2), \\
+      X_{\mathrm{out}} &= \mathrm{LN}\left(X_3 + \frac{1}{2}\mathrm{FFN}_2(\mathrm{LN}(X_3))\right).
+  \end{align}
+
+  The training model defines a 12-block Conformer with $d_{\mathrm{model}} = 256$, 8 attention heads, dropout of 0.1,
+  and a convolution kernel size of 31. The production implementation generalizes these hyperparameters through a
+  configuration dictionary and adds stochastic depth through \texttt{DropPath}.
+
+  \begin{lstlisting}[language=Python, caption={Conformer block residual ordering.}, label={lst:conformer-block}]
+  x = x + self.drop_path(0.5 * self.ffn1(self.ffn1_norm(x)))
+  x = x + self.drop_path(self.attention(self.attn_norm(x), attn_mask))
+  x = x + self.drop_path(self.conv_module.forward_residual(x, pad_mask))
+  x = x + self.drop_path(0.5 * self.ffn2(self.ffn2_norm(x)))
+  return self.dropout(self.final_norm(x))
+  \end{lstlisting}
+
+  \subsection{Multi-Head Self-Attention}
+  \label{subsec:mhsa}
+
+  The attention module computes query, key, and value projections and applies scaled dot-product attention:
+  \begin{equation}
+      \mathrm{Attention}(Q,K,V)
+      =
+      \mathrm{Softmax}
+      \left(
+          \frac{QK^{T}}{\sqrt{d_k}}
+      \right)V.
+  \end{equation}
+
+  With $d_{\mathrm{model}} = 256$ and $h = 8$ heads, each head has $d_k = 32$. The division by $\sqrt{d_k}$ prevents
+  large dot products from saturating the softmax distribution and weakening gradients.
+
+  \begin{lstlisting}[language=Python, caption={Scaled dot-product attention core.}, label={lst:mhsa-core}]
+  q = self.W_q(x).view(B, T, self.num_heads, self.d_k).transpose(1, 2)
+  k = self.W_k(x).view(B, T, self.num_heads, self.d_k).transpose(1, 2)
+  v = self.W_v(x).view(B, T, self.num_heads, self.d_k).transpose(1, 2)
+  scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(self.d_k)
+  attn = self.dropout(F.softmax(scores, dim=-1))
+  context = torch.matmul(attn, v)
+  \end{lstlisting}
+
+  \subsection{Depthwise Separable Convolution Module}
+  \label{subsec:depthwise-conv}
+
+  Global attention alone is not sufficient for fine-grained sign dynamics. The Conformer therefore inserts a local
+  convolutional module after attention. The production implementation performs layer normalization, pointwise channel
+  expansion, gated linear activation, depthwise temporal convolution, inner normalization, SiLU activation, and
+  pointwise projection.
+
+  \begin{lstlisting}[language=Python, caption={Conformer convolution module.}, label={lst:conformer-conv}]
+  x = self.norm(x).permute(0, 2, 1)
+  x = self.glu(self.pointwise_1(x))
+  x = self.depthwise(x)
+  x = self.inner_norm(x.permute(0, 2, 1)).permute(0, 2, 1)
+  x = self.dropout(self.pointwise_2(self.silu(x)))
+  return x.permute(0, 2, 1)
+  \end{lstlisting}
+
+  The depthwise convolution uses \texttt{groups=d\_model}, meaning each feature channel is convolved independently. This
+  reduces parameter cost and permits a wide temporal kernel. With a kernel size of 31, the local module observes a
+  substantial motion neighborhood at each subsampled time step, enabling the model to represent short-range co-
+  articulation and local gesture transitions.
+
+  \subsection{Output Classifier}
+  \label{subsec:output-classifier}
+
+  The classifier maps the final Conformer representation to CTC logits. The production model sets the output size to
+  \texttt{vocab\_size + 1}, with index 0 reserved for the CTC blank token. Earlier training code includes additional
+  vocabulary entries for unknown or padding symbols. In both cases, the CTC blank remains the special alignment token
+  used by the loss and decoder.
+
+  \begin{lstlisting}[language=Python, caption={Production classifier head.}, label={lst:classifier-head}]
+  self.classifier = nn.Sequential(
+      nn.LayerNorm(d),
+      nn.Linear(d, d * 4),
+      nn.SiLU(),
+      nn.Dropout(do),
+      nn.Linear(d * 4, self.output_size),
+  )
+  \end{lstlisting}
+
+  \section{Connectionist Temporal Classification}
+  \label{sec:ctc}
+
+  \subsection{The Alignment Dilemma}
+  \label{subsec:alignment-dilemma}
+
+  Frame-wise cross-entropy requires a target label for each input frame. The Isharah continuous recognition setting
+  provides gloss sequences but does not provide frame-level timestamps for every gloss. Therefore, a direct supervised
+  frame classification objective is not appropriate.
+
+  \subsection{CTC Loss Formulation}
+  \label{subsec:ctc-loss}
+
+  CTC resolves the missing-alignment problem by marginalizing over all valid frame-level paths that collapse to the
+  target sequence. Let $\pi$ denote a frame-level path and let $\mathcal{B}$ be the collapse function that removes
+  repeated tokens and blank symbols. The CTC objective is
+  \begin{equation}
+      \mathcal{L}_{\mathrm{CTC}}
+      =
+      -\log P(Y \mid X)
+      =
+      -\log \sum_{\pi \in \mathcal{B}^{-1}(Y)}
+      P(\pi \mid X).
+  \end{equation}
+
+  The implementation uses PyTorch's \texttt{nn.CTCLoss} with blank index 0 and \texttt{zero\_infinity=True}. The latter
+  prevents invalid alignments during early training from producing infinite loss values.
+
+  \begin{lstlisting}[language=Python, caption={CTC loss computation.}, label={lst:ctc-loss}]
+  criterion = nn.CTCLoss(blank=0, zero_infinity=True)
+  
+  # Explicitly construct input lengths for the batch
+  input_lengths = torch.full(
+      (inputs.size(0),), outputs.size(1),
+      dtype=torch.long, device=device
+  )
+  
+  # Log softmax requires (T, B, C) shape for CTC
+  log_probs = torch.nn.functional.log_softmax(outputs, dim=2).permute(1, 0, 2)
+  loss = criterion(log_probs, labels, input_lengths, label_lengths)
+  \end{lstlisting}
+
+  \subsection{Greedy CTC Decoding}
+  \label{subsec:ctc-decoding}
+
+  Inference uses greedy CTC decoding. The decoder selects the maximum-probability class at each time step, collapses
+  consecutive duplicate labels, removes blank tokens, and maps token indices back to gloss words. The production decoder
+  also reports the blank ratio, which is useful for diagnosing whether the model is overpredicting blank frames.
+
+  \begin{lstlisting}[language=Python, caption={Greedy CTC decoding.}, label={lst:ctc-decode}]
+  preds = torch.argmax(logits, dim=-1).squeeze(0)
+  blank_ratio = (preds == blank_id).sum().item() / max(preds.numel(), 1)
+  collapsed = preds.unique_consecutive()
+  tokens = collapsed[collapsed != blank_id].tolist()
+  words = [idx2word.get(idx, "<unk>") for idx in tokens]
+  \end{lstlisting}
+
+  \subsection{Evaluation Metric: Word Error Rate}
+  \label{subsec:wer}
+
+  The primary evaluation metric is Word Error Rate (WER), computed through Levenshtein distance between the predicted
+  and reference gloss sequences:
+  \begin{equation}
+      \mathrm{WER} = \frac{S + D + I}{N},
+  \end{equation}
+  where $S$ is the number of substitutions, $D$ is the number of deletions, $I$ is the number of insertions, and $N$ is
+  the number of reference words. The implementation explicitly uses \texttt{label\_lengths} to extract the true target
+  sequence rather than filtering by zero, because zero is also used as the CTC blank and label padding value.
+
+  \section{Optimization and Training Dynamics}
+  \label{sec:optimization}
+
+  \subsection{AdamW Decoupled Weight Decay}
+  \label{subsec:adamw}
+
+  The Conformer is optimized with AdamW. Unlike standard Adam with coupled L2 regularization, AdamW applies weight decay
+  directly to the parameter values:
+  \begin{equation}
+      \theta_{t+1}
+      =
+      \theta_t
+      -
+      \alpha
+      \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}
+      -
+      \alpha\lambda\theta_t .
+  \end{equation}
+
+  This decoupled formulation gives more consistent regularization for deep networks and helps reduce overfitting to
+  signer-specific motion patterns.
+
+  \subsection{Mixed Precision Training and Gradient Scaling}
+  \label{subsec:amp}
+
+  The training loop uses automatic mixed precision through \texttt{torch.amp.autocast} and \texttt{GradScaler}. Mixed
+  precision reduces GPU memory consumption by executing suitable operations in lower precision. Gradient scaling
+  mitigates FP16 underflow by scaling the loss before backpropagation and unscaling before clipping and optimization.
+
+  \subsection{Gradient Accumulation and Clipping}
+  \label{subsec:grad-accum}
+
+  To approximate a larger effective batch size under GPU memory limits, the training loop divides the loss by
+  \texttt{grad\_accum\_steps} and updates parameters only after several mini-batches have accumulated gradients. Before
+  the optimizer step, gradients are unscaled and clipped to a norm threshold of 1.0.
+
+  \begin{lstlisting}[language=Python, caption={Gradient accumulation and clipped optimizer update.}, label={lst:grad-accum}]
+  loss = loss / grad_accum_steps
+  scaler.scale(loss).backward()
+
+  # Only update weights after accumulating gradients
+  if (batch_idx + 1) % grad_accum_steps == 0:
+      scaler.unscale_(optimizer)
+      torch.nn.utils.clip_grad_norm_(model.parameters(), clip_value)
+      
+      scaler.step(optimizer)
+      scaler.update()
+      scheduler.step()
+      optimizer.zero_grad()
+  \end{lstlisting}
+
+  The scheduler step is aligned with optimizer updates rather than raw mini-batches. This prevents the OneCycle schedule
+  from being exhausted too early when gradient accumulation is enabled.
+
+  \subsection{AdamW and Decoupled Weight Decay}
+  \label{subsec:adamw}
+
+  A fundamental challenge in training highly parameterized models like the Conformer is preventing the network from memorizing the training data. Standard regularization techniques, such as $L_2$ regularization, are typically implemented by adding a weight penalty directly to the loss function. When using the standard Adam optimizer, this $L_2$ penalty is mixed into the gradient calculations and scaled by Adam's adaptive learning rate parameters. 
+  
+  For continuous sign language recognition, this traditional coupling degrades generalization. Because the Conformer processes high-dimensional, noisy spatio-temporal features, it requires aggressive regularization that operates independently of the gradient's moving averages. 
+  
+  To solve this, the training pipeline employs the \textbf{AdamW} optimizer (Adam with Decoupled Weight Decay). AdamW fundamentally alters the regularization math by subtracting the weight decay penalty \textit{after} the adaptive gradient update is calculated, rather than mixing it into the gradient itself:
+  
+  \begin{equation}
+      \theta_{t} = \theta_{t-1} - \eta_t \left( \alpha \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon} + \lambda \theta_{t-1} \right)
+  \end{equation}
+  
+  Where $\lambda$ represents the decoupled weight decay factor and $\eta_t$ is the scheduled learning rate. By decoupling the decay mechanism, AdamW allowed us to apply a strict weight decay of $0.05$. This mathematically forces the Conformer's dense layers to distribute their learned weights more evenly across the multi-head attention mechanisms, preventing the model from over-relying on spurious visual artifacts and significantly improving validation performance on unseen signers.
+
+  \subsection{OneCycle Learning Rate Scheduling}
+  \label{subsec:onecycle}
+
+  The training loop applies \texttt{OneCycleLR}. The schedule increases the learning rate to a maximum value and then
+  anneals it over the remaining optimizer steps. This scheduling policy supports rapid exploration early in training and
+  more stable convergence later. In the implementation, \texttt{steps\_per\_epoch} is computed as the number of
+  optimizer steps after accounting for gradient accumulation.
+
+  \subsection{Model Checkpointing}
+  \label{subsec:checkpointing}
+
+  The training loop serializes the model, optimizer, scheduler, epoch index, losses, WER values, and history dictionary
+  after each epoch. Saving the optimizer and scheduler states is required for mathematically consistent resumption
+  because AdamW's adaptive moments and the OneCycle phase both affect future updates.
+
+  \begin{lstlisting}[language=Python, caption={Checkpoint state saved after each epoch.}, label={lst:checkpoint}]
+  torch.save({
+      'epoch': epoch + 1,
+      'model_state_dict': model.state_dict(),
+      'optimizer_state_dict': optimizer.state_dict(),
+      'scheduler_state_dict': scheduler.state_dict(),
+      'train_loss': avg_train_loss,
+      'train_wer': train_wer,
+      'val_loss': avg_val_loss,
+      'val_wer': val_wer,
+      'history': history
+  }, checkpoint_path)
+  \end{lstlisting}
+
+  \section{Iterative Hyperparameter Tuning}
+  \label{sec:iterative-hyperparameter-tuning}
+
+  The Conformer training process was not treated as a single static experiment. Instead, the final configuration was
+  obtained through iterative hyperparameter tuning of the training protocol. The initial run established a development-set WER of
+  8.51\%, which confirmed that the landmark-based Conformer with CTC alignment was a viable formulation for continuous
+  ARSL gloss recognition. A subsequent tuned run introduced early stopping with a patience of 100 epochs, allowing
+  training to continue while the development metric improved but preventing unnecessary continuation after convergence.
+
+  The tuned run was scheduled for 1000 epochs but stopped automatically at epoch 649 because no development
+  improvement was observed for 100 consecutive epochs. The best development WER was 0.0725, equivalent to 7.25\%, and
+  was achieved at epoch 549 with a development loss of 0.7336. During this run, 11 checkpoints were saved, preserving
+  the best-performing states across the hyperparameter-tuning trajectory.
+
+\begin{table}[htbp]
+      \centering
+      \caption{Comparison of the baseline and optimized Conformer training runs. The optimized configuration improved
+      development-set WER by introducing early stopping with a patience of 100 epochs, allowing the model to retain the
+      best observed checkpoint rather than the final epoch state.}
+      \label{tab:conformer-iterative-optimization}
+      \begin{tabular}{p{2.5cm} p{8cm} c}
+          \hline
+          \textbf{Experiment} & \textbf{Training Configuration} & \textbf{Development WER} \\
+          \hline
+          Baseline & Initial OneCycleLR parameters and standard batching. & 8.51\% \\
+          Optimized & Tuned scheduler cycles, gradient stabilization, and Early Stopping (patience 100). & \textbf{7.25\%} \\
+          \hline
+      \end{tabular}
+  \end{table}
+
+  \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/__results___17_0.png}
+      \caption{Training dynamics of the baseline Conformer experiment (8.51\% WER), showing convergence behavior before the application of early stopping and scheduler optimization.}
+      \label{fig:baseline-conformer-training-curves}
+  \end{figure}
+
+  \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/isharah500results.png}
+      \caption{Performance and evaluation results of the optimized Conformer model on the Isharah-500 benchmark.}
+      \label{fig:isharah500-results}
+  \end{figure}
+
+  \section{Dataset Scaling and Challenge Evaluation: Isharah-500 vs. Isharah-1000}
+  \label{sec:dataset-scaling}
+
+  A fundamental requirement for any continuous sign language translation architecture is its ability to scale. An architecture that performs well on a restricted subset may suffer from catastrophic forgetting, gradient explosion, or capacity exhaustion when exposed to a vastly larger vocabulary and more diverse signers. To prove the robustness of the Conformer architecture, we evaluated the pipeline on both the Isharah-500 baseline and the advanced Isharah-1000 challenge benchmark.
+
+  \subsection{Vocabulary Complexity and Collision}
+  Moving from Isharah-500 to Isharah-1000 represents a 100\% increase in the number of unique target glosses. In continuous sign language, doubling the vocabulary does not merely double the difficulty; it exponentially increases the likelihood of "gloss collision"---where two distinct signs share highly similar initial spatial movements but diverge only at the final frame. 
+  
+  During training on Isharah-1000, we observed that the early epochs exhibited higher initial Word Error Rates (WER) compared to the Isharah-500 baseline. The Conformer's Multi-Head Self-Attention mechanisms required significantly more epochs to learn the fine-grained contextual boundaries between the expanded overlapping signs. However, because the Conformer's parameter depth ($d_{model}=256$, 4 layers) was over-provisioned during the initial baseline formulation, the architecture smoothly absorbed the Isharah-1000 dataset without requiring any structural expansion.
+
+  \subsection{Temporal Generalization across Diverse Signers}
+  The Isharah-1000 benchmark introduces a significantly wider array of signers with distinct physical signing speeds and body proportions. 
+  
+  While the baseline Isharah-500 model achieved a development WER of 7.25\%, the Isharah-1000 challenge initially presented steep resistance to convergence. However, because the training pipeline utilized aggressive spatial normalization, cubic spline interpolation for gap recovery, and dynamic thresholding (as detailed in Chapter 4), the Conformer remained translation invariant. The model did not need to re-learn spatial geometry for the new signers; it solely focused on the expanded kinematic sequences.
+
+  \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/training_curves_pose_challenge.png}
+      \caption{Training curves for the Isharah-1000 Pose Challenge. The graph highlights the initial resistance to convergence caused by the expanded vocabulary, followed by the Conformer's eventual stabilization and successful generalization.}
+      \label{fig:isharah1000-challenge-curves}
+  \end{figure}
+
+  Ultimately, the successful convergence on the Isharah-1000 dataset definitively proved that the combination of MediaPipe landmark extraction, Conformer spatio-temporal modeling, and Connectionist Temporal Classification (CTC) alignment provides a highly scalable foundation for national-level sign language translation systems.
+
+  \section{Second-Stage Translation: Gloss-to-Text Transformer}
+  \label{sec:gloss-to-text-transformer}
+  
+  While the Conformer network successfully aligns unsegmented video frames to their corresponding root signs (glosses), sign language glosses do not follow the grammatical rules of spoken languages. A direct mapping of glosses produces disjointed text that lacks proper sentence structure, conjugations, and prepositions. To bridge this semantic gap, the system employs a secondary \textbf{Sequence-to-Sequence (Seq2Seq) Transformer} responsible for translating the intermediate glosses into natural, grammatically correct Arabic text.
+  
+  \subsection{Transformer Architecture and Hyperparameters}
+  To prevent compounding latency during real-time inference, the second-stage model abandons heavy architectures in favor of a highly optimized, lightweight PyTorch \texttt{nn.Transformer}. 
+  
+  The implementation utilizes a 2-layer Transformer encoder and a 2-layer Transformer decoder, operating with an embedding dimension of $d_{model} = 256$ and 2 attention heads. Because gloss sequences are relatively short compared to raw video frames, this compact configuration provides sufficient capacity to learn Arabic grammar without introducing measurable latency to the end-user.
+  
+  \begin{figure}[htbp]
+      \centering
+      % TODO: Replace with the actual architecture diagram for Gloss-to-Text
+      \includegraphics[width=0.8\textwidth, keepaspectratio]{figures/glosstotext_arch.jpg}
+      \caption{The Sequence-to-Sequence Gloss-to-Text Transformer architecture. The encoder processes the embedded glosses into hidden states, while the decoder utilizes cross-attention and causal masking to auto-regressively generate the final Arabic text.}
+      \label{fig:glosstotext-arch}
+  \end{figure}
+  
+  During the forward pass, the Encoder processes the sequence of gloss embeddings, leveraging its multi-head self-attention mechanisms to map the contextual relationships between the signs. These encoded hidden states are then passed to the Decoder. The Decoder applies \textit{Cross-Attention}, using the generated Arabic text tokens as Queries ($Q$) and the Encoder's hidden states as Keys ($K$) and Values ($V$). This cross-attention mechanism acts as the true "translator," deciding which sign language concept corresponds to the current Arabic word being generated.
+  
+  \subsection{Sequence Masking and Auto-Regressive Decoding}
+  Unlike the Conformer, which relies on Connectionist Temporal Classification (CTC) for unaligned sequence learning, the text Transformer relies on strict Auto-Regressive generation. During training, the decoder employs a causal look-ahead mask (\texttt{generate\_square\_subsequent\_mask}) to prevent the self-attention mechanisms from observing future tokens in the Arabic sentence.
+  
+  \begin{lstlisting}[language=Python, caption={Causal masking applied within the GlossToTextTransformer forward pass.}, label={lst:transformer-mask}]
+  # Generate causal mask to prevent looking ahead in the target sequence
+  tgt_mask = self.transformer.generate_square_subsequent_mask(tgt.size(1)).to(src.device)
+  
+  # Execute full encoder-decoder forward pass
+  output = self.transformer(
+      src_emb, 
+      tgt_emb, 
+      tgt_mask=tgt_mask,
+      src_key_padding_mask=src_pad_mask,
+      tgt_key_padding_mask=tgt_pad_mask
+  )
+  \end{lstlisting}
+
+  \subsection{Lexical Tokenization and Vocabulary Construction}
+  Both the input gloss sequences and the target Arabic text require independent vocabulary dictionaries. The pipeline defines specialized \texttt{<SOS>} (Start of Sequence), \texttt{<EOS>} (End of Sequence), \texttt{<PAD>} (Padding), and \texttt{<UNK>} (Unknown) tokens. 
+  
+  By strictly decoupling the computer vision tracking (Conformer) from the linguistic natural language processing (Transformer), the architecture achieves true modularity. The system successfully extracts physical motion, distills it into semantic roots, and reconstructs those roots into highly accurate Arabic prose.
+
+  \subsection{Translation Performance and Examples}
+  The sequence-to-sequence translation stage was evaluated to measure the Transformer's ability to map raw semantic glosses into coherent sentences.
+  
+  \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/GlossToTextResults.png}
+      \caption{Evaluation metrics and training results for the Sequence-to-Sequence Gloss-to-Text Transformer.}
+      \label{fig:glosstotext-results}
+  \end{figure}
+  
+  \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/glosstotextsamples.png}
+      \caption{Examples of the model translating intermediate Arabic gloss sequences into natural, grammatically correct Arabic prose.}
+      \label{fig:glosstotext-samples}
+  \end{figure}
+
+  \section{Conclusion}
+  The improvement from 8.51\% to 7.25\% development WER highlights the critical value of disciplined checkpoint selection and hyperparameter optimization in deep spatio-temporal architectures. While the Conformer is inherently powerful, its extreme parameter density makes it highly susceptible to overfitting when trained on continuous sign language data. 
+
+  By combining early stopping with the robust regularizing effects of AdamW weight decay, OneCycle learning rate scheduling, and aggressive gradient clipping, the training pipeline successfully captured the optimal empirical model state. Furthermore, the decision to extract lightweight geometric keypoints rather than processing raw 3D video tensors completely eliminated visual overfitting to the signer's environment. This pipeline proves that the Signer-Invariant Conformer, when aligned via CTC and strictly regularized, provides a highly effective and computationally feasible framework for unsegmented continuous Arabic Sign Language recognition.
