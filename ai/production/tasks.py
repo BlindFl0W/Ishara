@@ -119,6 +119,7 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
 
         # Conformer → gloss string + blank ratio
         source_lang = str(sourceLanguageCode).strip().upper()
+        text_lang = "ar"
         if source_lang == "ARSL":
             # Conformer → gloss string + blank ratio
             gloss_string, blank_ratio = run_inference_on_chunk(conformer_features, _model, _idx2word)
@@ -129,21 +130,23 @@ def process_translation(self, translationId, videoObjectKey, sourceLanguageCode,
             logger.info(f"Gloss-to-text result: '{source_text}'")
 
             glosses = gloss_string.split() if gloss_string else []
+            text_lang = "ar"
         elif source_lang == "ASL":
             if _signbart_model is None:
                 _fail(translationId, "ASL model (SignBart) is not loaded on this worker.")
             source_text = run_signbart_inference(signbart_keypoints, _signbart_model, _signbart_idx2gloss)
             logger.info(f"SignBart result: '{source_text}'")
             glosses = [source_text] if source_text else []
+            text_lang = "en"
         else:
             _fail(translationId, f"Unsupported source language code: {sourceLanguageCode}")
 
 
         post_stage(translationId, "TRANSLATING")
         try:
-            translated_text = translate_text(source_text, targetLanguageCode)
+            translated_text = translate_text(source_text, targetLanguageCode, text_lang)
         except Exception as exc:
-            logger.warning("Translation to %s failed for id=%s: %s — falling back to Arabic",
+            logger.warning("Translation to %s failed for id=%s: %s — falling back to original",
                            targetLanguageCode, translationId, exc)
             translated_text = source_text
 

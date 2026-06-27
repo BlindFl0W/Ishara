@@ -232,7 +232,21 @@
   color: #94a3b8;
 }
 
-/* --- Card Body --- */
+/* --- Card Body & Animations --- */
+.card-expand-wrapper {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.card-expand-wrapper--open {
+  grid-template-rows: 1fr;
+}
+
+.card-expand-inner {
+  overflow: hidden;
+}
+
 .card-body {
   padding: 0 20px 20px;
   display: flex;
