@@ -30,18 +30,8 @@ CONFIG = Config.from_env()
 TRANSCRIBER = build_transcriber(CONFIG)
 
 
-def _prewarm(_proc) -> None:
-    """Load ASR models into memory before the first job runs in this subprocess.
-
-    Files are already on disk (provisioned at startup); this only does torch.load.
-    No-op in mock mode.
-    """
-    _warm(TRANSCRIBER, "en")    # loads faster-whisper (files already on disk from startup)
-    _warm(TRANSCRIBER, "EGY")   # loads NeMo (files already on disk from startup)
-
-
 def _warm(transcriber: Transcriber, language: str) -> None:
-    """Best-effort background model preload; the lazy path still covers first use on failure."""
+    """Best-effort background model load; called from a thread so the event loop never blocks."""
     try:
         transcriber.warmup(language)
     except Exception:  # noqa: BLE001 - warmup must never break captioning
@@ -249,7 +239,10 @@ if __name__ == "__main__":
     cli.run_app(
         WorkerOptions(
             entrypoint_fnc=entrypoint,
-            prewarm_fnc=_prewarm,
+            # No prewarm_fnc: both Whisper and NeMo are too heavy to load within the
+            # LiveKit prewarm timeout. Models load lazily on first use inside
+            # _caption_track via asyncio.to_thread(_warm, ...) — no event-loop block,
+            # no timeout, just a cold-start delay on the very first chunk per language.
             agent_name="caption-agent",
             # NOTE: hidden=False. A hidden participant's published transcriptions are not
             # delivered to other participants (hidden makes it invisible to the SFU's relay to
