@@ -3,7 +3,7 @@
 # Default build is the lean mock image (no torch). To bake in the real model deps AND
 # the checkpoints, build with `--build-arg INSTALL_MODELS=true` and run with
 # SIGN_BACKEND=model.
-FROM python:3.12-slim
+FROM python:3.10-slim
 
 WORKDIR /app
 
