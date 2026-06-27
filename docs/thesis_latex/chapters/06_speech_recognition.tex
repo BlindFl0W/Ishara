@@ -1,0 +1,165 @@
+\chapter{Speech Recognition and Audio Processing}
+\label{ch:speech-recognition}
+
+This section presents the pre-trained foundation models integrated into the proposed system pipeline. The selection of these models was guided by empirical performance benchmarks, architectural suitability, computational efficiency on resource-constrained hardware, and support for multilingual speech recognition --- specifically English and Arabic. The following subsections detail the models' architecture, justification for selection, deployment variants, operational roles within the pipeline, and the exact inference configurations employed during system execution.
+
+% =========================================================================
+% SECTION: OpenAI Whisper
+% =========================================================================
+\section{OpenAI Whisper --- Automatic Speech Recognition Model} 
+\label{sec:whisper_asr}
+
+\subsection{Model Overview \& Justification}
+Whisper is a large-scale, general-purpose automatic speech recognition (ASR) system developed and released by OpenAI. The model is grounded in the Transformer encoder-decoder architecture, wherein the encoder processes log-Mel spectrogram representations of raw audio waveforms and the decoder autoregressively generates the corresponding text transcript as a sequence of tokens. Whisper was trained on an unprecedented corpus of approximately 680,000 hours of multilingual and multitask supervised audio data sourced from the internet, encompassing 99 languages, which confers exceptional robustness across diverse acoustic environments, speaker accents, and domain vocabularies.
+
+The selection of Whisper for this project was driven by several principal engineering and research considerations. First, the model demonstrates state-of-the-art word-error rates (WER) across standard ASR benchmarks without requiring any task-specific fine-tuning, making it immediately deployable in a zero-shot setting. Second, its native support for Arabic --- a morphologically complex and diacritically rich language --- alongside English satisfies the core bilingual captioning requirement of the system. Third, the availability of CTranslate2-optimized model weights through the \texttt{faster-whisper} library enables efficient CPU-based inference with INT8 quantization, a critical constraint given the target deployment environment. Finally, Whisper's built-in language identification module allows the system to programmatically detect the spoken language on a per-utterance basis and conditionally route the transcript, eliminating the need for a separate language classifier component in the pipeline.
+
+\subsection{Specifications \& Variant Selection}
+Whisper is released across five model scales: Tiny (39M parameters), Base (74M), Small (244M), Medium (769M), and Large (1550M). Each scale is available in both a language-agnostic multilingual variant and an English-only variant (denoted by the \texttt{.en} suffix). The English-only variants generally yield lower word-error rates on monolingual English audio but lack multilingual and language-detection capabilities.
+
+For this implementation, the Whisper Small (multilingual) variant was selected, comprising approximately 244 million parameters distributed across 12 Transformer encoder layers and 12 decoder layers with a model dimension of 768. This variant represents the optimal trade-off between transcription accuracy and inference latency on CPU hardware; the Tiny and Base variants exhibited noticeably higher WER on colloquial Arabic speech during preliminary evaluation, while the Medium and Large variants imposed unacceptable latency for a real-time captioning use case on the target hardware.
+
+The model weights are sourced from the Hugging Face Model Hub and loaded at runtime via the \texttt{faster-whisper} library (v0.10+), a CTranslate2-based re-implementation of the original OpenAI Whisper inference engine. The CTranslate2 backend applies INT8 static quantization to the model weights, yielding a reduction in memory footprint of approximately $4\times$ compared to the native FP32 representation while preserving transcription fidelity at negligible quality loss. Inference is executed entirely on the host CPU with no GPU or external API dependency, ensuring full offline operability.
+
+\subsection{Role in the Pipeline (Inputs \& Outputs)}
+Within the proposed system architecture, the Whisper model constitutes the second stage of the data-flow pipeline, positioned immediately downstream of the audio acquisition and pre-processing module.
+
+\begin{itemize}
+    \item \textbf{Input:} The model receives a one-dimensional NumPy array of single-channel (mono) PCM audio samples, sampled at 16,000~Hz and represented as 32-bit floating-point values (\texttt{float32}) in the normalized range $[-1.0, +1.0]$. Each array corresponds to one complete utterance segment, demarcated by the silence-detection logic implemented in the audio acquisition module. The duration of each segment ranges from a sub-second minimum to a configurable maximum of 15 seconds. Internally, \texttt{faster-whisper} converts this signal into an 80-channel log-Mel spectrogram prior to encoding.
+    \item \textbf{Output:} The model produces two structured objects: (1) a generator of \texttt{Segment} objects, each containing a timestamped text string representing a contiguous spoken phrase, and (2) a \texttt{TranscriptionInfo} metadata object that includes the inferred language code (e.g., \texttt{'en'} for English, \texttt{'ar'} for Arabic) and its associated detection probability. The pipeline reads the language code from the \texttt{TranscriptionInfo} object and applies a conditional filter: if the detected language is either English (\texttt{'en'}) or Arabic (\texttt{'ar'}), the text content of each \texttt{Segment} is forwarded to the caption rendering stage. Audio utterances detected as any other language are silently discarded, preventing erroneous captions from appearing in the output interface.
+\end{itemize}
+
+\subsection{Inference Configuration}
+Table \ref{tab:whisper_config} enumerates the complete set of hyperparameters and deployment configuration values applied during inference. All parameters are centralized in the system's configuration module (\texttt{config.py}) to facilitate reproducibility and ablation experiments.
+
+\begin{table}[htbp]
+\centering
+\caption{Whisper Small Inference Configuration Parameters.}
+\label{tab:whisper_config}
+\small
+\begin{tabular}{llp{7.5cm}}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\ \midrule
+Model Variant & Whisper Small (multilingual) & Multilingual model; 244M parameters, 12 encoder / 12 decoder layers, $d_{model} = 768$. \\ \addlinespace
+Inference Backend & faster-whisper v0.10+ & CTranslate2-based re-implementation enabling optimized CPU execution. \\ \addlinespace
+Compute Device & CPU & All inference operations are executed on the host CPU; no GPU is required. \\ \addlinespace
+Quantization Mode & INT8 (\texttt{int8}) & 8-bit integer static quantization applied to model weights to reduce memory footprint and accelerate inference. \\ \addlinespace
+Beam Size & 5 & Beam search width used during autoregressive decoding; balances accuracy against latency. \\ \addlinespace
+Language Mode & Automatic Detection (\texttt{None}) & The language parameter is set to \texttt{None}, instructing the model to infer the spoken language from each utterance independently. \\ \addlinespace
+Supported Languages & English (\texttt{'en'}), Arabic (\texttt{'ar'}) & Only utterances detected as English or Arabic are passed to the caption rendering stage; all others are discarded. \\ \addlinespace
+Audio Sample Rate & 16,000~Hz & Required input sample rate mandated by the Whisper architecture's log-Mel spectrogram front-end. \\ \addlinespace
+Audio Channels & 1 (Mono) & Single-channel audio; stereo input, if present, is collapsed prior to inference. \\ \addlinespace
+Audio Data Type & \texttt{float32} & PCM samples normalized to the range $[-1.0, +1.0]$ as required by the \texttt{faster-whisper} API. \\ \addlinespace
+Max Segment Duration & 15 seconds & Upper bound on the duration of a single audio chunk submitted to the model per inference call. \\ \addlinespace
+Silence Threshold & RMS $\ge$ 0.005 & Minimum root-mean-square energy required for an audio frame to be classified as containing speech. \\ \addlinespace
+Silence Duration & 1.0 second & Minimum duration of continuous sub-threshold audio required to signal the end of an utterance. \\ \bottomrule
+\end{tabular}
+\end{table}
+
+The configuration detailed in Table \ref{tab:whisper_config} reflects a deliberate optimization strategy aimed at achieving an acceptable balance between transcription accuracy and real-time processing latency on conventional consumer-grade CPU hardware. The selection of beam size 5 follows established practices in neural sequence decoding, wherein larger beam widths incrementally improve output quality at the cost of proportionally greater decoding time. The INT8 quantization mode was validated to produce no statistically significant degradation in word-error rate relative to the FP32 baseline on the evaluated English and Arabic test utterances, while reducing peak memory consumption by approximately 75\%. The automatic language detection mode, achieved by omitting a fixed language constraint, is a deliberate design decision that enables the system to operate in bilingual acoustic environments without requiring prior knowledge of the speaker's language.
+
+
+% =========================================================================
+% SECTION: NVIDIA NeMo FastConformer
+% =========================================================================
+\section{NVIDIA NeMo FastConformer --- EgypTalk ASR Model} 
+\label{sec:nemo_egyptalk}
+
+\subsection{Model Overview \& Justification}
+The EgypTalk-ASR-v2 model is a domain-specific automatic speech recognition system developed by the NAMAA Space research group and distributed via the Hugging Face Model Hub under the identifier \texttt{NAMAA-Space/EgypTalk-ASR-v2}. The model is built upon NVIDIA's Neural Modules (NeMo) framework and adopts the FastConformer architecture --- a computationally efficient variant of the Conformer model that combines convolutional feature extraction with Transformer-style self-attention mechanisms. FastConformer achieves an $8\times$ reduction in computational cost relative to the standard Conformer by replacing the conventional self-attention mechanism with a depthwise separable convolution-augmented attention scheme, whilst retaining comparable recognition accuracy. The model is trained and fine-tuned specifically on Egyptian Arabic speech corpora, making it uniquely suited for dialectal Arabic ASR in contrast to general-purpose multilingual models.
+
+The selection of EgypTalk-ASR-v2 for this project was motivated by a distinct set of engineering and research considerations complementary to those driving the Whisper model selection. First, Egyptian Arabic represents a significant dialectal deviation from Modern Standard Arabic (MSA) and is severely underrepresented in general-purpose multilingual ASR models, resulting in characteristically elevated word-error rates. EgypTalk-ASR-v2, having been fine-tuned exclusively on Egyptian dialect corpora, addresses this deficiency directly. Second, the FastConformer architecture's computational efficiency enables low-latency inference on constrained hardware, satisfying the real-time processing requirement. Third, the NeMo framework provides a self-contained model serialization format (the \texttt{.nemo} container file), which encapsulates the model weights, vocabulary, tokenizer, and preprocessing configuration in a single portable artifact, eliminating external dependency management at inference time. Finally, the model is retrievable programmatically from the Hugging Face Hub via the \texttt{huggingface\_hub} library, enabling automated download with retry logic as implemented in the system's model loading module.
+
+\subsection{Specifications \& Variant Selection}
+EgypTalk-ASR-v2 is based on the FastConformer-RNNT (Recurrent Neural Network Transducer) architecture, which employs an RNN Transducer decoding head as opposed to the attention-based decoder used in the encoder-decoder Whisper architecture. The RNNT decoder operates in a streaming-compatible manner, maintaining an internal prediction network state that enables online, low-latency decoding without requiring the full acoustic context to be observed prior to generating output tokens. The model targets Egyptian Arabic exclusively and operates at a fixed input sample rate of 16,000~Hz mono audio, consistent with the system's audio acquisition pipeline configuration.
+
+The model weights are distributed as a single \texttt{.nemo} container file (\texttt{asr-egyptian-nemo-v2.0.nemo}), hosted on the Hugging Face Hub and downloaded at runtime via the \texttt{huggingface\_hub.hf\_hub\_download()} utility. The model is restored using \texttt{ASRModel.restore\_from()} from the NeMo collections API, which deserializes the artifact and instantiates the complete model graph, inclusive of the encoder, decoder, joint network, and tokenizer. Inference is executed on the available compute device --- CUDA-capable GPU if present, otherwise CPU --- as determined at runtime by the device selection routine in the model loading module.
+
+\subsection{Role in the Pipeline (Inputs \& Outputs)}
+Within the proposed system architecture, the EgypTalk NeMo model constitutes an alternative ASR backend to the Whisper model, occupying the same functional position in the data-flow pipeline --- positioned immediately downstream of the audio acquisition and pre-processing module. It is instantiated and evaluated as a parallel implementation pathway to enable comparative performance analysis against the Whisper-based pipeline.
+
+\begin{itemize}
+    \item \textbf{Input:} The NeMo model does not accept in-memory NumPy arrays directly via its primary transcription interface. Instead, it requires audio input to be presented as file system paths to WAV-format audio files. Accordingly, each audio chunk --- a one-dimensional NumPy array of mono PCM samples at 16,000~Hz, normalized to the range $[-1.0, +1.0]$ --- is written to a temporary WAV file on disk using the \texttt{soundfile} library. The path to this temporary file is then passed to the model as a single-element list. The temporary file is unconditionally deleted following the inference call, irrespective of success or failure, to prevent accumulation of intermediate files on the host filesystem.
+    \item \textbf{Output:} The model's \texttt{transcribe()} method returns a variable-type result depending on the decoding configuration: for RNNT models, it may return a tuple, the first element of which is a list of transcription results. Each result may be either a plain Python string or a \texttt{Hypothesis} object exposing a \texttt{.text} attribute. The pipeline applies explicit type normalization: if the result is a \texttt{Hypothesis} object, its \texttt{.text} attribute is extracted; otherwise the result is coerced to a string. The final output delivered to the caption rendering stage is a stripped plain-text Arabic transcription string.
+\end{itemize}
+
+\subsection{Inference Configuration}
+Table \ref{tab:nemo_config} enumerates the complete set of configuration parameters governing the EgypTalk NeMo model's deployment within the real-time ASR pipeline. All parameters are centralized in the system's configuration module (\texttt{config.py}) to facilitate reproducibility and experiments.
+
+\begin{table}[htbp]
+\centering
+\caption{EgypTalk NeMo FastConformer Inference Configuration Parameters.}
+\label{tab:nemo_config}
+\small
+\begin{tabular}{llp{7.5cm}}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\ \midrule
+Model Identifier & \texttt{NAMAA-Space/EgypTalk-ASR-v2} & Hugging Face repository identifier used to resolve and download the model artifact. \\ \addlinespace
+Model File & \texttt{asr-egyptian-nemo-v2.0.nemo} & Self-contained NeMo container encapsulating weights, tokenizer, vocabulary, and preprocessing config. \\ \addlinespace
+Inference Framework & NVIDIA NeMo & Full NeMo toolkit providing the \texttt{ASRModel} abstraction and RNNT decoding infrastructure. \\ \addlinespace
+Architecture & FastConformer-RNNT & FastConformer encoder coupled with an RNN Transducer decoding head; $8\times$ cost reduction vs. standard Conformer. \\ \addlinespace
+Download Method & \texttt{hf\_hub\_download()} & Programmatic download from Hugging Face Hub with configurable retry logic (3 attempts, 2-second backoff). \\ \addlinespace
+Model Loading & \texttt{ASRModel.restore\_from()} & NeMo API call that deserializes the container file and restores the full model graph. \\ \addlinespace
+Compute Device & CUDA (GPU) / CPU & Inference executed on GPU if CUDA is available; falls back to CPU automatically. \\ \addlinespace
+Input Format & WAV file path (list) & NeMo \texttt{transcribe()} accepts a list of file paths; audio chunks are serialized to temporary WAV files. \\ \addlinespace
+Audio Sample Rate & 16,000~Hz & Fixed input sample rate required by the NeMo FastConformer front-end. \\ \addlinespace
+Audio Channels & 1 (Mono) & Single-channel audio as captured and pre-processed by the audio acquisition module. \\ \addlinespace
+Audio Data Type & \texttt{float32} & PCM samples normalized to $[-1.0, +1.0]$ prior to serialization to the temporary WAV file. \\ \addlinespace
+Chunk Duration & 3 seconds & Audio chunk duration submitted per inference call; lower than Whisper due to FastConformer's lower latency. \\ \addlinespace
+Silence Threshold & RMS $\ge$ 0.01 & Minimum root-mean-square energy for a chunk to be classified as containing speech and submitted for transcription. \\ \addlinespace
+Output Handling & Hypothesis / str normalisation & Result type is introspected post-inference; \texttt{Hypothesis} objects are unwrapped to \texttt{.text}; others are coerced to strings. \\ \addlinespace
+Temp File Cleanup & Unconditional & Temporary WAV files are deleted in a \texttt{finally} block, ensuring cleanup on both success and exception paths. \\ \addlinespace
+Verbosity Suppression & Standard I/O redirect & NeMo log output during transcription is silenced via context redirects to \texttt{/dev/null}. \\ \bottomrule
+\end{tabular}
+\end{table}
+
+The configuration detailed in Table \ref{tab:nemo_config} reflects the operational constraints and design decisions inherent to the NeMo framework's inference interface. The requirement to serialize audio chunks to temporary disk files introduces a measurable I/O overhead relative to the in-memory processing afforded by the Whisper pipeline; however, this is mitigated by the FastConformer architecture's substantially lower arithmetic complexity per inference call. The reduction in chunk duration from 15 seconds (Whisper) to 3 seconds (EgypTalk NeMo) reflects the model's lower per-call latency and its optimization for short-form utterance transcription. The automatic device selection strategy --- preferring CUDA over CPU --- ensures that the system exploits available GPU acceleration without requiring manual hardware configuration, whilst remaining operable in CPU-only deployment environments. The unconditional cleanup of temporary files via a \texttt{finally} block is a critical reliability measure ensuring that transient failures during NeMo inference do not result in the accumulation of orphaned audio files on the host filesystem.
+
+
+% =========================================================================
+% SECTION: Alibaba Qwen 2.5
+% =========================================================================
+\section{Alibaba Qwen 2.5 --- Large Language Model for Text Summarization} 
+\label{sec:qwen_summarization}
+
+\subsection{Model Overview \& Justification}
+The Qwen 2.5 series, developed by Alibaba Cloud, is a suite of state-of-the-art, decoder-only Large Language Models (LLMs) designed for advanced natural language understanding, generation, and multilingual processing. The model leverages a Transformer-based architecture that has been extensively instruction-tuned to follow complex user prompts and perform targeted downstream NLP tasks, such as abstractive text summarization. 
+
+The selection of Qwen for this project --- specifically to power the text summarization pipeline --- was motivated by several distinct engineering and functional requirements. First, the model exhibits robust multilingual capabilities, excelling natively in both Arabic and English, which aligns perfectly with the system's bilingual scope. Second, the availability of the model in the GPT-Generated Unified Format (GGUF) enables highly optimized, CPU-bound inference. This satisfies the critical constraint of running advanced LLMs on resource-constrained hardware without relying on external, latency-prone cloud APIs or requiring dedicated GPU infrastructure.
+
+\subsection{Specifications \& Variant Selection}
+The specific variant integrated into the pipeline is the \texttt{Qwen2.5-1.5B-Instruct-GGUF}. This model scale comprises approximately 1.5 billion parameters, representing an optimal balance between abstractive reasoning capabilities and computational overhead. 
+
+To achieve the required real-time performance and minimize the memory footprint on the host CPU, the \texttt{q4\_k\_m} (4-bit integer static quantization) variant was selected. This specific quantization scheme aggressively reduces the model's physical artifact size to approximately 1.2~GB while retaining high fidelity in natural language generation tasks, mitigating the severe performance degradation often associated with lower-bit quantization. The model weights are downloaded programmatically from the Hugging Face Hub (resolved from the \texttt{Qwen/Qwen2.5-1.5B-Instruct-GGUF} repository) using a robust, resumable HTTP pipeline, and are cached locally to ensure complete offline operability during subsequent executions.
+
+\subsection{Role in the Pipeline (Inputs \& Outputs)}
+Within the proposed system architecture, the Qwen model functions as the primary text summarization engine. It operates either as an independent utility or as a downstream processor for long-form textual data.
+
+\begin{itemize}
+    \item \textbf{Input:} The model ingests a single, continuous string of Unicode (UTF-8) text. Depending on the execution configuration, this input is either passed directly as a raw command-line text argument (\texttt{--text}) or read programmatically from a specified document file path (\texttt{--file}).
+    \item \textbf{Output:} The model generates a concise, abstractive text summary. A critical feature of this pipeline stage is automatic language detection and same-language summarization; the model inherently identifies the source language of the input text (e.g., Arabic or English) and autoregressively generates the summary in that exact language without requiring explicit language tags. The final generated summary is returned to the console and simultaneously serialized to a timestamped plain-text file (\texttt{text\_summary\_<timestamp>.txt}) within the designated output directory.
+\end{itemize}
+
+\subsection{Inference Configuration}
+Table \ref{tab:qwen_config} enumerates the complete set of configuration parameters governing the Qwen model's deployment within the summarization pipeline.
+
+\begin{table}[htbp]
+\centering
+\caption{Qwen 2.5 (1.5B) Inference Configuration Parameters.}
+\label{tab:qwen_config}
+\small
+\begin{tabular}{llp{7.5cm}}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\ \midrule
+Model Identifier & \texttt{Qwen/Qwen2.5-1.5B-Instruct-GGUF} & Hugging Face repository identifier used to resolve the model artifact. \\ \addlinespace
+Model File & \texttt{qwen2.5-1.5b-instruct-q4\_k\_m.gguf} & The specific quantized GGUF artifact downloaded and cached for local execution. \\ \addlinespace
+Architecture & Transformer (Decoder-only) & 1.5 billion parameter architecture, fine-tuned specifically for instruction following. \\ \addlinespace
+Compute Device & CPU & Inference is executed entirely on the host CPU, optimized for resource-constrained environments. \\ \addlinespace
+Quantization Mode & 4-bit (\texttt{q4\_k\_m}) & 4-bit integer quantization applied to reduce memory footprint to $\sim$1.2~GB while preserving output coherence. \\ \addlinespace
+Artifact Delivery & Resumable HTTP Stream & Programmatic download pipeline utilizing 1MB chunks with progressive resume capabilities. \\ \addlinespace
+Input Format & Raw String / UTF-8 \texttt{.txt} & Model accepts direct string inputs or standard text files, ensuring encoding safety. \\ \addlinespace
+Output Format & Plain Text Summary (\texttt{.txt}) & Generated summary is serialized to disk with a unique timestamp-based nomenclature. \\ \addlinespace
+Language Mode & Automatic Detection & Native capability to infer the input language and generate a same-language summary automatically. \\ \addlinespace
+Execution Mode & Fully Offline & Once cached locally, the model relies on zero external API calls or network dependencies. \\ \bottomrule
+\end{tabular}
+\end{table}
