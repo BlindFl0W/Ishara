@@ -10,8 +10,10 @@ import com.ss.isharaback.security.GoogleTokenVerifier;
 import com.ss.isharaback.security.JwtTokenProvider;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.ss.isharaback.service.email.EmailVerificationService;
+import com.ss.isharaback.service.email.PasswordResetService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -44,7 +46,8 @@ public class AuthService {
     private final GoogleTokenVerifier googleTokenVerifier;
     private final EmailVerificationService emailVerificationService;
     private final StringRedisTemplate stringRedisTemplate;
-    private final com.ss.isharaback.service.email.PasswordResetService passwordResetService;
+    private final PasswordResetService passwordResetService;
+    private final MinioStorageService minioStorageService;
 
     @Value("${jwt.expiration}")
     private Long jwtExpiration;
@@ -102,8 +105,10 @@ public class AuthService {
             String accessToken = jwtTokenProvider.generateToken(authentication);
             String refreshToken = jwtTokenProvider.generateRefreshToken(authentication.getName());
 
+            String avatarUrl = getAvatarUrl(user.getImagePath());
+
             // Get user details
-            UserResponse userResponse = userMapper.toResponse(user);
+            UserResponse userResponse = userMapper.toResponse(user, avatarUrl);
 
             // Clear failure counter on success
             try {
@@ -187,12 +192,14 @@ public class AuthService {
 
         log.info("User email verified and logged in successfully: {}", request.getEmail());
 
+        String avatarUrl = getAvatarUrl(user.getImagePath());
+
         return LoginResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
                 .expiresIn(jwtExpiration / 1000)
-                .user(userMapper.toResponse(user))
+                .user(userMapper.toResponse(user, avatarUrl))
                 .build();
     }
 
@@ -302,7 +309,8 @@ public class AuthService {
 
         // Get user details for response
         User user = userService.findByEmail(email);
-        UserResponse userResponse = userMapper.toResponse(user);
+        String avatarUrl = getAvatarUrl(user.getImagePath());
+        UserResponse userResponse = userMapper.toResponse(user, avatarUrl);
 
         log.info("Token refreshed successfully for user: {}", email);
 
@@ -407,12 +415,19 @@ public class AuthService {
 
         log.info("User authenticated via Google: {}", email);
 
+        String avatarUrl = getAvatarUrl(user.getImagePath());
+
         return LoginResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
                 .expiresIn(jwtExpiration / 1000)
-                .user(userMapper.toResponse(user))
+                .user(userMapper.toResponse(user, avatarUrl))
                 .build();
+    }
+
+    @Nullable
+    private String getAvatarUrl(String imagePath) {
+        return (imagePath != null) ? minioStorageService.getPresignedUrl(imagePath) : null;
     }
 }

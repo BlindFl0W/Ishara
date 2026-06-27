@@ -1,4 +1,4 @@
-import type {UserSummaryResponse} from "./user.types.ts";
+import type { UserSummaryResponse } from "./user.types.ts";
 
 export type MeetingEventType =
   | "CHAT_MESSAGE"
@@ -174,6 +174,27 @@ export interface RoomMetadataUpdateRequest {
 
 export interface AccessTypeUpdateRequest {
   accessType: MeetingAccessType;
+}
+
+// ── Meeting summary ───────────────────────────────────────────────────────────
+
+export type SummaryStatus = "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
+
+export type SummaryLanguage = "AR" | "EN";
+
+export interface SummaryResponse {
+  id: number;
+  meetingId: number;
+  status: SummaryStatus;
+  language: SummaryLanguage | null;
+  summaryText: string | null;
+  aiModelUsed: string | null;
+  errorMessage: string | null;
+  generatedAt: string;
+}
+
+export interface SummaryEnableRequest {
+  language: SummaryLanguage;
 }
 
 export interface MeetingEventMessage {

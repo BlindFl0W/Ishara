@@ -11,7 +11,7 @@ services:
     networks:
       - backend-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -247,6 +247,29 @@ services:
     networks:
       - backend-network
     profiles: [ "captions" ]
+
+  # Summary agent — opt-in via the `summary` profile:
+  #   docker compose --profile summary up --build
+  # Consumes summary.queue and POSTs results back to the backend. The bundled image runs the
+  # mock backend (no model download); for real summaries set SUMMARY_BACKEND=model and provide
+  # the summarization pipeline (see ai/summary-agent/README.md).
+  summary-agent:
+    build:
+      context: ./ai/summary-agent
+      dockerfile: Dockerfile
+    container_name: summary-agent
+    restart: on-failure
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/%2F
+      SPRING_URL: http://backend:8080
+      WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
+      SUMMARY_BACKEND: ${SUMMARY_BACKEND:-mock}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend-network
+    profiles: [ "summary" ]
 
 volumes:
   postgres-data:

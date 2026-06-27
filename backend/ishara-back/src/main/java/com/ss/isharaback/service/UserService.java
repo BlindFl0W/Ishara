@@ -12,6 +12,7 @@ import com.ss.isharaback.repository.LanguageRepository;
 import com.ss.isharaback.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -76,10 +77,7 @@ public class UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
 
-        String avatarUrl = null;
-        if (user.getImagePath() != null) {
-            avatarUrl = minioStorageService.getPresignedUrl(user.getImagePath());
-        }
+        String avatarUrl = getAvatarUrl(user.getImagePath());
 
         return userMapper.toProfileResponse(user, avatarUrl);
     }
@@ -94,7 +92,9 @@ public class UserService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
 
-        return userMapper.toResponse(user);
+        String avatarUrl = getAvatarUrl(user.getImagePath());
+
+        return userMapper.toResponse(user, avatarUrl);
     }
 
     /**
@@ -129,7 +129,9 @@ public class UserService {
         userMapper.updateEntityFromDto(request, user);
 
         log.info("User updated successfully with ID: {}", user.getId());
-        return userMapper.toResponse(user);
+
+        String avatarUrl = getAvatarUrl(user.getImagePath());
+        return userMapper.toResponse(user, avatarUrl);
     }
 
     /**
@@ -186,7 +188,9 @@ public class UserService {
                 LanguageType.CAPTION_SPOKEN,
                 "Spoken language not found: "));
 
-        return userMapper.toResponse(userRepository.save(user));
+        String avatarUrl = getAvatarUrl(user.getImagePath());
+
+        return userMapper.toResponse(userRepository.save(user), avatarUrl);
     }
 
     /**
@@ -367,5 +371,10 @@ public class UserService {
         }
 
         return language;
+    }
+
+    @Nullable
+    private String getAvatarUrl(String imagePath) {
+        return (imagePath != null) ? minioStorageService.getPresignedUrl(imagePath) : null;
     }
 }

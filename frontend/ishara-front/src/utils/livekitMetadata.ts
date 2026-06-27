@@ -20,6 +20,9 @@ export interface RoomMetadata {
   hostJoinFirst?: boolean;
   /** Set by the backend's caption demand gate; tells the caption agent to run ASR. */
   captionsActive?: boolean;
+  /** Set by the backend while the host has summarization enabled; drives the "capturing for
+   * summary" indicator shown to every participant. */
+  summaryActive?: boolean;
 }
 
 export interface ReactionPayload {

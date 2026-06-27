@@ -177,23 +177,77 @@ export function usePreviewMedia() {
     setPreferredAudioOutput(deviceId);
   }, []);
 
-  const toggleMic = useCallback(() => {
-    if (streamRef.current) {
-      const audioTracks = streamRef.current.getAudioTracks();
-      audioTracks.forEach((track) => {
-        track.enabled = !isMicOn;
+  const toggleMic = useCallback(async () => {
+    const nextState = !isMicOn;
+    setIsMicOn(nextState);
+
+    if (!nextState) {
+      // Turn OFF: fully stop the track to release the hardware light/indicator
+      streamRef.current?.getAudioTracks().forEach((track) => {
+        track.stop();
+        streamRef.current?.removeTrack(track);
       });
-      setIsMicOn(!isMicOn);
+    } else {
+      // Turn ON: acquire a fresh track
+      try {
+        const preferredAudio = getPreferredAudioInput();
+        const fresh = await navigator.mediaDevices.getUserMedia({
+          audio: preferredAudio ? { deviceId: { exact: preferredAudio } } : true,
+        });
+        const newTrack = fresh.getAudioTracks()[0];
+        if (newTrack) {
+          if (!streamRef.current) {
+            const newStream = new MediaStream([newTrack]);
+            streamRef.current = newStream;
+            setLocalStream(newStream);
+          } else {
+            streamRef.current.addTrack(newTrack);
+            // Trigger a re-render so components notice the new track
+            setLocalStream(new MediaStream(streamRef.current.getTracks()));
+          }
+        }
+      } catch (err) {
+        console.warn("Failed to re-acquire microphone", err);
+        setMicError(true);
+        setIsMicOn(false);
+      }
     }
   }, [isMicOn]);
 
-  const toggleCam = useCallback(() => {
-    if (streamRef.current) {
-      const videoTracks = streamRef.current.getVideoTracks();
-      videoTracks.forEach((track) => {
-        track.enabled = !isCamOn;
+  const toggleCam = useCallback(async () => {
+    const nextState = !isCamOn;
+    setIsCamOn(nextState);
+
+    if (!nextState) {
+      // Turn OFF: fully stop the track to release the hardware light/indicator
+      streamRef.current?.getVideoTracks().forEach((track) => {
+        track.stop();
+        streamRef.current?.removeTrack(track);
       });
-      setIsCamOn(!isCamOn);
+    } else {
+      // Turn ON: acquire a fresh track
+      try {
+        const preferredVideo = getPreferredVideoInput();
+        const fresh = await navigator.mediaDevices.getUserMedia({
+          video: preferredVideo ? { deviceId: { exact: preferredVideo } } : true,
+        });
+        const newTrack = fresh.getVideoTracks()[0];
+        if (newTrack) {
+          if (!streamRef.current) {
+            const newStream = new MediaStream([newTrack]);
+            streamRef.current = newStream;
+            setLocalStream(newStream);
+          } else {
+            streamRef.current.addTrack(newTrack);
+            // Trigger a re-render so components notice the new track
+            setLocalStream(new MediaStream(streamRef.current.getTracks()));
+          }
+        }
+      } catch (err) {
+        console.warn("Failed to re-acquire camera", err);
+        setCamError(true);
+        setIsCamOn(false);
+      }
     }
   }, [isCamOn]);
 

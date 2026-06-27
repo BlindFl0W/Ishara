@@ -22,6 +22,7 @@ export interface User {
   id: number;
   name: string;
   email: string;
+  avatarUrl?: string | null;
   preferredSignLanguage?: Language;
   preferredCaptionLanguage?: Language;
   preferredSpokenLanguage?: Language;

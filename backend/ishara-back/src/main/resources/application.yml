@@ -202,7 +202,6 @@ app:
   oauth:
     default-language-code: EN
   verification:
-    code-length: 6
     code-ttl-minutes: 10
     resend-cooldown-seconds: 60
     max-attempts: 5
@@ -217,3 +216,6 @@ app:
   mail:
     from: ${MAIL_FROM:no-reply@ishara.app}
     from-name: ${MAIL_FROM_NAME:Ishara}
+  frontend:
+    # Public base URL of the SPA, used to build links in outgoing emails (e.g. summary ready).
+    base-url: ${APP_FRONTEND_BASE_URL:http://localhost}

@@ -1,0 +1,7 @@
+# Extra deps for the real model backend (SUMMARY_BACKEND=model).
+# Install on top of requirements.txt. Pulls in the Qwen GGUF pipeline under
+# `ai/models/summarization of content/` (auto-downloads the ~1.2 GB model on first run).
+-r requirements.txt
+llama-cpp-python>=0.2.90
+psutil>=5.9
+tqdm>=4.66

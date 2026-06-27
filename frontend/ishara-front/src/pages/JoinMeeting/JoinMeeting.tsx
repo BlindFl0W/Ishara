@@ -81,6 +81,7 @@ export default function JoinMeeting() {
   } = usePreviewMedia();
 
   const [displayName, setDisplayName] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [joinStatus, setJoinStatus] = useState<JoinStatus>("idle");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isHost, setIsHost] = useState(false);
@@ -305,6 +306,7 @@ export default function JoinMeeting() {
         if (!active) return;
 
         if (user?.name) setDisplayName(user.name);
+        if (user?.avatarUrl) setAvatarUrl(user.avatarUrl);
         setSignLanguageCode(user.preferredSignLanguage?.code ?? "");
         setCaptionLanguageCode(user.preferredCaptionLanguage?.code ?? "");
         setSpokenLanguageCode(user.preferredSpokenLanguage?.code ?? "");
@@ -397,6 +399,7 @@ export default function JoinMeeting() {
             camError={camError}
             permissionDenied={false}
             displayName={displayName}
+            avatarUrl={avatarUrl}
             onToggleMic={toggleMic}
             onToggleCam={toggleCam}
             onResetError={resetError}

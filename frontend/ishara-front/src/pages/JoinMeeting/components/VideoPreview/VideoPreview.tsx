@@ -119,6 +119,7 @@ interface VideoPreviewProps {
   camError: boolean;  
   permissionDenied: boolean;
   displayName: string;
+  avatarUrl?: string | null;
   onToggleMic: () => void;
   onToggleCam: () => void;
   onResetError: (type: 'mic' | 'cam') => void;
@@ -132,6 +133,7 @@ const VideoPreview = ({
   camError,
   permissionDenied,
   displayName,
+  avatarUrl,
   onToggleMic,
   onToggleCam,
   onResetError,
@@ -208,12 +210,16 @@ const VideoPreview = ({
         {/* 2. Placeholder (Avatar) */}
         {!permissionDenied && !isVideoEnabled && (
           <div className={styles["camera-placeholder"]}>
-            <div className={styles["avatar-preview"]}>
-              {/* Handle potential empty string for index [0] */}
-              <span>
-                {displayName.length > 0 ? displayName[0].toUpperCase() : "U"}
-              </span>
-            </div>
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={displayName} className={styles["avatar-image"]} />
+            ) : (
+              <div className={styles["avatar-preview"]}>
+                {/* Handle potential empty string for index [0] */}
+                <span>
+                  {displayName.length > 0 ? displayName[0].toUpperCase() : "U"}
+                </span>
+              </div>
+            )}
             <p>Camera is off</p>
           </div>
         )}

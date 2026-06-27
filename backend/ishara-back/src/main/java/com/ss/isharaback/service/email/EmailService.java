@@ -57,4 +57,20 @@ public class EmailService {
         mailSender.send(message);
         log.info("Password reset email sent successfully to: {}", toEmail);
     }
+
+    /** Notify a meeting attendee that their AI summary is ready, with a link to view it. */
+    public void sendSummaryReady(String toEmail, String meetingTitle, String summaryLink) {
+        log.info("Sending summary-ready email to: {}", toEmail);
+
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromEmail);
+        message.setTo(toEmail);
+        message.setSubject("Ishara - Your meeting summary is ready");
+        message.setText("The AI summary for your meeting \"" + meetingTitle + "\" is ready.\n\n" +
+                "View it here: " + summaryLink + "\n\n" +
+                "You can also download it as a PDF from the summary page.");
+
+        mailSender.send(message);
+        log.info("Summary-ready email sent successfully to: {}", toEmail);
+    }
 }

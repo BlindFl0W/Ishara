@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import styles from './meeting-card.module.css';
 import type { MeetingResponse } from '../../../../types/meeting.types';
 
@@ -55,6 +56,7 @@ export default function MeetingCard({ meeting, currentUserId, onJoin, onStart, o
   const isLive = meeting.status === 'ACTIVE';
   const isReadyOrScheduled = meeting.status === 'READY' || meeting.status === 'SCHEDULED';
   const isScheduled = meeting.status === 'SCHEDULED';
+  const isEnded = meeting.status === 'ENDED';
 
   const handleStartClick = () => {
     if (isScheduled && displayDate && new Date() < displayDate) {
@@ -199,6 +201,13 @@ export default function MeetingCard({ meeting, currentUserId, onJoin, onStart, o
                 </button>
               )}
             </>
+          )}
+
+          {isEnded && (
+            <Link className={styles['join-btn']} to={`/meetings/${meeting.meetingCode}/summary`}>
+              <i className="fa-solid fa-file-lines" />
+              View Summary
+            </Link>
           )}
         </div>
 

@@ -77,4 +77,8 @@ public interface MeetingParticipantRepository extends JpaRepository<MeetingParti
             + "AND mp.meeting.id IN :meetingIds ORDER BY mp.joinedAt DESC")
     List<MeetingParticipant> findUserParticipationForMeetings(
             @Param("email") String email, @Param("meetingIds") Collection<Long> meetingIds);
+
+    /** Every distinct user who attended the meeting — recipients for the "summary ready" email. */
+    @Query("SELECT DISTINCT mp.user FROM MeetingParticipant mp WHERE mp.meeting = :meeting")
+    List<User> findDistinctUsersByMeeting(@Param("meeting") Meeting meeting);
 }
