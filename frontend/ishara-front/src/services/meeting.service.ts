@@ -15,6 +15,9 @@ import type {
   RoomMetadataUpdateRequest,
   AccessTypeUpdateRequest,
   MeetingAccessType,
+  SummaryResponse,
+  SummaryEnableRequest,
+  SummaryLanguage,
 } from '../types/meeting.types';
 
 export const meetingService = {
@@ -119,5 +122,24 @@ export const meetingService = {
   updateRoomMetadata: async (code: string, metadata: string): Promise<void> => {
     const request: RoomMetadataUpdateRequest = { metadata };
     await apiClient.put<void>(`/meetings/${code}/metadata`, request);
+  },
+
+  // ── Summary ─────────────────────────────────────────────────────────────────
+
+  /** Host enables AI summarization (picks the output language). */
+  enableSummary: async (code: string, language: SummaryLanguage): Promise<void> => {
+    const request: SummaryEnableRequest = { language };
+    await apiClient.put<void>(`/meetings/${code}/summary/enable`, request);
+  },
+
+  /** Host disables summarization mid-meeting. */
+  disableSummary: async (code: string): Promise<void> => {
+    await apiClient.put<void>(`/meetings/${code}/summary/disable`);
+  },
+
+  /** Fetch a meeting's summary (status while pending, text when ready). Attendees only. */
+  getSummary: async (code: string): Promise<SummaryResponse> => {
+    const response = await apiClient.get<SummaryResponse>(`/meetings/${code}/summary`);
+    return response.data;
   },
 };

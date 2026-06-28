@@ -137,8 +137,9 @@ services:
       LIVEKIT_CLIENT_URL: ${LIVEKIT_CLIENT_URL:-wss://ishara-app.duckdns.org:7880}
       WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       GOOGLE_TRANSLATE_API_KEY: ${GOOGLE_TRANSLATE_API_KEY}
-      APP_FRONTEND_BASE_URL: ${APP_FRONTEND_BASE_URL:-https://ishara-app.duckdns.org}
+      APP_FRONTEND_BASE_URL: ${APP_FRONTEND_BASE_URL:-http://localhost}
       SPRING_DATA_REDIS_HOST: redis
       MAIL_HOST: ${MAIL_HOST}
       MAIL_PORT: ${MAIL_PORT:-587}
@@ -349,6 +350,29 @@ services:
     networks:
       - backend-network
     profiles: [ "signs" ]
+    
+  # Summary agent — opt-in via the `summary` profile:
+  #   docker compose --profile summary up --build
+  # Consumes summary.queue and POSTs results back to the backend. The bundled image runs the
+  # mock backend (no model download); for real summaries set SUMMARY_BACKEND=model and provide
+  # the summarization pipeline (see ai/summary-agent/README.md).
+  summary-agent:
+    build:
+      context: ./ai/summary-agent
+      dockerfile: Dockerfile
+    container_name: summary-agent
+    restart: on-failure
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/%2F
+      SPRING_URL: http://backend:8080
+      WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
+      SUMMARY_BACKEND: ${SUMMARY_BACKEND:-mock}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend-network
+    profiles: [ "summary" ]
 
 volumes:
   postgres-data:

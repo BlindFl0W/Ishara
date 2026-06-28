@@ -1,6 +1,7 @@
 /* --- Control Bar --- */
 .control-bar {
   position: relative;
+  z-index: 50; /* Ensure the entire control bar stays above the meeting stage */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -21,11 +22,13 @@
 .device-group {
   display: flex;
   align-items: stretch;
-  gap: 2px;
+  gap: 0;
   height: 48px;
 }
 
 .btn-icon {
+  position: relative;
+  z-index: 2;
   width: 48px;
   height: 48px;
   border-radius: 16px;

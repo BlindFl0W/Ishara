@@ -1,6 +1,7 @@
 package com.ss.isharaback.controller;
 
 import com.ss.isharaback.dto.caption.CaptionCallbackRequest;
+import com.ss.isharaback.dto.caption.SignTranslationCallbackRequest;
 import com.ss.isharaback.service.meeting.CaptionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +42,19 @@ public class CaptionCallbackController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         captionService.record(code, utterances);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/{code}/sign-translations")
+    public ResponseEntity<Void> recordSignTranslations(
+            @PathVariable String code,
+            @RequestHeader(value = "X-Worker-Secret", required = false) String secret,
+            @RequestBody List<SignTranslationCallbackRequest> results) {
+        if (!secretMatches(secret)) {
+            log.warn("Rejected sign-translation callback for meeting {}: bad worker secret", code);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        captionService.recordSignTranslations(code, results);
         return ResponseEntity.ok().build();
     }
 

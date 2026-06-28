@@ -1,0 +1,992 @@
+\chapter{Real-Time Meeting Platform}
+\label{ch:realtime-meetings}
+
+This chapter documents Ishara's real-time meeting subsystem in full: the meeting platform
+itself, and the two AI-powered capabilities that run inside every meeting --- live speech
+captions and real-time sign-language translation. Together these three layers form what the
+user experiences as a live meeting where every participant can be understood, regardless of
+whether they speak, sign, or use a different language.
+
+The machine-learning model internals --- faster-whisper, NeMo EgypTalk, and the Conformer
+CTC network --- are treated as sealed black boxes in this chapter. Their architectures and
+training are documented in Chapters~\ref{ch:speech-recognition}
+and~\ref{ch:conformer-architecture}. This chapter stops at the model boundary: audio in
+$\rightarrow$ text out, keypoints in $\rightarrow$ glosses out.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Overview of the Real-Time Meeting Surface}
+\label{sec:rt-overview}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{The Three Layers}
+\label{subsec:rt-three-layers}
+
+A meeting is not a passive video call. It is a structured session with a role hierarchy,
+controlled admission, and two AI layers that continuously interpret what participants are saying
+or signing. Table~\ref{tab:rt-layers} summarises the three layers and their ownership.
+
+\begin{table}[htbp]
+    \centering
+    \caption{The three layers of the Ishara real-time meeting surface.}
+    \label{tab:rt-layers}
+    \begin{tabular}{>{\bfseries}p{3.2cm} p{5.8cm} p{5cm}}
+        \toprule
+        Layer & What it does & Who provides it \\
+        \midrule
+        Meeting platform &
+            Create and join meetings, route audio and video tracks, chat, waiting room,
+            moderation, hand raise, reactions &
+            LiveKit SFU + Spring backend + React frontend \\[6pt]
+        Live captions &
+            Transcribe each speaker's voice and render attributed text in the captions panel &
+            Python caption agent (ASR model = black box) \\[6pt]
+        Sign translation &
+            Capture the signer's body keypoints in the browser, run inference on the server,
+            render translated text alongside captions &
+            MediaPipe in browser + Python sign agent (Conformer model = black box) \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The caption and sign layers are built \textit{on top of} the meeting platform. They re-use
+the same LiveKit data channel for delivery, the same captions panel in the user interface, and
+the same Spring STOMP control plane for demand signalling. They add capability without
+replacing anything below them.
+
+\subsection{Role Model}
+\label{subsec:rt-roles}
+
+Every meeting has exactly one \textbf{host} (the creator). Participants join as
+\texttt{PARTICIPANT} role. The role is embedded in the LiveKit access token and drives every
+moderation decision on both the SFU and the backend --- only the host can kick participants,
+mute tracks, end the meeting, or modify room-wide settings.
+
+\subsection{Meeting Status Lifecycle}
+\label{subsec:rt-status-lifecycle}
+
+A meeting moves through an explicit status sequence that all system components agree on.
+Figure~\ref{fig:rt-status-lifecycle} shows the full lifecycle.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth, keepaspectratio]{figures/rt_01_meeting_status_lifecycle.png}
+    \caption{Meeting status lifecycle from creation to termination. The \texttt{READY}
+    $\rightarrow$ \texttt{ACTIVE} transition is triggered by the LiveKit \texttt{room\_started}
+    webhook when the host's browser connects to the SFU, not by the host clicking ``Start.''
+    This ensures the meeting is only declared live when media connectivity is confirmed.}
+    \label{fig:rt-status-lifecycle}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{SCHEDULED} --- created with a future start time; not yet joinable.
+    \item \textbf{READY} --- startable; the host may connect and participants may knock.
+    \item \textbf{ACTIVE} --- the LiveKit room is live; all participants can join.
+    \item \textbf{ENDED / CANCELED} --- terminal states; no new joins or tokens are issued.
+\end{itemize}
+
+\subsection{Meeting Types}
+\label{subsec:rt-meeting-types}
+
+\begin{table}[htbp]
+    \centering
+    \caption{The three meeting creation types and their behaviours.}
+    \label{tab:rt-meeting-types}
+    \begin{tabular}{>{\bfseries}p{2.2cm} p{11.8cm}}
+        \toprule
+        Type & Behaviour \\
+        \midrule
+        INSTANT &
+            Created and started immediately. The backend returns a LiveKit token for the host
+            in the creation response so they bypass the waiting lobby entirely. \\[4pt]
+        LATER &
+            Saved to the database in \texttt{READY} state; the host starts it later from the
+            dashboard. No token is returned at creation. \\[4pt]
+        SCHEDULED &
+            Like LATER, but stores a planned start time. Normalises to \texttt{READY} when the
+            host clicks ``Start Now.'' \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Technologies and Core Concepts}
+\label{sec:rt-technologies}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Selective Forwarding Units vs.\ Peer-to-Peer Mesh}
+\label{subsec:rt-sfu-vs-mesh}
+
+The original Ishara architecture was a \textbf{WebRTC mesh}: every browser opened a direct
+\texttt{RTCPeerConnection} to every other browser. In a 10-person meeting, each user encoded
+and uploaded 9 separate video streams and downloaded 9 more. Bandwidth and CPU scaled as
+$O(N^2)$, causing frozen video and dropped calls beyond 4--5 participants.
+
+A \textbf{Selective Forwarding Unit (SFU)} breaks this bottleneck. Each browser connects to
+one central media server. The browser encodes its stream once and sends it to the SFU; the SFU
+selectively forwards streams to receivers. Upload bandwidth per participant is now $O(1)$; total
+SFU-side load scales as $O(N)$. \textbf{LiveKit} is the open-source SFU Ishara deploys as a
+container. The Spring backend never touches a media packet --- it only mints tokens and
+processes lifecycle events.
+
+\subsection{LiveKit Access Tokens and Grants}
+\label{subsec:rt-tokens}
+
+Before connecting to the SFU, every participant must present a \textbf{LiveKit access token}
+--- a short-lived JWT signed with the LiveKit API secret. The backend's
+\texttt{ParticipantTokenFactory} builds these tokens, embedding the fields shown in
+Table~\ref{tab:rt-token-fields}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Fields embedded in every LiveKit access token.}
+    \label{tab:rt-token-fields}
+    \begin{tabular}{>{\ttfamily}p{3.5cm} p{10.5cm}}
+        \toprule
+        \normalfont\textbf{Field} & \textbf{Content} \\
+        \midrule
+        roomName       & The meeting code (e.g.\ \texttt{ABC-DEF-GHI}) \\
+        identity       & The user's database ID as a string \\
+        name           & The user's display name \\
+        metadata       & JSON blob: \texttt{signLanguageCode}, \texttt{captionLanguageCode},
+                         \texttt{spokenLanguageCode}, \texttt{handRaised}, \texttt{captionsOpen} \\
+        roomJoin       & \texttt{true} for all participants \\
+        roomAdmin      & \texttt{true} for the host only; permits server-side moderation calls \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The participant metadata travels with the token into the SFU and is broadcast to all other
+participants via \texttt{RoomEvent.ParticipantMetadataChanged}. This is how the caption agent
+learns each speaker's spoken language, and how every client learns who has a hand raised or the
+captions panel open, without any extra HTTP round-trips.
+
+\subsection{Room Metadata}
+\label{subsec:rt-room-metadata}
+
+A separate JSON blob lives on the \textit{room} itself, distinct from participant metadata.
+It is set by the host via \texttt{PUT /api/meetings/\{code\}/metadata}, which calls
+\texttt{LiveKitService.updateRoomMetadata}. All clients receive
+\texttt{RoomEvent.RoomMetadataChanged} and parse the following fields:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Room metadata fields and their purposes.}
+    \label{tab:rt-room-metadata}
+    \begin{tabular}{>{\ttfamily}p{4cm} p{9.5cm}}
+        \toprule
+        \normalfont\textbf{Field} & \textbf{Purpose} \\
+        \midrule
+        captionsActive    & Read by the caption agent to gate ASR on or off \\
+        spotlight         & Identity of the pinned (spotlighted) participant \\
+        forcedMuted       & Array of participant identities the host has silenced \\
+        chatEnabled       & Whether the chat panel accepts new messages \\
+        screenShareEnabled & Whether non-hosts may share their screen \\
+        reactionsEnabled  & Whether emoji reactions are permitted \\
+        micEnabled        & Whether non-hosts may unmute their microphone \\
+        cameraEnabled     & Whether non-hosts may enable their camera \\
+        hostJoinFirst     & Whether non-hosts must wait for the host to connect \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{LiveKit Webhooks}
+\label{subsec:rt-webhooks}
+
+LiveKit sends signed HTTP POST requests to \texttt{POST /api/livekit/webhook} when room or
+participant state changes. The \texttt{LiveKitWebhookController} validates the signature using
+the LiveKit SDK's \texttt{WebhookReceiver} and processes four events, as shown in
+Table~\ref{tab:rt-webhooks}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{LiveKit webhook events and their backend actions.}
+    \label{tab:rt-webhooks}
+    \begin{tabular}{>{\ttfamily}p{3.5cm} p{10.5cm}}
+        \toprule
+        \normalfont\textbf{Event} & \textbf{Action} \\
+        \midrule
+        room\_started      & Save the LiveKit room SID; transition meeting to \texttt{ACTIVE};
+                             broadcast \texttt{MEETING\_STARTED} over STOMP so
+                             \texttt{WAITING\_FOR\_HOST} clients re-knock \\[4pt]
+        participant\_joined & Create or reactivate the \texttt{MeetingParticipant} database row;
+                              save the LiveKit participant SID for future webhook lookups \\[4pt]
+        participant\_left  & Stamp \texttt{leftAt}; record the disconnect reason \\[4pt]
+        room\_finished     & If the meeting is still \texttt{ACTIVE}, end it without requiring
+                             host authorisation \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+This webhook bridge keeps the Spring PostgreSQL database in sync with the live SFU state
+without the backend ever touching a media packet.
+
+\subsection{STOMP Control Plane}
+\label{subsec:rt-stomp}
+
+The Spring backend runs an in-memory STOMP broker over WebSocket at the \texttt{/ws} endpoint.
+After the migration to LiveKit, STOMP carries only three concerns:
+
+\begin{itemize}
+    \item \textbf{Chat} --- messages sent to \texttt{/app/meeting/\{code\}/chat}, persisted,
+          then broadcast on \texttt{/topic/meeting/\{code\}/chat}.
+    \item \textbf{Meeting lifecycle events} --- \texttt{MEETING\_STARTED},
+          \texttt{MEETING\_ENDED}, \texttt{PARTICIPANT\_WAITING},
+          \texttt{PARTICIPANT\_ADMITTED}, \texttt{PARTICIPANT\_DENIED}, and
+          \texttt{KNOCK\_CANCELED} --- published on \texttt{/topic/meeting/\{code\}/events}
+          (room-wide) or \texttt{/user/queue/meeting-events} (targeted to one user).
+    \item \textbf{Caption demand signal} --- \texttt{captions/subscribe} and
+          \texttt{captions/unsubscribe} sent when a client opens or closes its captions panel.
+\end{itemize}
+
+All WebRTC SDP signalling that once lived here has been removed.
+
+\subsection{LiveKit Data Channels}
+\label{subsec:rt-data-channels}
+
+Beyond audio and video tracks, LiveKit lets any participant publish arbitrary binary packets on
+named topics to one or all participants in the room. Table~\ref{tab:rt-data-channels} lists the
+six topics Ishara uses.
+
+\begin{table}[htbp]
+    \centering
+    \caption{LiveKit data channel topics used within an Ishara meeting.}
+    \label{tab:rt-data-channels}
+    \begin{tabular}{>{\ttfamily}p{3cm} p{2.8cm} p{8.2cm}}
+        \toprule
+        \normalfont\textbf{Topic} & \textbf{Direction} & \textbf{Purpose} \\
+        \midrule
+        captions        & Agent $\rightarrow$ viewers  & Speech transcription segments (JSON) \\
+        sign-text       & Agent $\rightarrow$ all       & Sign translation result (JSON, with signer badge) \\
+        sign-keypoints  & Browser $\rightarrow$ agent   & Batched body keypoints (binary Float32) \\
+        sign-segment    & Browser $\rightarrow$ agent   & Utterance boundary signals (JSON: start/end) \\
+        reaction        & Browser $\rightarrow$ all     & Floating emoji reactions (JSON) \\
+        signing-ctrl    & Browser $\rightarrow$ all     & Broadcast that a signer started or stopped \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{The Waiting Room and Knock Protocol}
+\label{subsec:rt-knock}
+
+Ishara implements a server-side waiting room without any client-side polling. The knock
+protocol has five possible outcomes, summarised in Table~\ref{tab:rt-knock-statuses}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Possible outcomes of the \texttt{POST /api/meetings/\{code\}/knock} call.}
+    \label{tab:rt-knock-statuses}
+    \begin{tabular}{>{\ttfamily}p{3.4cm} p{10.6cm}}
+        \toprule
+        \normalfont\textbf{Status} & \textbf{Meaning} \\
+        \midrule
+        JOINED          & Admitted immediately; response includes a LiveKit token \\
+        WAITING         & Placed in the waiting room; the token will be pushed over the STOMP socket when the host admits \\
+        WAITING\_FOR\_HOST & Meeting is \texttt{READY} but the host has not connected yet; client re-knocks on \texttt{MEETING\_STARTED} \\
+        ENDED           & Meeting is already over \\
+        BLOCKED         & Denied too many times; response includes \texttt{retryAfterSeconds} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Two safeguards protect the waiting room from abuse. \textbf{Sticky admission} means that once a
+participant is admitted, any subsequent rejoin during the same meeting (after a reload, dropped
+connection, or voluntary leave) skips the waiting room entirely, unless the participant was
+explicitly kicked. \textbf{Deny cooldown} blocks a participant from knocking again for five
+minutes after three consecutive denials.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Architecture: Legacy WebRTC Mesh vs.\ Current LiveKit SFU}
+\label{sec:rt-architecture}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Legacy Architecture: The WebRTC Mesh}
+\label{subsec:rt-legacy-arch}
+
+Figure~\ref{fig:rt-legacy-mesh} shows the original peer-to-peer architecture. Every browser
+established one \texttt{RTCPeerConnection} per remote peer. Spring acted only as a signal relay,
+routing SDP offers, answers, and ICE candidates through the STOMP broker. When a new
+participant joined, every existing participant created a new connection object, sent an SDP offer
+over STOMP, and the two sides exchanged ICE candidates until a direct path opened. Media bytes
+never touched the backend, but the signalling and state-management complexity was entirely
+borne by the clients.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth, keepaspectratio]{figures/rt_02_legacy_webrtc_mesh.png}
+    \caption{Legacy WebRTC full-mesh architecture. Each browser maintained $N-1$ peer
+    connections. The Spring backend relayed SDP and ICE signalling but carried no media.
+    Upload bandwidth and CPU load scaled as $O(N^2)$.}
+    \label{fig:rt-legacy-mesh}
+\end{figure}
+
+\subsection{Current Architecture: LiveKit SFU}
+\label{subsec:rt-current-arch}
+
+Figure~\ref{fig:rt-current-sfu} shows the current architecture. Each browser maintains a single
+WebSocket connection to the LiveKit SFU. The backend mints tokens, manages the join handshake
+over REST and STOMP, and processes the four webhook events that keep PostgreSQL in sync. It has
+no involvement in media routing.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/rt_03_current_sfu_architecture.png}
+    \caption{Current LiveKit SFU architecture. The browser connects to the SFU for all
+    media and data channel communication. The Spring backend is involved only in token
+    minting, REST lifecycle calls, STOMP control messaging, and webhook processing.
+    The caption agent and sign agent are hidden LiveKit workers that subscribe to room
+    events and publish results back over data channels.}
+    \label{fig:rt-current-sfu}
+\end{figure}
+
+\subsection{Backend Service Decomposition}
+\label{subsec:rt-services}
+
+The legacy architecture contained a single \texttt{MeetingService} class of approximately 500
+lines that mixed all concerns. The current design decomposes it into ten focused,
+single-responsibility services under \texttt{service/meeting/}, as described in
+Table~\ref{tab:rt-services}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Backend service decomposition for the meeting domain.}
+    \label{tab:rt-services}
+    \begin{tabular}{>{\ttfamily}p{5.5cm} p{8.5cm}}
+        \toprule
+        \normalfont\textbf{Service} & \textbf{Responsibility} \\
+        \midrule
+        MeetingLifecycleService    & Creation, start, cancel, end, and the webhook-driven \texttt{READY} $\rightarrow$ \texttt{ACTIVE} transition \\[3pt]
+        MeetingParticipantService  & Knock, admit, deny, sticky re-admission, deny cooldown, and LiveKit SID linking \\[3pt]
+        HostModerationService      & Kick, server-mute, room-metadata update, access-type switch \\[3pt]
+        MeetingQueryService        & Read-only queries: meeting detail, active participants, user meeting list \\[3pt]
+        MeetingChatService         & Chat message persistence and retrieval \\[3pt]
+        CaptionDemandService       & Per-session subscriber set, grace-period clear, \texttt{captionsActive} flag management \\[3pt]
+        MeetingAccess              & Cross-cutting helpers: getCurrentUser, getMeetingByCode, requireHost \\[3pt]
+        MeetingEventPublisher      & Centralised STOMP destination naming and event construction \\[3pt]
+        ParticipantTokenFactory    & Single source of LiveKit token construction and \texttt{KnockMeetingResponse} building \\[3pt]
+        CaptionService             & Persistence of finalized utterances from the caption agent \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Data Model}
+\label{subsec:rt-data-model}
+
+The \texttt{meetings} table stores the core meeting record. Notable columns are the
+\texttt{meeting\_code} (a nine-character alphanumeric code with dashes, e.g.\
+\texttt{ABC-DEF-GHI}, generated with \texttt{SecureRandom} and collision-retried), the
+\texttt{livekit\_room\_sid} set by the \texttt{room\_started} webhook, and the
+\texttt{access\_type} (\texttt{ADMIT\_FIRST} or \texttt{OPEN}) that governs the waiting room gate.
+
+The \texttt{meeting\_participants} table records each session a user has in a meeting.
+A partial unique index (\texttt{uq\_active\_participant}) prevents duplicate active rows for the
+same user--meeting pair. Concurrent double-clicks on the Join button are handled gracefully:
+the losing insertion catches \texttt{DataIntegrityViolationException} and returns the winning
+row rather than returning an error to the client.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Meeting Platform Flows}
+\label{sec:rt-flows}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Meeting Creation and Host Join}
+\label{subsec:rt-flow-create}
+
+Figure~\ref{fig:rt-seq-create} shows the INSTANT meeting creation path. For LATER and SCHEDULED
+meetings the creation call returns no token; the host receives one by clicking ``Start Now''
+from the dashboard (\texttt{POST /api/meetings/\{code\}/start}). In both cases the meeting
+status stays \texttt{READY} until the LiveKit \texttt{room\_started} webhook fires on the host's
+first media connection, which transitions the meeting to \texttt{ACTIVE} exactly once. A late
+or duplicate \texttt{room\_started} event cannot resurrect an already-ended meeting.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/rt_04_seq_creation_host_join.png}
+    \caption{INSTANT meeting creation and host join sequence. The backend returns a LiveKit
+    token in the creation response so the host bypasses the lobby. The \texttt{READY}
+    $\rightarrow$ \texttt{ACTIVE} transition and the \texttt{MEETING\_STARTED} broadcast
+    happen only after the host's browser successfully connects to the SFU.}
+    \label{fig:rt-seq-create}
+\end{figure}
+
+\subsection{Participant Join: The Knock Handshake}
+\label{subsec:rt-flow-knock}
+
+The knock handshake is the single HTTP entry point for joining a meeting.
+Figure~\ref{fig:rt-seq-knock} shows the full flow, including the waiting-room path. Three
+design decisions are worth highlighting. First, when a participant arrives before the host
+(\texttt{WAITING\_FOR\_HOST}), no database row is created and no polling is started; the client
+simply listens on the STOMP events topic and re-knocks when \texttt{MEETING\_STARTED} is
+broadcast. Second, when the host admits a waiting participant, the LiveKit token is
+\textit{pushed} to them over \texttt{/user/queue/meeting-events} --- the participant enters
+the SFU without making a second HTTP request. Third, sticky admission means a participant who
+leaves and rejoins during the same meeting is admitted instantly on their next knock.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/rt_05_seq_knock_handshake.png}
+    \caption{Full participant knock handshake, including the \texttt{WAITING\_FOR\_HOST},
+    waiting-room, and direct-join paths. The LiveKit token is pushed over the STOMP socket
+    on admission, eliminating the need for a second HTTP request from the waiting client.}
+    \label{fig:rt-seq-knock}
+\end{figure}
+
+\subsection{Presence: Participant Join and Leave Rendering}
+\label{subsec:rt-flow-presence}
+
+The frontend never uses STOMP to learn about presence changes mid-meeting. LiveKit's own
+participant events drive the UI directly. Figure~\ref{fig:rt-seq-presence} shows this flow.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth, keepaspectratio]{figures/rt_06_seq_presence.png}
+    \caption{Presence management driven by native LiveKit client events. Track publication
+    and removal are handled by the \texttt{trackVersion} counter in \texttt{VideoTile},
+    which forces React to re-evaluate track-to-DOM bindings on every track mutation.}
+    \label{fig:rt-seq-presence}
+\end{figure}
+
+The \texttt{trackVersion} counter deserves explanation. LiveKit's client SDK mutates track
+objects in place rather than replacing them with new references. React's change-detection
+cannot observe these mutations. \texttt{VideoTile} therefore subscribes to all track events
+on the participant object (\texttt{TrackSubscribed}, \texttt{TrackMuted},
+\texttt{LocalTrackPublished}, etc.) and increments a numeric counter on each one. This counter
+is a React state variable, so every increment triggers a re-render that re-evaluates the effect
+which calls \texttt{track.attach(videoRef.current)}.
+
+\subsection{Chat}
+\label{subsec:rt-flow-chat}
+
+Figure~\ref{fig:rt-seq-chat} shows the chat flow. Chat uses STOMP because messages must be
+persisted and attributed. The host can disable chat for non-hosts by setting
+\texttt{chatEnabled: false} in the room metadata, which is immediately reflected in all clients'
+UI and validated server-side before any message is persisted.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth, keepaspectratio]{figures/rt_07_seq_chat.png}
+    \caption{Chat message flow. The STOMP controller persists the message before broadcasting,
+    ensuring no message is shown to other participants without a confirmed database write.}
+    \label{fig:rt-seq-chat}
+\end{figure}
+
+\subsection{Hand Raise}
+\label{subsec:rt-flow-handraise}
+
+Hand raise uses \textbf{LiveKit participant metadata} rather than STOMP, so the state is
+owned by the SFU and survives a STOMP disconnect without any reconciliation. As shown in
+Figure~\ref{fig:rt-seq-handraise}, toggling raises the hand atomically for all observers by
+calling \texttt{localParticipant.setMetadata()} with \texttt{handRaised: true} included in
+the JSON blob. All other clients receive \texttt{RoomEvent.ParticipantMetadataChanged} and
+update their raised-hands list accordingly.
+
+The raised-hands list is kept in raise order: new hands are appended and lowered or disconnected
+hands are removed. This gives the host a fair queue of speakers waiting to be acknowledged.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth, keepaspectratio]{figures/rt_08_seq_hand_raise.png}
+    \caption{Hand raise propagation via LiveKit participant metadata. No STOMP message is
+    sent; the SFU broadcasts the metadata change to all participants atomically.}
+    \label{fig:rt-seq-handraise}
+\end{figure}
+
+\subsection{Host Moderation}
+\label{subsec:rt-flow-moderation}
+
+Figure~\ref{fig:rt-seq-moderation} shows the two primary moderation actions: kicking a
+participant and server-muting a track. For a kick, the backend stamps the participant's database
+row with \texttt{HOST\_KICKED} \textit{before} calling the LiveKit API to remove them, so that
+the subsequent \texttt{participant\_left} webhook does not double-close the session. The
+\texttt{HOST\_KICKED} reason also overrides the sticky-admission rule, forcing the kicked
+participant to re-knock if they attempt to rejoin.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/rt_09_seq_moderation.png}
+    \caption{Host moderation: kick (top) and server-mute (bottom). The kick stamps the
+    database row before the LiveKit API call so the subsequent \texttt{participant\_left}
+    webhook does not produce a double-close. Switching to \texttt{OPEN} access automatically
+    admits every participant currently in the waiting room.}
+    \label{fig:rt-seq-moderation}
+\end{figure}
+
+\subsection{Meeting End}
+\label{subsec:rt-flow-end}
+
+Figure~\ref{fig:rt-seq-end} shows the meeting-end flow. When the host ends the meeting, the
+backend marks it \texttt{ENDED}, closes all active participant sessions, and calls
+\texttt{LiveKitService.endRoom}. This triggers a \texttt{room\_finished} webhook which is a
+no-op because the meeting is already \texttt{ENDED}. All connected browsers receive a
+non-client-initiated disconnect event from the SFU and transition to a ``Meeting Ended''
+countdown screen.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/rt_10_seq_meeting_end.png}
+    \caption{Meeting end sequence. The backend owns the LiveKit room teardown call, ensuring
+    it runs regardless of which code path ends the meeting. Participants still in the waiting
+    room receive a targeted \texttt{MEETING\_ENDED} STOMP event.}
+    \label{fig:rt-seq-end}
+\end{figure}
+
+\clearpage
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Legacy Drawbacks and the Current Fixes}
+\label{sec:rt-legacy-vs-current}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Problems in the Legacy WebRTC Mesh Design}
+\label{subsec:rt-legacy-problems}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Identified problems in the legacy WebRTC mesh architecture.}
+    \label{tab:rt-legacy-problems}
+    \begin{tabular}{>{\bfseries}p{3cm} p{11cm}}
+        \toprule
+        Area & Problem \\
+        \midrule
+        Bandwidth &
+            In a 10-person meeting, each user uploaded 9 video streams and downloaded 9.
+            Upload bandwidth was exhausted at approximately 4--5 participants on typical
+            home connections, causing frozen video and dropped calls. \\[4pt]
+        CPU scaling &
+            Each browser ran $N-1$ simultaneous video encoders. At 10 participants, thermal
+            throttling degraded video quality even before the network was saturated. \\[4pt]
+        Renegotiation &
+            Adding or removing tracks (camera toggle, screen share) required full SDP
+            renegotiation with every peer. Coordinating $N-1$ simultaneous renegotiations
+            introduced race conditions that caused blank-screen failures across browsers. \\[4pt]
+        State synchronisation &
+            Media state (muted, camera off) was broadcast manually via STOMP
+            \texttt{sendMediaState}. Dropped messages caused silent divergence between
+            the UI and the actual WebRTC track state. \\[4pt]
+        Presence tracking &
+            Presence relied on STOMP \texttt{SessionDisconnectEvent}. A brief network hiccup
+            caused a full leave/rejoin cycle in the UI instead of a transparent reconnection. \\[4pt]
+        Server-side features &
+            A P2P mesh cannot support simulcast, active speaker detection, adaptive bitrate,
+            server-side recording, or waiting-room admission. \\[4pt]
+        God controller &
+            \texttt{MeetingSignalingController} handled join, leave, SDP relay, media state,
+            hand raise, and chat in one class --- a textbook single-responsibility violation. \\[4pt]
+        Participant cap &
+            The \texttt{default-max-participants: 10} was a soft ceiling imposed by the
+            bandwidth and CPU constraints of the mesh. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{How the Current Design Fixes Each Problem}
+\label{subsec:rt-current-fixes}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Current architecture fixes mapped to the legacy problems.}
+    \label{tab:rt-current-fixes}
+    \begin{tabular}{>{\bfseries}p{3cm} p{11cm}}
+        \toprule
+        Theme & Fix \\
+        \midrule
+        Bandwidth &
+            SFU routing: each browser uploads one stream; LiveKit fans it out. Upload
+            bandwidth per participant is $O(1)$. \\[4pt]
+        CPU &
+            Simulcast and dynacast: the browser sends two quality layers; LiveKit forwards
+            only the layer each receiver can handle (\texttt{adaptiveStream: true},
+            \texttt{dynacast: true}). Off-screen tiles receive the low-quality layer. \\[4pt]
+        Renegotiation &
+            The SFU owns all track management. The browser calls
+            \texttt{localParticipant.setCameraEnabled(bool)} once; LiveKit handles all
+            downstream negotiation. \\[4pt]
+        State sync &
+            Participant metadata: mute state, hand raise, language preferences, and
+            \texttt{captionsOpen} are stored as JSON on the LiveKit participant and broadcast
+            atomically. No STOMP state; no divergence. \\[4pt]
+        Presence &
+            Native LiveKit events (\texttt{ParticipantConnected}/\texttt{Disconnected}) are
+            driven by the SFU heartbeat. Reconnection is transparent. \\[4pt]
+        Server features &
+            Host moderation via the LiveKit server API. \texttt{HostModerationService} calls
+            \texttt{removeParticipant}, \texttt{muteParticipant}, and
+            \texttt{updateRoomMetadata} directly. Spotlight, forced mute, and room-wide
+            toggles are all server-enforced. \\[4pt]
+        Decomposition &
+            Ten focused single-responsibility services under \texttt{service/meeting/}.
+            \texttt{MeetingSignalingController} now routes only chat and caption demand. \\[4pt]
+        Participant cap &
+            50 participants (LiveKit default, configurable). \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{The Big Picture of the Change}
+\label{subsec:rt-big-picture}
+
+Figure~\ref{fig:rt-legacy-vs-current} summarises the six structural shifts from the legacy
+design to the current one.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth, keepaspectratio]{figures/rt_15_legacy_vs_current_summary.png}
+    \caption{The six structural shifts from the legacy WebRTC mesh to the current LiveKit
+    SFU design. Each arrow represents a direct replacement of the legacy mechanism.}
+    \label{fig:rt-legacy-vs-current}
+\end{figure}
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Live Captions}
+\label{sec:rt-captions}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Overview}
+\label{subsec:rt-captions-overview}
+
+Live captions transcribe each speaker's microphone audio in near-real time and display
+attributed text in a shared captions panel. The feature is \textbf{demand-gated}: ASR only runs
+when at least one participant has the captions panel open, conserving compute when nobody
+requires captions. All caption transport goes through the LiveKit SFU; the Spring backend is not
+on the caption latency path. It handles only the demand gate (a flag on the room metadata) and
+best-effort persistence of finalised utterances.
+
+\subsection{Architecture}
+\label{subsec:rt-captions-arch}
+
+Figure~\ref{fig:rt-captions-arch} shows the full captions pipeline. The caption agent is a
+hidden LiveKit worker (it joins rooms with \texttt{WorkerPermissions(hidden=True)}, so it does
+not appear in the participant roster). It subscribes to each speaker's audio track
+independently, runs energy-based Voice Activity Detection (VAD) to detect utterance boundaries
+at approximately 2--3 second intervals, transcribes each detected utterance, and forwards the
+result to the LiveKit data channel.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/rt_11_captions_architecture.png}
+    \caption{Live captions pipeline architecture. The caption demand flows left-to-right from
+    the browser through STOMP to \texttt{CaptionDemandService}, which sets the
+    \texttt{captionsActive} flag in LiveKit room metadata. The agent reads this flag to gate
+    ASR. Caption results flow from the agent directly to the browser via the LiveKit data
+    channel, bypassing the Spring backend entirely on the live display path.}
+    \label{fig:rt-captions-arch}
+\end{figure}
+
+\subsection{The Demand Gate}
+\label{subsec:rt-captions-demand}
+
+\texttt{CaptionDemandService} tracks a per-meeting set of STOMP session IDs representing
+participants currently watching captions. Session IDs are used instead of user IDs so that
+multiple browser tabs from the same user are counted independently, and a closed tab cannot
+permanently pin captions on.
+
+\begin{itemize}
+    \item \textbf{0 $\rightarrow$ 1 subscriber}: \texttt{captionsActive = true} is set immediately.
+    \item \textbf{Last subscriber leaves}: a three-second grace period is scheduled. If a new
+          subscriber arrives within the grace window, the clear is cancelled. This prevents
+          the agent from flapping on and off when a user briefly closes and reopens the panel
+          or when a STOMP reconnect happens.
+    \item \textbf{Tab hard-close}: the \texttt{SessionDisconnectEvent} automatically removes
+          the session from all meeting sets, scheduling the graced clear. Captions can never
+          be permanently stuck on by a crashed client.
+\end{itemize}
+
+\subsection{Model Routing}
+\label{subsec:rt-captions-routing}
+
+The caption agent reads each speaker's \texttt{spokenLanguageCode} from their LiveKit
+participant metadata. This field is embedded in the join token by
+\texttt{ParticipantTokenFactory} and is required at registration, so the agent always has a
+deterministic routing decision with no auto-detection fallback.
+
+\begin{table}[htbp]
+    \centering
+    \caption{ASR model routing by spoken language code.}
+    \label{tab:rt-asr-routing}
+    \begin{tabular}{>{\ttfamily}p{3.5cm} p{4.5cm} p{6cm}}
+        \toprule
+        \normalfont\textbf{spokenLanguageCode} & \textbf{Model} & \textbf{Notes} \\
+        \midrule
+        EN  & faster-whisper \texttt{base.en} & CPU-viable; $\sim$2--3 second cadence \\
+        EGY & NeMo EgypTalk (\texttt{EgypTalk-ASR-v2}) & CPU-viable per AI team benchmarks \\
+        mock (dev toggle) & \texttt{MockTranscriber} & Returns placeholder text; full pipeline still runs \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{The Data Channel Delivery Path}
+\label{subsec:rt-captions-datachannel}
+
+The caption agent publishes each finalised utterance as a JSON packet on the \texttt{captions}
+data channel, targeted only at participants whose \texttt{captionsOpen} metadata flag is
+\texttt{true}:
+
+\begin{lstlisting}[language=Java, caption={Caption segment JSON payload sent over the LiveKit
+data channel.}, label={lst:caption-payload}]
+{
+  "id": "<uuid>",
+  "text": "Hello, how are you?",
+  "speakerIdentity": "42",
+  "final": true,
+  "spokenLanguageCode": "EN"
+}
+\end{lstlisting}
+
+The \texttt{useLiveCaptions} hook on the frontend listens to \texttt{RoomEvent.DataReceived}
+for the \texttt{"captions"} topic. It maintains a \texttt{Map<id, segment>} so that interim
+updates replace the previous version of the same utterance in place. The segments are then
+passed to \texttt{groupCaptionSegments}, which coalesces rapid consecutive segments from the
+same speaker into rolling turns (similar to Google Meet), preventing the captions panel from
+flickering with many short updates.
+
+A notable implementation detail is the choice of \texttt{RoomEvent.DataReceived} over the
+higher-level \texttt{useTranscriptions()} hook provided by the \texttt{@livekit/components-react}
+library. On the self-hosted LiveKit server version deployed by Ishara (v1.12.0), the agent's
+\texttt{publish\_transcription} call is delivered as a \texttt{DataReceived} event and is not
+bridged to the text stream that \texttt{useTranscriptions()} reads. The direct event listener
+also carries correct speaker attribution via \texttt{participant.identity}, which the
+higher-level hook does not expose at this server version.
+
+\subsection{Persistence}
+\label{subsec:rt-captions-persistence}
+
+Finalised utterances are batched and POSTed to
+\texttt{POST /internal/meetings/\{code\}/captions} with an \texttt{X-Worker-Secret} header.
+\texttt{CaptionCallbackController} validates the secret and delegates to
+\texttt{CaptionService}, which writes one database row per utterance containing the speaker,
+spoken language, text, and timestamp. Persistence is fully decoupled from the live display path:
+if the callback is briefly unreachable, captions still render in real time.
+
+\subsection{Live Captions Flow}
+\label{subsec:rt-captions-flow}
+
+Figure~\ref{fig:rt-seq-captions} shows the end-to-end sequence from a participant opening the
+captions panel through to text appearing on screen and being persisted.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/rt_12_seq_live_captions.png}
+    \caption{End-to-end live captions sequence. The caption panel toggle triggers the STOMP
+    demand signal and the LiveKit metadata update in parallel. The ASR result travels directly
+    from the agent to the browser over the data channel; Spring is involved only in the
+    demand gate and the asynchronous persistence callback.}
+    \label{fig:rt-seq-captions}
+\end{figure}
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Real-Time Sign-Language Translation}
+\label{sec:rt-sign}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Overview}
+\label{subsec:rt-sign-overview}
+
+Real-time sign translation allows a deaf or hard-of-hearing participant to communicate in sign
+language during a meeting. The browser captures the signer's body keypoints using
+\textbf{MediaPipe Holistic}, streams them to a server-side sign agent over the LiveKit data
+channel, and the agent returns translated text that appears in the same captions panel as speech
+captions. The Conformer CTC model that converts a keypoint sequence into glosses is a black box
+at this layer; its architecture and training are documented in
+Chapter~\ref{ch:conformer-architecture}.
+
+\subsection{Architecture}
+\label{subsec:rt-sign-arch}
+
+Figure~\ref{fig:rt-sign-arch} shows the full sign translation pipeline. MediaPipe runs entirely
+in the browser --- no raw video is ever sent over the network. Only the compact numerical
+keypoint representation (172 floats per frame) is transmitted, which is orders of magnitude
+smaller than a video stream.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/rt_13_sign_architecture.png}
+    \caption{Real-time sign translation pipeline. MediaPipe Holistic extracts 86 body
+    landmarks in the browser. After body-centric normalisation, keypoint batches are packed
+    into binary Float32 arrays and published to the \texttt{sign-keypoints} data channel.
+    The sign agent accumulates frames in a \texttt{KeypointBuffer} and runs Conformer CTC
+    inference when a SPACE-key segment boundary arrives on the \texttt{sign-segment} channel.
+    The translated text is returned on the \texttt{sign-text} channel.}
+    \label{fig:rt-sign-arch}
+\end{figure}
+
+\subsection{MediaPipe Keypoint Capture}
+\label{subsec:rt-sign-mediapipe}
+
+\texttt{useMediaPipeHolistic} loads MediaPipe Holistic from CDN, draws the local camera track
+onto an off-screen canvas, and feeds each frame to the model at approximately 30 fps.
+Table~\ref{tab:rt-landmarks} shows the four landmark sets extracted per frame.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Landmark sets extracted by MediaPipe Holistic per frame.}
+    \label{tab:rt-landmarks}
+    \begin{tabular}{p{3cm} p{2.5cm} p{8.5cm}}
+        \toprule
+        \textbf{Landmark set} & \textbf{Count} & \textbf{Position in wire format (flat index)} \\
+        \midrule
+        Right hand  & 21 landmarks & Indices 0--41 \\
+        Left hand   & 21 landmarks & Indices 42--83 \\
+        Lips (key points) & 19 landmarks & Indices 84--121 \\
+        Upper-body pose & 25 landmarks & Indices 122--171 \\
+        \midrule
+        \textbf{Total} & \textbf{86 landmarks} & \textbf{172 float values per frame} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The \texttt{assembleIsharah()} function then applies \textbf{body-centric normalisation}:
+coordinates are translated so the chest midpoint (the midpoint between the left and right
+shoulder landmarks) becomes the origin, then scaled by the shoulder width $w_s$:
+
+\begin{equation}
+    \label{eq:body-centric-norm}
+    (\hat{x},\, \hat{y}) = \frac{(x - x_{\text{chest}},\; y - y_{\text{chest}})}{w_s}
+\end{equation}
+
+Missing landmarks (where MediaPipe found no detection) are kept as exactly \texttt{0.0},
+which is the convention the trained Conformer model uses for absent data. If pose detection
+itself fails (both shoulders are zero), the function returns an all-zero vector rather than
+propagating NaN values downstream.
+
+\subsection{Segmentation Modes}
+\label{subsec:rt-sign-segmentation}
+
+The Conformer CTC model requires a \textbf{temporally bounded sequence} of keypoints
+representing a single sign gesture. Two segmentation modes exist, controlled by the
+environment variable \texttt{VITE\_SIGN\_SEGMENTATION}:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Sign language segmentation modes.}
+    \label{tab:rt-segmentation}
+    \begin{tabular}{>{\bfseries}p{2.5cm} p{1.5cm} p{10cm}}
+        \toprule
+        Mode & Default & How boundaries are determined \\
+        \midrule
+        manual  & Yes & The signer presses SPACE to start a gesture utterance and SPACE again to end it. Only real captured frames are transmitted; nothing is sent outside a recording window. \\[4pt]
+        continuous & No & A sliding window fed at a fixed rate; the server uses a time-based window to segment the stream. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Manual mode is the production default. It gives the signer explicit control over utterance
+boundaries, eliminates the padding artefacts of the continuous mode, and delivers clean
+sequences to the model.
+
+\subsection{Design Evolution: Continuous to Manual Segmentation}
+\label{subsec:rt-sign-evolution}
+
+The continuous mode was the first implementation. It sent a steady stream of two keypoint
+frames every 100 ms, padding with the last known frame (or zeros on camera-off) to keep the
+server's sliding window fed. Two problems emerged in practice. First, MediaPipe's inference rate
+varies between 5 and 10 fps under load; the 100 ms batch interval drained the frame queue
+faster than new frames arrived, producing batches that were mostly padding rather than real
+gesture data. Second, the Conformer CTC model was trained on complete, non-padded sequences; a
+sequence that was 60\% last-frame padding looked nothing like the training distribution and
+degraded translation accuracy significantly.
+
+Manual SPACE-key segmentation solves both problems: only real captured frames are transmitted,
+only while a gesture is actively being signed. The model consistently receives a clean sequence
+of exactly the frames the signer produced.
+
+\subsection{Keypoint Wire Format}
+\label{subsec:rt-sign-wire}
+
+\texttt{useSignKeypointPublisher} emits a binary batch every 100 ms while
+\texttt{isSigningActive} is true and (in manual mode) while a SPACE-key recording is open.
+The wire format is a raw \texttt{Float32Array}:
+
+\begin{lstlisting}[language=Java, caption={Keypoint batch wire format. The server reads
+\texttt{frameCount} to determine how many 172-float frames follow; N may differ per batch.},
+label={lst:keypoint-wire}]
+[ seq (1 float) | frameCount (1 float) | frame_0[172] | frame_1[172] | ... ]
+\end{lstlisting}
+
+The variable \texttt{frameCount} field is what makes the manual mode work cleanly: the server's
+\texttt{\_decode\_keypoint\_batch} reads the count and processes exactly that many frames,
+with no requirement for a fixed N.
+
+\subsection{Signing Control Broadcast}
+\label{subsec:rt-sign-ctrl}
+
+When a participant toggles signing on, they broadcast a \texttt{signing-ctrl} packet to all
+participants so their captions panel opens automatically:
+
+\begin{lstlisting}[language=Java, caption={Signing control broadcast payload on the
+\texttt{signing-ctrl} data channel topic.}, label={lst:signing-ctrl}]
+{ "action": "start" | "stop", "signerIdentity": "42" }
+\end{lstlisting}
+
+Every other client listens to \texttt{RoomEvent.DataReceived} on this topic. On
+\texttt{"start"}, it calls \texttt{setIsCaptionsOpen(true)}. On \texttt{"stop"}, it leaves the
+panel open so observers can continue reading and close it manually if they wish.
+
+\subsection{Real-Time Sign Translation Flow}
+\label{subsec:rt-sign-flow}
+
+Figure~\ref{fig:rt-seq-sign} shows the end-to-end sequence from the signer activating the
+signing button through to translated text appearing in all observers' captions panels.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/rt_14_seq_sign_translation.png}
+    \caption{End-to-end real-time sign translation sequence. MediaPipe keypoints are streamed
+    as binary Float32 batches on the \texttt{sign-keypoints} channel during a SPACE-key
+    recording window. The sign agent accumulates frames in its \texttt{KeypointBuffer},
+    runs Conformer CTC inference on segment close, and returns the translated text on the
+    \texttt{sign-text} channel. The result appears in all observers' captions panels tagged
+    with the signer's name and language badge.}
+    \label{fig:rt-seq-sign}
+\end{figure}
+
+\subsection{Unified Speech and Sign Captions Panel}
+\label{subsec:rt-sign-unified}
+
+Both caption streams --- speech (\texttt{"captions"} topic) and sign (\texttt{"sign-text"}
+topic) --- are consumed by the same \texttt{useLiveCaptions} hook and merged into one
+\texttt{LiveCaptionSegment[]} array. The only rendering difference is the display name: sign
+segments append the \texttt{signerTag} field (for example, \texttt{[ArSL]}) to distinguish
+them from speech output:
+
+\begin{lstlisting}[language=Java, caption={Speaker name construction for speech vs.\ sign
+segments in the unified captions panel.}, label={lst:caption-names}]
+// Speech:  speakerName = "Alice"
+// Sign:    speakerName = "Ahmed [ArSL]"
+\end{lstlisting}
+
+\texttt{groupCaptionSegments} coalesces rapid consecutive segments from the same speaker or
+signer into one rolling line, preventing the panel from flickering with many short updates.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Summary}
+\label{sec:rt-summary}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+Ishara's real-time meeting subsystem is a three-layer stack that converts a standard video call
+into an accessible communication platform.
+
+\textbf{The meeting platform} migrated from a WebRTC mesh ($O(N^2)$ bandwidth, fragile
+per-peer renegotiation, STOMP-signalled SDP and ICE) to a LiveKit SFU ($O(N)$ bandwidth,
+server-managed track routing, no client-side renegotiation). The backend now only mints tokens,
+manages the join and waiting-room handshake, and processes four signed webhooks that keep
+PostgreSQL in sync with the live SFU state. Ten focused service classes replaced the 500-line
+god service. Every state transition --- admit, deny, meeting started, meeting ended --- is
+pushed over the STOMP socket or the LiveKit event system; nothing is polled.
+
+\textbf{Live captions} are driven by a hidden LiveKit worker that subscribes to each speaker's
+clean, unmixed audio track and routes to the correct ASR model based on the
+\texttt{spokenLanguageCode} the speaker declared at registration. A demand gate ensures ASR
+only runs when at least one participant has the panel open. Captions are delivered over the
+LiveKit data channel directly to the browser; Spring is not on the latency path. Finalised
+utterances are persisted asynchronously via a secret-authenticated internal callback.
+
+\textbf{Real-time sign translation} captures 86 body landmarks per frame in the browser using
+MediaPipe Holistic, normalises them in body-centric coordinates, and streams batches of 172-float
+keypoints over the LiveKit data channel to the sign agent. Manual SPACE-key segmentation gives
+the signer explicit control over utterance boundaries, eliminates the padding artefacts of the
+earlier continuous sliding-window mode, and delivers clean sequences to the Conformer CTC model.
+Translation results flow back on a separate data channel and are merged into the same captions
+panel as speech, with a language badge distinguishing sign output from voice.
+
+The net result is an architecture where media never touches the backend, AI inference runs in
+independently scalable workers, all real-time state is pushed rather than polled, and the
+meeting platform, captions, and sign translation are cleanly layered without any duplication of
+mechanism.

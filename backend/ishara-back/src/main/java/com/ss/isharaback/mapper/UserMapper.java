@@ -16,7 +16,7 @@ public class UserMapper {
     /**
      * Convert User entity to UserResponse DTO
      */
-    public UserResponse toResponse(User user) {
+    public UserResponse toResponse(User user, String avatarUrl) {
         if (user == null) {
             return null;
         }
@@ -25,6 +25,7 @@ public class UserMapper {
                 .id(user.getId())
                 .name(user.getName())
                 .email(user.getEmail())
+                .avatarUrl(avatarUrl)
                 .preferredSignLanguage(languageMapper.toDto(user.getPreferredSignLanguage()))
                 .preferredCaptionLanguage(languageMapper.toDto(user.getPreferredCaptionLanguage()))
                 .preferredSpokenLanguage(languageMapper.toDto(user.getPreferredSpokenLanguage()))

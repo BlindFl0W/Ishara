@@ -80,7 +80,7 @@ export default function Upload() {
       <div className={styles['header-section']}>
         <h1 className={styles['header-title']}>Video Translation</h1>
         <p className={styles.subheading}>
-          Upload one or more videos to translate sign language to text and speech.
+          Upload one or more videos (max 6 minutes / 500MB each) to translate sign language to text and speech.
         </p>
       </div>
 
@@ -88,7 +88,7 @@ export default function Upload() {
         <div className={styles['upload-card']}>
           <UploadDropzone
             validationError={validationError}
-            onFilesDrop={addFiles}
+            onFilesDrop={(files) => addFiles(files, setValidationError)}
             onValidationError={setValidationError}
           />
 
@@ -210,18 +210,21 @@ function CurrentDetail({ entry, status, showStartOver, onCancel, onRetry, onRese
     case 'tracking':
       return <ProcessingStepper currentStatus={status} onCancel={() => onCancel(entry.localId)} />;
 
-    case 'error':
+    case 'error': {
+      const isDurationError = entry.error?.includes('too long') || false;
       return (
         <div className={styles['result-error']}>
           <p>{entry.error ?? 'Upload failed. Please try again.'}</p>
           <div className={styles['detail-actions']}>
-            <button
-              type="button"
-              className={`${styles.btn} ${styles['btn--primary']}`}
-              onClick={() => onRetry(entry.localId)}
-            >
-              Try Again
-            </button>
+            {!isDurationError && (
+              <button
+                type="button"
+                className={`${styles.btn} ${styles['btn--primary']}`}
+                onClick={() => onRetry(entry.localId)}
+              >
+                Try Again
+              </button>
+            )}
             {showStartOver && (
               <button type="button" className={`${styles.btn} ${styles['btn--cancel']}`} onClick={onReset}>
                 Start Over
@@ -230,6 +233,7 @@ function CurrentDetail({ entry, status, showStartOver, onCancel, onRetry, onRese
           </div>
         </div>
       );
+    }
 
     case 'done':
       if (status?.status === 'COMPLETED') {
@@ -245,9 +249,10 @@ function CurrentDetail({ entry, status, showStartOver, onCancel, onRetry, onRese
         );
       }
       if (status?.status === 'FAILED') {
+        const isDurationError = status.errorMessage?.includes('too long') || false;
         return (
           <Fragment>
-            <TranslationErrorCard result={status} onRetry={() => onRetry(entry.localId)} />
+            <TranslationErrorCard result={status} onRetry={isDurationError ? undefined : () => onRetry(entry.localId)} />
             {showStartOver && (
               <button type="button" className={`${styles.btn} ${styles['btn--history']}`} onClick={onReset}>
                 Start Over

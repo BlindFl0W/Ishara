@@ -262,6 +262,29 @@ public class LiveKitService {
         }
     }
 
+    /**
+     * Flip the room-level {@code summaryActive} flag that every client reads to show the
+     * "capturing for summary" indicator. Read-merge-write so it preserves host-owned metadata,
+     * mirroring {@link #setRoomCaptionsActive}. Best-effort: a no-op if the room is gone.
+     *
+     * @param roomName the LiveKit room name (= meeting code)
+     * @param active   true while summarization is enabled, false to clear the flag
+     */
+    public void setRoomSummaryActive(String roomName, boolean active) {
+        try {
+            Map<String, Object> metadata = readRoomMetadata(roomName);
+            if (active) {
+                metadata.put("summaryActive", true);
+            } else {
+                metadata.remove("summaryActive");
+            }
+            roomServiceClient.updateRoomMetadata(roomName, objectMapper.writeValueAsString(metadata)).execute();
+            log.info("LiveKit: summaryActive={} for room '{}'", active, roomName);
+        } catch (Exception e) {
+            log.warn("Failed to set summaryActive={} for room '{}': {}", active, roomName, e.getMessage());
+        }
+    }
+
     /** Read and parse the current room metadata JSON, or an empty map if absent/unparseable. */
     private Map<String, Object> readRoomMetadata(String roomName) {
         try {

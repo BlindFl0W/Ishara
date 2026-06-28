@@ -41,57 +41,64 @@ public class TranslationCallbackService {
      */
     @Transactional
     public void processCallback(Long id, TranslationCallback callback) {
-        log.info("Received callback for translation id={}: status={}", id, callback.getStatus());
-
-        VideoTranslation translation = translationRepository.findById(id)
-                .orElseThrow(() -> {
-                    log.error("Translation not found: id={}", id);
-                    return new EntityNotFoundException("Translation not found: " + id);
-                });
-
-        // Idempotency / cancel-wins: once a translation is in any terminal state, ignore further
-        // callbacks. Retry deliberately resets the row to a non-terminal state first, so retried
-        // results are still processed; duplicates and late results for a cancelled job are dropped.
-        if (isTerminal(translation.getStatus())) {
-            log.info("Ignoring callback for id={}: already terminal ({}, deliveryId={})",
-                    id, translation.getStatus(), callback.getDeliveryId());
-            return;
+        if (callback.getTraceId() != null) {
+            org.slf4j.MDC.put("traceId", callback.getTraceId());
         }
-
         try {
-            translation.setResultDeliveryId(callback.getDeliveryId());
-            translation.setStage(null);
-            if ("COMPLETED".equalsIgnoreCase(callback.getStatus())) {
-                translation.setTranslatedText(textSanitizer.sanitizeResultText(callback.getTranslatedText()));
-                translation.setSourceText(textSanitizer.sanitizeResultText(callback.getSourceText()));
-                translation.setGlosses(callback.getGlosses());
-                translation.setProcessingTimeMs(callback.getProcessingTimeMs());
-                translation.setStatus(TranslationStatus.COMPLETED);
-                translation.setErrorMessage(null);
-                log.info("Translation completed successfully for id={}", id);
-            } else {
-                translation.setStatus(TranslationStatus.FAILED);
-                translation.setErrorMessage(callback.getErrorMessage());
-                log.warn("Translation failed for id={}, error={}", id, callback.getErrorMessage());
+            log.info("Received callback for translation id={}: status={}", id, callback.getStatus());
+
+            VideoTranslation translation = translationRepository.findById(id)
+                    .orElseThrow(() -> {
+                        log.error("Translation not found: id={}", id);
+                        return new EntityNotFoundException("Translation not found: " + id);
+                    });
+
+            if (isTerminal(translation.getStatus())) {
+                log.info("Ignoring callback for id={}: already terminal ({}, deliveryId={})",
+                        id, translation.getStatus(), callback.getDeliveryId());
+                return;
             }
-        } catch (Exception e) {
-            translation.setStatus(TranslationStatus.FAILED);
-            translation.setErrorMessage(e.getMessage());
-            log.error("Failed to process callback for id={}, error={}", id, e.getMessage());
-        }
 
-        translation = translationRepository.save(translation);
-
-        notifier.pushStatus(translation);
-
-        // Optional storage reclaim: drop the source video once translated (opt-in; off by default).
-        if (deleteVideoAfterComplete
-                && translation.getStatus() == TranslationStatus.COMPLETED
-                && translation.getVideoPath() != null) {
             try {
-                minioStorageService.deleteVideo(translation.getVideoPath());
+                translation.setResultDeliveryId(callback.getDeliveryId());
+                translation.setStage(null);
+                if ("COMPLETED".equalsIgnoreCase(callback.getStatus())) {
+                    translation.setTranslatedText(textSanitizer.sanitizeResultText(callback.getTranslatedText()));
+                    translation.setSourceText(textSanitizer.sanitizeResultText(callback.getSourceText()));
+                    translation.setGlosses(callback.getGlosses());
+                    translation.setProcessingTimeMs(callback.getProcessingTimeMs());
+                    translation.setStatus(TranslationStatus.COMPLETED);
+                    translation.setErrorMessage(null);
+                    log.info("Translation completed successfully for id={} (totalMs={}, extractionMs={}, recognitionMs={}, translationMs={})", 
+                            id, callback.getProcessingTimeMs(), callback.getExtractionTimeMs(), callback.getRecognitionTimeMs(), callback.getTranslationTimeMs());
+                } else {
+                    translation.setStatus(TranslationStatus.FAILED);
+                    translation.setErrorMessage(callback.getErrorMessage());
+                    log.warn("Translation failed for id={}, error={}", id, callback.getErrorMessage());
+                }
             } catch (Exception e) {
-                log.warn("Failed to delete source video for completed translation {}: {}", id, e.getMessage());
+                translation.setStatus(TranslationStatus.FAILED);
+                translation.setErrorMessage(e.getMessage());
+                log.error("Failed to process callback for id={}, error={}", id, e.getMessage());
+            }
+
+            translation = translationRepository.save(translation);
+
+            notifier.pushStatus(translation);
+
+            // Optional storage reclaim: drop the source video once translated (opt-in; off by default).
+            if (deleteVideoAfterComplete
+                    && translation.getStatus() == TranslationStatus.COMPLETED
+                    && translation.getVideoPath() != null) {
+                try {
+                    minioStorageService.deleteVideo(translation.getVideoPath());
+                } catch (Exception e) {
+                    log.warn("Failed to delete source video for completed translation {}: {}", id, e.getMessage());
+                }
+            }
+        } finally {
+            if (callback.getTraceId() != null) {
+                org.slf4j.MDC.remove("traceId");
             }
         }
     }

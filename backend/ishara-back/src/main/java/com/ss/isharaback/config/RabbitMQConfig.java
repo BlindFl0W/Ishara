@@ -20,6 +20,14 @@ public class RabbitMQConfig {
     public static final String DLQ = "translation.dlq";
     public static final String DLQ_ROUTING_KEY = "translation.dead";
 
+    // ── Meeting summarization topology (mirrors the translation queue) ──────────────────────────
+    public static final String SUMMARY_EXCHANGE = "summary.exchange";
+    public static final String SUMMARY_QUEUE = "summary.queue";
+    public static final String SUMMARY_ROUTING_KEY = "summary.process";
+    public static final String SUMMARY_DLX = "summary.dlx";
+    public static final String SUMMARY_DLQ = "summary.dlq";
+    public static final String SUMMARY_DLQ_ROUTING_KEY = "summary.dead";
+
     @Bean
     public DirectExchange translationExchange() {
         return new DirectExchange(EXCHANGE);
@@ -63,6 +71,46 @@ public class RabbitMQConfig {
                 .bind(translationDlq)
                 .to(translationDlx)
                 .with(DLQ_ROUTING_KEY);
+    }
+
+    // ── Summary beans ───────────────────────────────────────────────────────────────────────────
+
+    @Bean
+    public DirectExchange summaryExchange() {
+        return new DirectExchange(SUMMARY_EXCHANGE);
+    }
+
+    /**
+     * Summary work queue with a dead-letter exchange for rejected jobs. As with the translation
+     * queue, the args are immutable — recreate the queue (`docker compose down -v`) if it already
+     * exists without them. The summary worker (ai/summary-agent) declares the same args.
+     */
+    @Bean
+    public Queue summaryQueue() {
+        return QueueBuilder.durable(SUMMARY_QUEUE)
+                .withArgument("x-dead-letter-exchange", SUMMARY_DLX)
+                .withArgument("x-dead-letter-routing-key", SUMMARY_DLQ_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    public Binding summaryBinding(Queue summaryQueue, DirectExchange summaryExchange) {
+        return BindingBuilder.bind(summaryQueue).to(summaryExchange).with(SUMMARY_ROUTING_KEY);
+    }
+
+    @Bean
+    public DirectExchange summaryDlx() {
+        return new DirectExchange(SUMMARY_DLX);
+    }
+
+    @Bean
+    public Queue summaryDlq() {
+        return QueueBuilder.durable(SUMMARY_DLQ).build();
+    }
+
+    @Bean
+    public Binding summaryDlqBinding(Queue summaryDlq, DirectExchange summaryDlx) {
+        return BindingBuilder.bind(summaryDlq).to(summaryDlx).with(SUMMARY_DLQ_ROUTING_KEY);
     }
 
     @Bean

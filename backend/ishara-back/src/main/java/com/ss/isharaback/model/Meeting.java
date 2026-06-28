@@ -3,6 +3,7 @@ package com.ss.isharaback.model;
 import com.ss.isharaback.model.enums.MeetingAccessType;
 import com.ss.isharaback.model.enums.MeetingStatus;
 import com.ss.isharaback.model.enums.MeetingType;
+import com.ss.isharaback.model.enums.SummaryLanguage;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -78,6 +79,14 @@ public class Meeting {
     @Column(name = "livekit_room_sid", length = 100)
     private String livekitRoomSid;
 
+    /** Google Calendar event id, set when the host scheduled with calendar sync on. Null otherwise. */
+    @Column(name = "google_event_id", length = 255)
+    private String googleEventId;
+
+    /** Google Calendar event htmlLink — surfaced on the dashboard scheduled card. */
+    @Column(name = "google_event_link", length = 1000)
+    private String googleEventLink;
+
     /**
      * Waiting-room access policy for non-host joiners. {@code ADMIT_FIRST} (default)
      * routes them through the waiting room; {@code OPEN} lets them in directly. This is
@@ -88,6 +97,20 @@ public class Meeting {
     @Column(name = "access_type", length = 20)
     @Builder.Default
     private MeetingAccessType accessType = MeetingAccessType.ADMIT_FIRST;
+
+    /**
+     * Whether the host enabled AI summarization for this meeting. While true, the caption demand
+     * gate keeps transcription running for the whole meeting (independent of live-caption viewers)
+     * so a full transcript is captured; on meeting end this drives the summarization job.
+     */
+    @Column(name = "summary_enabled", nullable = false)
+    @Builder.Default
+    private boolean summaryEnabled = false;
+
+    /** Target language the host chose for the summary (null until summary is enabled). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "summary_language", length = 10)
+    private SummaryLanguage summaryLanguage;
 
     // Relationships - all lazy loaded for performance
     @OneToMany(mappedBy = "meeting", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)

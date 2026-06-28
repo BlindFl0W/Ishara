@@ -45,6 +45,8 @@ public class MeetingMapper {
                 .status(meeting.getStatus())
                 .createdAt(meeting.getCreatedAt())
                 .participantCount(participantCount)
+                .googleEventId(meeting.getGoogleEventId())
+                .googleEventLink(meeting.getGoogleEventLink())
                 .build();
     }
 

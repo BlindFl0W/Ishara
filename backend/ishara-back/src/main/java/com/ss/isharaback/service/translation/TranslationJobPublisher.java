@@ -30,7 +30,10 @@ public class TranslationJobPublisher {
      * @param translation the persisted (saved) translation row — must be called inside a transaction
      */
     public void enqueueAfterCommit(VideoTranslation translation) {
+        String traceId = java.util.UUID.randomUUID().toString();
+        
         TranslationMessage message = TranslationMessage.builder()
+                .traceId(traceId)
                 .translationId(translation.getId())
                 .videoObjectKey(translation.getVideoPath())
                 .sourceLanguageCode(translation.getSourceSignLanguage().getCode())
@@ -40,8 +43,13 @@ public class TranslationJobPublisher {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                translationProducer.sendTranslationRequest(message);
-                log.info("Enqueued translation job after commit: id={}", message.getTranslationId());
+                org.slf4j.MDC.put("traceId", traceId);
+                try {
+                    translationProducer.sendTranslationRequest(message);
+                    log.info("Enqueued translation job after commit: id={}", message.getTranslationId());
+                } finally {
+                    org.slf4j.MDC.remove("traceId");
+                }
             }
         });
     }

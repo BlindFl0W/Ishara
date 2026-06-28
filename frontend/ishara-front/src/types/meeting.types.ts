@@ -1,4 +1,4 @@
-import type {UserSummaryResponse} from "./user.types.ts";
+import type { UserSummaryResponse } from "./user.types.ts";
 
 export type MeetingEventType =
   | "CHAT_MESSAGE"
@@ -53,6 +53,8 @@ export interface MeetingCreatedResponse {
   type: MeetingType;
   scheduledStartTime: string | null;
   joinUrl: string;
+  /** Google Calendar event id when calendar sync was requested. */
+  googleEventId?: string | null;
 }
 
 export interface MeetingParticipantResponse {
@@ -134,6 +136,10 @@ export interface MeetingResponse {
   participantCount: number;
   /** True when the current user has an active session — drives the dashboard "Rejoin" CTA. */
   joined?: boolean;
+  /** Google Calendar event id when calendar sync was used. */
+  googleEventId?: string | null;
+  /** Google Calendar event link — surfaced on the scheduled card. */
+  googleEventLink?: string | null;
 }
 
 // Request types
@@ -150,8 +156,12 @@ export interface CreateLaterMeetingRequest {
 export interface CreateScheduledMeetingRequest {
   title?: string;
   description?: string;
-  scheduledStartTime: string;
-  scheduledEndTime?: string;
+  scheduledStartTime: string;   // ISO 8601 (with offset/Z)
+  scheduledEndTime?: string;    // ISO 8601
+  /** When true and the host has connected Google Calendar, create a Calendar event. */
+  addToGoogleCalendar?: boolean;
+  /** Attendee emails to invite on the Google Calendar event. */
+  attendeeEmails?: string[];
 }
 
 // STOMP message types (only chat remains — signaling removed with LiveKit migration)
@@ -174,6 +184,27 @@ export interface RoomMetadataUpdateRequest {
 
 export interface AccessTypeUpdateRequest {
   accessType: MeetingAccessType;
+}
+
+// ── Meeting summary ───────────────────────────────────────────────────────────
+
+export type SummaryStatus = "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
+
+export type SummaryLanguage = "AR" | "EN";
+
+export interface SummaryResponse {
+  id: number;
+  meetingId: number;
+  status: SummaryStatus;
+  language: SummaryLanguage | null;
+  summaryText: string | null;
+  aiModelUsed: string | null;
+  errorMessage: string | null;
+  generatedAt: string;
+}
+
+export interface SummaryEnableRequest {
+  language: SummaryLanguage;
 }
 
 export interface MeetingEventMessage {
