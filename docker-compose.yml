@@ -5,28 +5,17 @@ services:
     env_file:
       - .env
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
+    restart: unless-stopped
     volumes:
       - postgres-data:/var/lib/postgresql
     networks:
       - backend-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
       interval: 10s
       timeout: 5s
       retries: 5
-
-  # Browser DB GUI for inspecting tables/rows. Open http://localhost:8081 and connect with
-  # System=PostgreSQL, Server=postgres, and the POSTGRES_USER/PASSWORD/DB from .env.
-  adminer:
-    image: adminer:latest
-    container_name: adminer
-    ports:
-      - "8081:8080"
-    depends_on:
-      - postgres
-    networks:
-      - backend-network
 
   minio:
     image: minio/minio
@@ -39,8 +28,9 @@ services:
       MINIO_API_CORS_ALLOW_ORIGIN: ${MINIO_CORS_ALLOW_ORIGIN:-*}
     command: server /data --console-address ":9001"
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    restart: unless-stopped
     volumes:
       - minio-data:/data
     networks:
@@ -72,8 +62,9 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    restart: unless-stopped
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
       - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
@@ -89,7 +80,8 @@ services:
     image: redis:7-alpine
     container_name: redis-livekit
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
+    restart: unless-stopped
     volumes:
       - redis-data:/data
     networks:
@@ -101,7 +93,7 @@ services:
       retries: 5
 
   livekit:
-    image: livekit/livekit-server:latest
+    image: livekit/livekit-server:v1.8.3
     container_name: livekit-server
     # node-ip is the IP LiveKit advertises in ICE candidates. It must be reachable
     # by BOTH the host browser and the agent containers. 127.0.0.1 works for
@@ -110,6 +102,8 @@ services:
     command: --config /etc/livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
     volumes:
       - ./livekit.yaml:/etc/livekit.yaml:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    restart: unless-stopped
     ports:
       - "7880:7880" # HTTP + WebSocket API
       - "7881:7881" # RTC (WebRTC)
@@ -140,8 +134,11 @@ services:
       LIVEKIT_EXTERNAL_URL: ${LIVEKIT_EXTERNAL_URL:-}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
+      LIVEKIT_CLIENT_URL: ${LIVEKIT_CLIENT_URL:-wss://ishara-app.duckdns.org:7880}
       WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_TRANSLATE_API_KEY: ${GOOGLE_TRANSLATE_API_KEY}
+      APP_FRONTEND_BASE_URL: ${APP_FRONTEND_BASE_URL:-https://ishara-app.duckdns.org}
       SPRING_DATA_REDIS_HOST: redis
       MAIL_HOST: ${MAIL_HOST}
       MAIL_PORT: ${MAIL_PORT:-587}
@@ -150,7 +147,8 @@ services:
       MAIL_FROM: ${MAIL_FROM:-no-reply@ishara.app}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Ishara}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
@@ -176,6 +174,10 @@ services:
     container_name: ishara-frontend
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    restart: unless-stopped
     depends_on:
       - backend
     networks:
@@ -207,6 +209,7 @@ services:
       ASSETS_DIR: /app/assets
       # HF_TOKEN, GOOGLE_TRANSLATE_API_KEY, TASK_SOFT/HARD_LIMIT, MAX_VIDEO_FRAMES, etc.
       # are all read from env_file above; no need to repeat them here.
+    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -242,6 +245,7 @@ services:
         WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-base.en}
         HF_REVISION: ${HF_REVISION:-main}
     container_name: caption-agent
+    restart: unless-stopped
     environment:
       LIVEKIT_URL: ws://livekit:7880
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
@@ -281,7 +285,7 @@ services:
       - backend
     networks:
       - backend-network
-    profiles: ["captions"]
+    profiles: [ "captions" ]
 
   # ── Sign agent (real-time sign-language → text) ───────────────────────────
   # Opt-in via the `signs` profile:
@@ -309,6 +313,7 @@ services:
         SIGN_MODEL_FILE: ${SIGN_MODEL_FILE:-MODEL_CHECKPOINT.pt}
         SIGN_GLOSS2TEXT_FILE: ${SIGN_GLOSS2TEXT_FILE:-GLOSS2TEXT_CHECKPOINT.pt}
     container_name: sign-agent
+    restart: unless-stopped
     environment:
       LIVEKIT_URL: ws://livekit:7880
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
@@ -343,7 +348,7 @@ services:
       - backend
     networks:
       - backend-network
-    profiles: ["signs"]
+    profiles: [ "signs" ]
 
 volumes:
   postgres-data:
