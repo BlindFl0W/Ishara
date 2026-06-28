@@ -26,4 +26,6 @@ public class MeetingCreatedResponse {
     private OffsetDateTime scheduledStartTime;
     /** Shareable link for inviting others to the meeting. */
     private String joinUrl;
+    /** Google Calendar event id when calendar sync was requested. Null otherwise. */
+    private String googleEventId;
 }

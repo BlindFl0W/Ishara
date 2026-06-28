@@ -33,4 +33,8 @@ public class MeetingResponse {
      * have left.
      */
     private boolean joined;
+    /** Google Calendar event id — set when calendar sync was used. Null otherwise. */
+    private String googleEventId;
+    /** Google Calendar event link — surfaced on the dashboard scheduled card. */
+    private String googleEventLink;
 }
