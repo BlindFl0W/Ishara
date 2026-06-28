@@ -6,6 +6,7 @@ import com.ss.isharaback.dto.user.UserResponse;
 import com.ss.isharaback.exception.*;
 import com.ss.isharaback.mapper.UserMapper;
 import com.ss.isharaback.model.User;
+import com.ss.isharaback.repository.UserRepository;
 import com.ss.isharaback.security.GoogleTokenVerifier;
 import com.ss.isharaback.security.JwtTokenProvider;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
@@ -46,6 +47,7 @@ public class AuthService {
     private final GoogleTokenVerifier googleTokenVerifier;
     private final EmailVerificationService emailVerificationService;
     private final StringRedisTemplate stringRedisTemplate;
+    private final UserRepository userRepository;
     private final PasswordResetService passwordResetService;
     private final MinioStorageService minioStorageService;
 
@@ -156,16 +158,19 @@ public class AuthService {
         log.info("Registration attempt for email: {}", request.getEmail());
 
         // Register user (unverified by default)
-        // Load the created user to trigger OTP verification code sending
         User user = userService.register(request);
-        int resendInSeconds = emailVerificationService.sendCodeFor(user);
 
-        log.info("User registered successfully. Verification required for email: {}", request.getEmail());
+        // --- Email verification disabled for deployment ---
+        // int resendInSeconds = emailVerificationService.sendCodeFor(user);
+        // Mark user as verified immediately (skip OTP)
+        user.setEmailVerified(true);
+        userRepository.save(user);
+        log.info("User registered and auto-verified (email step skipped): {}", request.getEmail());
 
         return RegistrationResponse.builder()
                 .email(user.getEmail())
-                .verificationRequired(true)
-                .resendInSeconds(resendInSeconds)
+                .verificationRequired(false)
+                .resendInSeconds(0)
                 .build();
     }
 

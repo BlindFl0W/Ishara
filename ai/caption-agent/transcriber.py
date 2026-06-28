@@ -2,6 +2,7 @@ import logging
 import os
 import tempfile
 import threading
+import time
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -55,37 +56,68 @@ class WhisperTranscriber:
     Heavy deps (`faster_whisper`) are imported lazily on first use so the module loads — and
     mock mode / unit tests run — without them installed. Inference is serialized by a lock since
     the model is shared across speaker tracks and faster-whisper is not guaranteed thread-safe.
+
+    Weights are provisioned download-if-missing via provision.ensure_whisper() (mirrors
+    sign-agent); in Docker they are baked at build time so the check is instant.
     """
 
     def __init__(self, config: Config):
         self._model_size = config.whisper_model_size
+        self._assets_dir = config.assets_dir
+        self._revision = config.whisper_model_revision
         self._device = config.whisper_device
         self._compute_type = config.whisper_compute_type
         self._beam_size = config.whisper_beam_size
         self._model = None
+        self._model_path: str | None = None
         self._lock = threading.Lock()
+
+    def provision(self) -> str:
+        """Ensure the faster-whisper weights are on disk; return their local directory path."""
+        from provision import ensure_whisper
+        return ensure_whisper(self._model_size, self._revision, self._assets_dir)
 
     def _ensure_model(self) -> None:
         if self._model is None:
             from faster_whisper import WhisperModel
 
+            if self._model_path is None:
+                self._model_path = self.provision()
             logger.info(
-                "loading faster-whisper '%s' (%s/%s)…",
-                self._model_size, self._device, self._compute_type,
+                "loading faster-whisper '%s' from %s (%s/%s)…",
+                self._model_size, self._model_path, self._device, self._compute_type,
             )
             self._model = WhisperModel(
-                self._model_size, device=self._device, compute_type=self._compute_type
+                self._model_path, device=self._device, compute_type=self._compute_type
             )
-            logger.info("faster-whisper loaded")
+            logger.info(
+                "faster-whisper loaded | device=%s compute=%s",
+                self._device, self._compute_type,
+            )
 
     def transcribe(self, pcm: np.ndarray, language: str) -> CaptionResult:
+        duration_s = len(pcm) / 16000.0
+        logger.info(
+            "[1/3] INPUT  → lang=%s samples=%d (%.2fs)",
+            language, len(pcm), duration_s,
+        )
         with self._lock:
             self._ensure_model()
-            # faster-whisper accepts a float32 mono 16kHz numpy array directly.
-            segments, _info = self._model.transcribe(
+            t0 = time.perf_counter()
+            # faster-whisper returns a lazy generator; materialize it so inference
+            # completes inside the timed block before we join the text.
+            segments, info = self._model.transcribe(
                 pcm, beam_size=self._beam_size, language="en"
             )
-            text = " ".join(seg.text.strip() for seg in segments if seg.text.strip())
+            segment_list = list(segments)
+            elapsed = time.perf_counter() - t0
+
+        logger.info(
+            "[2/3] INFER  → whisper lang_prob=%.2f segments=%d elapsed=%.2fs",
+            info.language_probability, len(segment_list), elapsed,
+        )
+        text = " ".join(seg.text.strip() for seg in segment_list if seg.text.strip())
+        logger.info("[3/3] OUTPUT → text=%r final=True", text)
         return CaptionResult(text=text, is_final=True)
 
     def warmup(self, language: str) -> None:
@@ -96,35 +128,52 @@ class WhisperTranscriber:
 class NemoTranscriber:
     """Egyptian Arabic ASR via NeMo (EgypTalk-ASR-v2 FastConformer), CPU-viable.
 
-    Adapted from `ai/models/real time captioning/EgypTalk ASR/`: the `.nemo` checkpoint is pulled
-    from HuggingFace and restored once, then each chunk is written to a temp WAV (NeMo's
-    `transcribe()` takes file paths) and decoded. Lazy deps + a per-model lock as above.
+    Adapted from `ai/models/real time captioning/EgypTalk ASR/`: the `.nemo` checkpoint is
+    provisioned download-if-missing via provision.ensure_nemo() (mirrors sign-agent), restored
+    once, then each chunk is written to a temp WAV and decoded. Lazy deps + a per-model lock.
     """
 
     def __init__(self, config: Config):
         self._model_id = config.nemo_model_id
         self._model_file = config.nemo_model_file
+        self._assets_dir = config.assets_dir
+        self._revision = config.nemo_model_revision
         self._sample_rate = config.sample_rate
         self._model = None
+        self._model_path: str | None = None
         self._lock = threading.Lock()
+
+    def provision(self) -> str:
+        """Ensure the NeMo checkpoint is on disk; return its local file path."""
+        from provision import ensure_nemo
+        return ensure_nemo(self._model_id, self._model_file, self._revision, self._assets_dir)
 
     def _ensure_model(self) -> None:
         if self._model is None:
             import torch
-            from huggingface_hub import hf_hub_download
             from nemo.collections.asr.models import ASRModel
 
-            logger.info("loading NeMo '%s' (%s)…", self._model_id, self._model_file)
-            path = hf_hub_download(repo_id=self._model_id, filename=self._model_file)
-            model = ASRModel.restore_from(path)
-            model = model.to("cuda" if torch.cuda.is_available() else "cpu")
+            if self._model_path is None:
+                self._model_path = self.provision()
+            logger.info(
+                "loading NeMo '%s' from %s…",
+                self._model_id, self._model_path,
+            )
+            model = ASRModel.restore_from(self._model_path)
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+            model = model.to(device)
             model.eval()
             self._model = model
-            logger.info("NeMo loaded")
+            logger.info("NeMo loaded | device=%s", device)
 
     def transcribe(self, pcm: np.ndarray, language: str) -> CaptionResult:
         import soundfile as sf
 
+        duration_s = len(pcm) / float(self._sample_rate)
+        logger.info(
+            "[1/3] INPUT  → lang=%s samples=%d (%.2fs)",
+            language, len(pcm), duration_s,
+        )
         with self._lock:
             self._ensure_model()
             # NeMo's transcribe() needs a file path. Create the temp file closed first so
@@ -133,7 +182,9 @@ class NemoTranscriber:
             os.close(fd)
             try:
                 sf.write(tmp_path, pcm, self._sample_rate)
+                t0 = time.perf_counter()
                 out = self._model.transcribe([tmp_path], verbose=False)
+                elapsed = time.perf_counter() - t0
                 if isinstance(out, tuple):  # some model types return (hyps, all_hyps)
                     out = out[0]
                 result = out[0] if out else ""
@@ -143,7 +194,11 @@ class NemoTranscriber:
                     result = str(result)
             finally:
                 os.remove(tmp_path)
-        return CaptionResult(text=(result or "").strip(), is_final=True)
+
+        logger.info("[2/3] INFER  → nemo elapsed=%.2fs", elapsed)
+        text = (result or "").strip()
+        logger.info("[3/3] OUTPUT → text=%r final=True", text)
+        return CaptionResult(text=text, is_final=True)
 
     def warmup(self, language: str) -> None:
         with self._lock:
@@ -162,6 +217,16 @@ class RoutingTranscriber:
         self._whisper: WhisperTranscriber | None = None
         self._nemo: NemoTranscriber | None = None
         self._init_lock = threading.Lock()
+
+    def provision(self) -> None:
+        """Ensure both model checkpoints are on disk (download-if-missing).
+
+        Download only — no torch import, no model load. Safe to call at agent
+        startup so the slow download happens before any meeting rather than on
+        the first join.
+        """
+        self._whisper_transcriber().provision()
+        self._nemo_transcriber().provision()
 
     def _whisper_transcriber(self) -> WhisperTranscriber:
         if self._whisper is None:

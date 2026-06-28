@@ -1,4 +1,3 @@
-# also the .dockerignore
 __pycache__/
 *.pyc
 *.pyo
@@ -9,6 +8,6 @@ tests/
 *.egg-info/
 dist/
 .pytest_cache/
-# Model weights are baked at build time (Dockerfile) — never ship them in the
-# build context or they would clobber the freshly-downloaded copies on COPY . .
+# Model weights are baked at build time (Dockerfile) — exclude from build
+# context so COPY . . doesn't clobber the freshly-downloaded copies.
 assets/

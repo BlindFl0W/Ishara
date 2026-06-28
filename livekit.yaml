@@ -1,5 +1,4 @@
-# LiveKit Server configuration for local development.
-# Replaces the --dev flag with explicit settings + webhook support.
+# LiveKit Server configuration — production.
 
 port: 7880
 bind_addresses:
@@ -9,10 +8,17 @@ rtc:
   tcp_port: 7881
   port_range_start: 7882
   port_range_end: 7882
-  use_external_ip: false
+  use_external_ip: true
+
+turn:
+  enabled: true
+  domain: ishara-app.duckdns.org
+  tls_port: 5349
+  cert_file: /etc/letsencrypt/live/ishara-app.duckdns.org/fullchain.pem
+  key_file: /etc/letsencrypt/live/ishara-app.duckdns.org/privkey.pem
 
 keys:
-  devkey: secret
+  22875ecddeb9438dd8a91a503069d25a: rSplpzGl3jv5iM/87DLTvz7jF3mFEO89XlHs4L3z2Dk=
 
 redis:
   address: redis:6379
@@ -20,7 +26,7 @@ redis:
 webhook:
   urls:
     - "http://backend:8080/api/livekit/webhook"
-  api_key: devkey
+  api_key: 22875ecddeb9438dd8a91a503069d25a
 
 logging:
-  level: info
+  level: warn

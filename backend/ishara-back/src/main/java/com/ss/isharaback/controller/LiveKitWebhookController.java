@@ -3,6 +3,7 @@ package com.ss.isharaback.controller;
 import com.ss.isharaback.model.Meeting;
 import com.ss.isharaback.model.MeetingParticipant;
 import com.ss.isharaback.model.enums.MeetingStatus;
+import com.ss.isharaback.service.LiveKitService;
 import com.ss.isharaback.service.meeting.MeetingAccess;
 import com.ss.isharaback.service.meeting.MeetingLifecycleService;
 import com.ss.isharaback.service.meeting.MeetingParticipantService;
@@ -36,6 +37,7 @@ public class LiveKitWebhookController {
     private final MeetingAccess meetingAccess;
     private final MeetingLifecycleService lifecycleService;
     private final MeetingParticipantService participantService;
+    private final LiveKitService liveKitService;
 
     /**
      * Receives LiveKit webhook events.
@@ -92,6 +94,7 @@ public class LiveKitWebhookController {
     private void handleRoomStarted(String meetingCode, WebhookEvent event) {
         String roomSid = event.getRoom().getSid();
         lifecycleService.saveLivekitRoomSid(meetingCode, roomSid);
+        liveKitService.dispatchAgentsToRoom(meetingCode);
         log.info("LiveKit: Room {} started (SID: {})", meetingCode, roomSid);
     }
 

@@ -20,18 +20,18 @@ spring:
 
   sql:
     init:
-      mode: always
+      mode: never
 
   jpa:
-    defer-datasource-initialization: true
+    defer-datasource-initialization: false
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     show-sql: false
     open-in-view: false
     properties:
       hibernate:
         # Format SQL for readability (disable in production)
-        format_sql: true
+        format_sql: false
         use_sql_comments: false
 
         # Performance Optimizations - Batch Processing
@@ -109,18 +109,18 @@ minio:
 logging:
   level:
     root: INFO
-    com.ss: DEBUG
+    com.ss: INFO
     org.hibernate.SQL: WARN
     org.hibernate.type.descriptor.sql.BasicBinder: WARN
     org.springframework.jdbc.core: WARN
     com.zaxxer.hikari: WARN
     # WebSocket / STOMP debugging
-    org.springframework.web.socket: DEBUG
-    org.springframework.messaging.simp: DEBUG
-    org.springframework.web.socket.server.support: DEBUG
+    org.springframework.web.socket: WARN
+    org.springframework.messaging.simp: WARN
+    org.springframework.web.socket.server.support: WARN
     # Security debugging
-    org.springframework.security.web: DEBUG
-    org.springframework.security.web.cors: DEBUG
+    org.springframework.security.web: WARN
+    org.springframework.security.web.cors: WARN
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
     file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
@@ -144,6 +144,7 @@ jwt:
 # LiveKit SFU Configuration
 livekit:
   host: ${LIVEKIT_HOST:http://localhost:7880}
+  external-url: ${LIVEKIT_EXTERNAL_URL:ws://localhost:7880}
   api-key: ${LIVEKIT_API_KEY:devkey}
   api-secret: ${LIVEKIT_API_SECRET:secret}
 

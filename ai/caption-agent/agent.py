@@ -16,7 +16,7 @@ from livekit.agents import (
 from audio_buffer import AudioChunker
 from callback import CaptionCallback
 from config import Config
-from transcriber import Transcriber, build_transcriber
+from transcriber import RoutingTranscriber, Transcriber, build_transcriber
 from vad import is_speech
 
 logging.basicConfig(level=logging.INFO)
@@ -31,7 +31,7 @@ TRANSCRIBER = build_transcriber(CONFIG)
 
 
 def _warm(transcriber: Transcriber, language: str) -> None:
-    """Best-effort background model preload; the lazy path still covers first use on failure."""
+    """Best-effort background model load; called from a thread so the event loop never blocks."""
     try:
         transcriber.warmup(language)
     except Exception:  # noqa: BLE001 - warmup must never break captioning
@@ -228,10 +228,22 @@ async def entrypoint(ctx: JobContext) -> None:
 
 
 if __name__ == "__main__":
+    # Provision model weights at agent startup (download-if-missing), so the slow
+    # download happens now — not on the first meeting join. Download only; the
+    # actual model load stays in _prewarm (per job subprocess). No-op for mock.
+    if isinstance(TRANSCRIBER, RoutingTranscriber):
+        logger.info("checking/provisioning ASR models at startup…")
+        TRANSCRIBER.provision()
+        logger.info("ASR models present — ready to start")
+
     cli.run_app(
         WorkerOptions(
             entrypoint_fnc=entrypoint,
-            # agent_name left empty => automatic dispatch to every room.
+            # No prewarm_fnc: both Whisper and NeMo are too heavy to load within the
+            # LiveKit prewarm timeout. Models load lazily on first use inside
+            # _caption_track via asyncio.to_thread(_warm, ...) — no event-loop block,
+            # no timeout, just a cold-start delay on the very first chunk per language.
+            agent_name="caption-agent",
             # NOTE: hidden=False. A hidden participant's published transcriptions are not
             # delivered to other participants (hidden makes it invisible to the SFU's relay to
             # peers), so with hidden=True the browser never receives any caption. The agent

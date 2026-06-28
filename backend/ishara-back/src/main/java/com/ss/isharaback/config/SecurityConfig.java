@@ -37,7 +37,10 @@ public class SecurityConfig {
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final UserDetailsService userDetailsService;
 
-    /** Comma-separated allowed CORS origin patterns. Defaults to "*" for dev; pin in production. */
+    /**
+     * Comma-separated allowed CORS origin patterns. Defaults to "*" for dev; pin in
+     * production.
+     */
     @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:*}")
     private String allowedOrigins;
 
@@ -53,19 +56,14 @@ public class SecurityConfig {
                         .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers("/error").permitAll()
 
-                        // Swagger/OpenAPI endpoints
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-
                         // Health check endpoints
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
 
                         // WebSocket handshake must be permitted at HTTP level.
                         // Actual authentication is enforced at the STOMP layer by
                         // WebSocketAuthInterceptor (validates JWT on every CONNECT frame).
-                        .requestMatchers("/ws", "/ws/**", "/ws-sockjs", "/ws-sockjs/**", "/ws-raw", "/ws-raw/**").permitAll()
-
-                        // WebSocket test console (development only — remove in production)
-                        .requestMatchers("/ws-test.html").permitAll()
+                        .requestMatchers("/ws", "/ws/**", "/ws-sockjs", "/ws-sockjs/**", "/ws-raw", "/ws-raw/**")
+                        .permitAll()
 
                         // Internal backend callbacks
                         .requestMatchers("/internal/**").permitAll()
@@ -91,14 +89,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/recordings/**").authenticated()
 
                         // All other requests require authentication
-                        .anyRequest().authenticated()
-                )
+                        .anyRequest().authenticated())
                 .exceptionHandling(exception -> exception
-                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
-                )
+                        .authenticationEntryPoint(jwtAuthenticationEntryPoint))
                 .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
@@ -125,7 +120,8 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        // Configurable via app.cors.allowed-origins (comma-separated). Defaults to "*" for dev;
+        // Configurable via app.cors.allowed-origins (comma-separated). Defaults to "*"
+        // for dev;
         // set explicit origins in production.
         configuration.setAllowedOriginPatterns(Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim).filter(s -> !s.isEmpty()).toList());

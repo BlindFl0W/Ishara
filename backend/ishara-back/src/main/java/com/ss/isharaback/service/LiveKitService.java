@@ -1,6 +1,7 @@
 package com.ss.isharaback.service;
 
 import io.livekit.server.AccessToken;
+import io.livekit.server.AgentDispatchServiceClient;
 import io.livekit.server.CanPublishSources;
 import io.livekit.server.CanUpdateOwnMetadata;
 import io.livekit.server.RoomAdmin;
@@ -38,6 +39,7 @@ import java.util.Map;
 public class LiveKitService {
 
     private final RoomServiceClient roomServiceClient;
+    private final AgentDispatchServiceClient agentDispatchServiceClient;
     private final ObjectMapper objectMapper;
 
     @Value("${livekit.api-key}")
@@ -128,13 +130,40 @@ public class LiveKitService {
 
     // ── Room Lifecycle ────────────────────────────────────────────────────────
 
+    @Value("${livekit.external-url:}")
+    private String livekitExternalUrl;
+
     /**
      * Returns the LiveKit WebSocket URL for the frontend to connect to.
-     * In Docker, the backend resolves "<a href="http://livekit:7880">...</a>" but browsers
+     * In Docker, the backend resolves "http://livekit:7880" but browsers
      * connect directly. In production, override via env vars.
      */
     public String getClientUrl() {
+        if (livekitExternalUrl != null && !livekitExternalUrl.isEmpty()) {
+            return livekitExternalUrl;
+        }
         return livekitHost.replace("http://livekit:", "ws://localhost:");
+    }
+
+    /**
+     * Dispatch both AI agents into a newly started room.
+     * <p>
+     * Named agents do not auto-join rooms — they must be explicitly dispatched. Called
+     * from the {@code room_started} webhook so both agents arrive as the first real
+     * participant enters. Best-effort: a failure here is logged but not re-thrown
+     * (LiveKit may retry room_started, or the agents can be dispatched manually).
+     *
+     * @param roomName the LiveKit room name (= meeting code)
+     */
+    public void dispatchAgentsToRoom(String roomName) {
+        for (String agentName : List.of("caption-agent", "sign-agent")) {
+            try {
+                agentDispatchServiceClient.createDispatch(roomName, agentName, null, null).execute();
+                log.info("LiveKit: dispatched {} to room '{}'", agentName, roomName);
+            } catch (Exception e) {
+                log.warn("LiveKit: failed to dispatch {} to room '{}': {}", agentName, roomName, e.getMessage());
+            }
+        }
     }
 
     /**
