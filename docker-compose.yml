@@ -104,9 +104,9 @@ services:
     image: livekit/livekit-server:latest
     container_name: livekit-server
     # node-ip is the IP LiveKit advertises in ICE candidates. It must be reachable
-    # by BOTH the host browser and the caption-agent container. 127.0.0.1 works for
-    # the browser but is a loopback the containerized agent cannot use, so set
-    # LIVEKIT_NODE_IP to the host LAN IP when running the caption agent.
+    # by BOTH the host browser and the agent containers. 127.0.0.1 works for
+    # the browser but is a loopback the containerized agents cannot use, so set
+    # LIVEKIT_NODE_IP to the host LAN IP when running any agent.
     command: --config /etc/livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
     volumes:
       - ./livekit.yaml:/etc/livekit.yaml:ro
@@ -169,9 +169,8 @@ services:
         VITE_WS_URL: ws://localhost/ws
         GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
         # Segmentation mode — read from root .env; must match the server's SIGN_SEGMENTATION.
-        # Default: manual (SPACE-key segment-then-infer).
         VITE_SIGN_SEGMENTATION: ${VITE_SIGN_SEGMENTATION:-manual}
-        # Mirror the camera before MediaPipe (matches the offline reference demo). Default: true.
+        # Mirror the camera before MediaPipe (matches the offline reference demo).
         VITE_SIGN_MIRROR_INPUT: ${VITE_SIGN_MIRROR_INPUT:-true}
     container_name: ishara-frontend
     ports:
@@ -181,72 +180,169 @@ services:
     networks:
       - backend-network
 
+  # ── Celery video-translation AI worker ────────────────────────────────────
   # Scale horizontally for more throughput: `docker compose up --scale ai-worker=3`.
-  # Each replica is a --pool=solo worker (MediaPipe/PyTorch are not fork-safe) consuming the shared
-  # translation.queue with prefetch=1, so jobs run in parallel across replicas safely. No
-  # container_name here — a fixed name would prevent running more than one replica.
+  # Each replica is a --pool=solo worker (MediaPipe/PyTorch are not fork-safe) consuming
+  # the shared translation.queue with prefetch=1, so jobs run in parallel safely.
+  # No container_name here — a fixed name prevents running more than one replica.
   ai-worker:
     build:
       context: ./ai/production
       dockerfile: Dockerfile
       args:
-        # HF revision whose weights are baked into the image (float: main).
-        HF_REVISION: main
-    container_name: ishara-ai-worker
+        # HF repo and revision whose weights are baked into the image at build time.
+        # Changing HF_REVISION forces a rebuild of the model-download layer.
+        HF_REPO: ${HF_REPO:-A-m-r/GP_Ishara_models}
+        HF_REVISION: ${HF_REVISION:-main}
     env_file:
       - .env
     environment:
-      # Override localhost URLs so the worker talks to sibling containers
+      # Override localhost URLs so the worker talks to sibling containers.
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672//
       SPRING_URL: http://backend:8080
       MINIO_ENDPOINT: minio:9000
       # Model weights are baked into the image at build time (see ai/production/Dockerfile).
+      # ASSETS_DIR must match the path used at build time.
       ASSETS_DIR: /app/assets
+      # HF_TOKEN, GOOGLE_TRANSLATE_API_KEY, TASK_SOFT/HARD_LIMIT, MAX_VIDEO_FRAMES, etc.
+      # are all read from env_file above; no need to repeat them here.
     depends_on:
       rabbitmq:
         condition: service_healthy
       minio:
         condition: service_healthy
+      backend:
+        condition: service_started
     networks:
       - backend-network
-  # Caption agent — opt-in via the `captions` profile:
+
+  # ── Caption agent (real-time speech → captions) ───────────────────────────
+  # Opt-in via the `captions` profile:
   #   LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile captions up --build
-  # Joins on backend-network and reaches LiveKit media via the host LAN IP that
-  # LiveKit advertises (see LIVEKIT_NODE_IP on the livekit service).
-  # Defaults to real-model ASR (CAPTION_ASR_BACKEND=model, image built with model deps).
-  # For a fast/no-download dev loop, switch to mock:
-  #   CAPTION_INSTALL_MODELS=false CAPTION_ASR_BACKEND=mock docker compose --profile captions up --build
+  # Joins backend-network and reaches LiveKit's media plane via the host LAN IP
+  # advertised in ICE candidates (see LIVEKIT_NODE_IP on the livekit service).
+  #
+  # Default: real ASR — faster-whisper (EN) + NeMo EgypTalk (EGY), weights baked in.
+  # Fast / no-download dev loop:
+  #   CAPTION_INSTALL_MODELS=false CAPTION_ASR_BACKEND=mock \
+  #   docker compose --profile captions up --build
   caption-agent:
     build:
       context: ./ai/caption-agent
       dockerfile: Dockerfile
       args:
+        # true  = bake Whisper + NeMo weights into the image at build time (default).
+        # false = mock-only image; no torch/NeMo, fast build, no downloads (CI / dev).
         INSTALL_MODELS: ${CAPTION_INSTALL_MODELS:-true}
+        # ASR checkpoint identifiers. Only affect the built image when INSTALL_MODELS=true.
+        # Must match the runtime env vars below so the agent loads what was baked in.
+        NEMO_MODEL_ID: ${NEMO_MODEL_ID:-NAMAA-Space/EgypTalk-ASR-v2}
+        NEMO_MODEL_FILE: ${NEMO_MODEL_FILE:-asr-egyptian-nemo-v2.0.nemo}
+        WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-base.en}
+        HF_REVISION: ${HF_REVISION:-main}
     container_name: caption-agent
     environment:
       LIVEKIT_URL: ws://livekit:7880
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
+      # ASR backend: "model" (Whisper + NeMo EgypTalk) | "mock" (placeholder captions).
       ASR_BACKEND: ${CAPTION_ASR_BACKEND:-model}
-      CAPTION_CHUNK_SECONDS: "2.5"
-      CAPTION_VAD_THRESHOLD: "0.01"
-      # Use the model weights from the mounted host HuggingFace cache and never hit the network
-      # (the in-container download is slow/flaky). Set CAPTION_HF_OFFLINE=0 to allow downloads,
-      # e.g. the first time you pull a model the host cache does not yet have.
+      # Audio chunking + VAD knobs.
+      CAPTION_CHUNK_SECONDS: ${CAPTION_CHUNK_SECONDS:-2.5}
+      CAPTION_VAD_THRESHOLD: ${CAPTION_VAD_THRESHOLD:-0.01}
+      # ── Whisper (EN ASR) knobs — only used when ASR_BACKEND=model ──────────
+      # Must match what was baked into the image (WHISPER_MODEL_SIZE build arg).
+      WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-base.en}
+      # cpu is the default; set to "cuda" only when the host has a CUDA-capable GPU.
+      WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
+      # int8 is fastest on CPU; switch to float16 on GPU.
+      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
+      WHISPER_BEAM_SIZE: ${WHISPER_BEAM_SIZE:-5}
+      # ── NeMo EgypTalk (EGY ASR) knobs — only used when ASR_BACKEND=model ───
+      # Must match the NEMO_MODEL_ID / NEMO_MODEL_FILE build args above.
+      NEMO_MODEL_ID: ${NEMO_MODEL_ID:-NAMAA-Space/EgypTalk-ASR-v2}
+      NEMO_MODEL_FILE: ${NEMO_MODEL_FILE:-asr-egyptian-nemo-v2.0.nemo}
+      # Weights are baked into the image at build time; ASSETS_DIR points at that location.
+      ASSETS_DIR: /app/assets
+      # 1 = offline — never hit the network; use the baked weights and mounted HF cache only.
+      # Set to 0 only on the very first run if the image was built with INSTALL_MODELS=false.
       HF_HUB_OFFLINE: ${CAPTION_HF_OFFLINE:-1}
       # Persistence callback target (service-to-service, guarded by WORKER_SECRET).
       SPRING_URL: http://backend:8080
       WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
     volumes:
       # Reuse the host's HuggingFace cache so weights downloaded once on the host are not
-      # re-downloaded inside the container. The image runs as root, so the in-container cache is
-      # /root/.cache/huggingface. Override the host path with CAPTION_HF_CACHE if needed.
+      # re-downloaded inside the container. The in-container cache is /root/.cache/huggingface.
+      # Override the host path with CAPTION_HF_CACHE if needed.
       - ${CAPTION_HF_CACHE:-${USERPROFILE}/.cache/huggingface}:/root/.cache/huggingface
     depends_on:
       - livekit
+      - backend
     networks:
       - backend-network
-    profiles: [ "captions" ]
+    profiles: ["captions"]
+
+  # ── Sign agent (real-time sign-language → text) ───────────────────────────
+  # Opt-in via the `signs` profile:
+  #   LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile signs up --build
+  # Combine with the captions profile to run both simultaneously:
+  #   LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile captions --profile signs up --build
+  #
+  # Default: real model — Isharah-1000 Conformer (sign→gloss) + Gloss→Text Transformer,
+  # weights baked into the image at build time.
+  # Fast / no-download dev loop:
+  #   SIGN_INSTALL_MODELS=false SIGN_BACKEND=mock \
+  #   docker compose --profile signs up --build
+  sign-agent:
+    build:
+      context: ./ai/sign-agent
+      dockerfile: Dockerfile
+      args:
+        # true  = bake Conformer + Gloss→Text weights into the image at build time (default).
+        # false = mock-only image; no torch deps, fast build, no downloads (CI / dev).
+        INSTALL_MODELS: ${SIGN_INSTALL_MODELS:-true}
+        # Checkpoint identity. Must match the runtime env vars below.
+        SIGN_MODEL_REPO: ${SIGN_MODEL_REPO:-A-m-r/GP_Ishara_models}
+        HF_REVISION: ${HF_REVISION:-main}
+        SIGN_MODEL_FOLDER: ${SIGN_MODEL_FOLDER:-video_upload}
+        SIGN_MODEL_FILE: ${SIGN_MODEL_FILE:-MODEL_CHECKPOINT.pt}
+        SIGN_GLOSS2TEXT_FILE: ${SIGN_GLOSS2TEXT_FILE:-GLOSS2TEXT_CHECKPOINT.pt}
+    container_name: sign-agent
+    environment:
+      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
+      # Backend: "model" (Isharah-1000 Conformer + Gloss→Text) | "mock" (random ArSL glosses).
+      SIGN_BACKEND: ${SIGN_BACKEND:-model}
+      # ── Checkpoint identity — must match the build args above ───────────────
+      SIGN_MODEL_REPO: ${SIGN_MODEL_REPO:-A-m-r/GP_Ishara_models}
+      HF_REVISION: ${HF_REVISION:-main}
+      SIGN_MODEL_FOLDER: ${SIGN_MODEL_FOLDER:-video_upload}
+      SIGN_MODEL_FILE: ${SIGN_MODEL_FILE:-MODEL_CHECKPOINT.pt}
+      SIGN_GLOSS2TEXT_FILE: ${SIGN_GLOSS2TEXT_FILE:-GLOSS2TEXT_CHECKPOINT.pt}
+      # ── Output gating / quality knobs ───────────────────────────────────────
+      # Drop windows where the CTC blank token ratio exceeds this threshold.
+      SIGN_BLANK_RATIO_MAX: ${SIGN_BLANK_RATIO_MAX:-0.95}
+      # Emit a gloss as final after this many consecutive stable predictions.
+      SIGN_STABILITY_WINDOWS: ${SIGN_STABILITY_WINDOWS:-3}
+      # Full-pipeline logging: run gloss→text on finalized glosses and log the result.
+      SIGN_LOG_GLOSS2TEXT: ${SIGN_LOG_GLOSS2TEXT:-1}
+      # ── Segmentation ────────────────────────────────────────────────────────
+      # Must match VITE_SIGN_SEGMENTATION in the frontend build (both sides must agree).
+      # "manual"     = SPACE-key segment-then-infer (default, lowest latency artefacts).
+      # "continuous" = sliding-window inference (no key press needed).
+      SIGN_SEGMENTATION: ${SIGN_SEGMENTATION:-manual}
+      # Hard cap on one accumulated utterance; frames beyond this are dropped oldest-first.
+      SIGN_MAX_SEGMENT_SECONDS: ${SIGN_MAX_SEGMENT_SECONDS:-20}
+      # ── Persistence callback ─────────────────────────────────────────────────
+      SPRING_URL: http://backend:8080
+      WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
+    depends_on:
+      - livekit
+      - backend
+    networks:
+      - backend-network
+    profiles: ["signs"]
 
 volumes:
   postgres-data:
