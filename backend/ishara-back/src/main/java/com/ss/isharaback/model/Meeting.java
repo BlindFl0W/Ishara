@@ -79,6 +79,14 @@ public class Meeting {
     @Column(name = "livekit_room_sid", length = 100)
     private String livekitRoomSid;
 
+    /** Google Calendar event id, set when the host scheduled with calendar sync on. Null otherwise. */
+    @Column(name = "google_event_id", length = 255)
+    private String googleEventId;
+
+    /** Google Calendar event htmlLink — surfaced on the dashboard scheduled card. */
+    @Column(name = "google_event_link", length = 1000)
+    private String googleEventLink;
+
     /**
      * Waiting-room access policy for non-host joiners. {@code ADMIT_FIRST} (default)
      * routes them through the waiting room; {@code OPEN} lets them in directly. This is

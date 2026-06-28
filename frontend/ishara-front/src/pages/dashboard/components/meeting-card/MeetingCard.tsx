@@ -162,6 +162,23 @@ export default function MeetingCard({ meeting, currentUserId, onJoin, onStart, o
               <span className={styles['detail-value']}>{meeting.description}</span>
             </div>
           )}
+
+          {/* Google Calendar event link */}
+          {meeting.googleEventLink && (
+            <div className={styles['detail-item']}>
+              <span className={styles['detail-label']}>Google Calendar</span>
+              <a
+                className={styles['detail-value']}
+                href={meeting.googleEventLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--color-primary-400, #818cf8)', textDecoration: 'underline' }}
+              >
+                <i className="fa-brands fa-google" style={{ marginRight: '0.3rem' }} />
+                View event
+              </a>
+            </div>
+          )}
         </div>
 
         {/* Actions */}

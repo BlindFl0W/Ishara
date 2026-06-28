@@ -17,15 +17,19 @@ import com.ss.isharaback.model.enums.ParticipantRole;
 import com.ss.isharaback.model.enums.WaitingRoomStatus;
 import com.ss.isharaback.repository.MeetingParticipantRepository;
 import com.ss.isharaback.repository.MeetingRepository;
+import com.ss.isharaback.service.GoogleCalendarService;
 import com.ss.isharaback.service.LiveKitService;
 import com.ss.isharaback.service.summary.SummaryDispatchService;
+import com.ss.isharaback.service.email.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -46,6 +50,11 @@ public class MeetingLifecycleService {
     private final MeetingEventPublisher eventPublisher;
     private final ParticipantTokenFactory tokenFactory;
     private final SummaryDispatchService summaryDispatchService;
+    private final GoogleCalendarService googleCalendarService;
+    private final EmailService emailService;
+
+    @Value("${app.frontend-base-url:http://localhost:5173}")
+    private String frontendBaseUrl;
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final String CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -154,6 +163,35 @@ public class MeetingLifecycleService {
 
         meeting = meetingRepository.save(meeting);
 
+        // Ensure the host is included in the attendees list.
+        List<String> allAttendees = new ArrayList<>();
+        if (request.getAttendeeEmails() != null) {
+            allAttendees.addAll(request.getAttendeeEmails());
+        }
+        if (host.getEmail() != null && !host.getEmail().isBlank() && !allAttendees.contains(host.getEmail())) {
+            allAttendees.add(host.getEmail());
+        }
+
+        // Best-effort Google Calendar sync — never fail the meeting on a Calendar error.
+        if (request.isAddToGoogleCalendar()) {
+            GoogleCalendarService.GoogleEventResult result =
+                    googleCalendarService.createEventForMeeting(host, meeting, allAttendees);
+            if (result != null) {
+                meeting.setGoogleEventId(result.eventId());
+                meeting.setGoogleEventLink(result.htmlLink());
+                meeting = meetingRepository.save(meeting);
+            }
+        }
+
+        // Best-effort: email attendees a meeting invite regardless of Calendar sync.
+        if (!allAttendees.isEmpty()) {
+            String joinUrl = frontendBaseUrl + "/meeting/" + meetingCode;
+            String scheduledAt = meeting.getStartTime() != null
+                    ? meeting.getStartTime().toString() : "TBD";
+            emailService.sendMeetingInviteEmails(
+                    allAttendees, host.getName(), title, scheduledAt, joinUrl);
+        }
+
         log.info("Scheduled meeting created: {} by user: {}", meetingCode, host.getEmail());
 
         return MeetingCreatedResponse.builder()
@@ -164,6 +202,7 @@ public class MeetingLifecycleService {
                 .type(MeetingType.SCHEDULED.name())
                 .scheduledStartTime(meeting.getStartTime())
                 .joinUrl(buildJoinUrl(meetingCode))
+                .googleEventId(meeting.getGoogleEventId())
                 .build();
     }
 
@@ -219,6 +258,11 @@ public class MeetingLifecycleService {
 
         meeting.setStatus(MeetingStatus.CANCELED);
         meetingRepository.save(meeting);
+
+        // Best-effort: remove the linked Google Calendar event.
+        if (meeting.getGoogleEventId() != null) {
+            googleCalendarService.deleteEventForMeeting(meeting.getHost(), meeting);
+        }
 
         // Attempt to destroy LiveKit room if it was created.
         if (meeting.getLivekitRoomSid() != null) {

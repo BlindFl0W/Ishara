@@ -181,17 +181,24 @@ translation:
   retention:
     video-retention-days: ${TRANSLATION_VIDEO_RETENTION_DAYS:30}
 
-# Google OAuth (Sign in with Google) — only the client id is needed (ID-token verification)
+# Google OAuth (Sign in with Google) + Calendar integration
 google:
   oauth:
     client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
 # Google Cloud APIs (Translation, TTS)
   cloud:
     api-key: ${GOOGLE_TRANSLATE_API_KEY:}
+# Google Calendar — server-side offline access
+  calendar:
+    scope: ${GOOGLE_CALENDAR_SCOPE:https://www.googleapis.com/auth/calendar.events}
+    redirect-uri: ${GOOGLE_CALENDAR_REDIRECT_URI:postmessage}
+    application-name: ${GOOGLE_CALENDAR_APP_NAME:Ishara}
 
 # Default language assigned to accounts created via Google (must exist in data.sql)
 # CORS: comma-separated allowed origin patterns. "*" for dev; pin to app origins in production.
 app:
+  frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:5173}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:*}
   rate-limit:
