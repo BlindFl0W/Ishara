@@ -77,15 +77,17 @@ public class EmailVerificationService {
         ));
         redisTemplate.expire(otpKey, Duration.ofMinutes(codeTtlMinutes));
 
-        try {
-            // Send email before setting cooldown
-            emailService.sendVerificationCode(email, code);
-        } catch (org.springframework.mail.MailException ex) {
-            // Clean up the OTP key on send failure
-            redisTemplate.delete(otpKey);
-            log.error("Failed to send verification email to {}: {}", email, ex.getMessage());
-            throw new BadRequestException("Couldn't send verification email, please try again");
-        }
+        // try {
+        //     // Send email before setting cooldown
+        //     emailService.sendVerificationCode(email, code);
+        // } catch (org.springframework.mail.MailException ex) {
+        //     // Clean up the OTP key on send failure
+        //     redisTemplate.delete(otpKey);
+        //     log.error("Failed to send verification email to {}: {}", email, ex.getMessage());
+        //     throw new BadRequestException("Couldn't send verification email, please try again");
+        // }
+        // Skip email sending and print the code in the logs instead
+        log.info("VERIFICATION CODE FOR {}: {}", email, code);
 
         // Set cooldown key after email has been successfully sent
         redisTemplate.opsForValue().set(cooldownKey, "1", Duration.ofSeconds(resendCooldownSeconds));
