@@ -130,12 +130,18 @@ public class LiveKitService {
 
     // ── Room Lifecycle ────────────────────────────────────────────────────────
 
+    @Value("${livekit.external-url:}")
+    private String livekitExternalUrl;
+
     /**
      * Returns the LiveKit WebSocket URL for the frontend to connect to.
-     * In Docker, the backend resolves "<a href="http://livekit:7880">...</a>" but browsers
+     * In Docker, the backend resolves "http://livekit:7880" but browsers
      * connect directly. In production, override via env vars.
      */
     public String getClientUrl() {
+        if (livekitExternalUrl != null && !livekitExternalUrl.isEmpty()) {
+            return livekitExternalUrl;
+        }
         return livekitHost.replace("http://livekit:", "ws://localhost:");
     }
 

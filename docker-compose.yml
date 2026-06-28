@@ -137,6 +137,7 @@ services:
       SPRING_RABBITMQ_HOST: rabbitmq
       JWT_SECRET: ${JWT_SECRET}
       LIVEKIT_HOST: http://livekit:7880
+      LIVEKIT_EXTERNAL_URL: ${LIVEKIT_EXTERNAL_URL:-}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
       WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
@@ -166,7 +167,7 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_BASE_URL: /api
-        VITE_WS_URL: ws://localhost/ws
+        VITE_WS_URL: ${VITE_WS_URL:-ws://localhost/ws}
         GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
         # Segmentation mode — read from root .env; must match the server's SIGN_SEGMENTATION.
         VITE_SIGN_SEGMENTATION: ${VITE_SIGN_SEGMENTATION:-manual}

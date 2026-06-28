@@ -144,6 +144,7 @@ jwt:
 # LiveKit SFU Configuration
 livekit:
   host: ${LIVEKIT_HOST:http://localhost:7880}
+  external-url: ${LIVEKIT_EXTERNAL_URL:}
   api-key: ${LIVEKIT_API_KEY:devkey}
   api-secret: ${LIVEKIT_API_SECRET:secret}
 
