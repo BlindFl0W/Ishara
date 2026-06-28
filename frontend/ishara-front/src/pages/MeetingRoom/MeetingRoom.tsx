@@ -473,9 +473,6 @@ function MeetingRoomInner({
   // `isSegmentRecording` drives the signer-tile highlight while an utterance is buffering.
   const { recordingRef: segmentRecordingRef, isSegmentRecording } = useSignSegmentControl(isSigningActive);
 
-  // Mount the real keypoint publisher — emits while isSigningActive (continuous mode)
-  // or only while a SPACE-key utterance is recording (manual mode).
-  useSignKeypointPublisher(isSigningActive, cameraTrack, rawKpRef, frameQueueRef, segmentRecordingRef);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [signLanguageCode, setSignLanguageCode] = useState(initialSignLanguageCode ?? "");
   const [captionLanguageCode, setCaptionLanguageCode] = useState(initialCaptionLanguageCode ?? "");
@@ -490,6 +487,10 @@ function MeetingRoomInner({
   const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
   const [raisedHands, setRaisedHands] = useState<RaisedHand[]>([]);
   const [seconds, setSeconds] = useState(0);
+
+  // Mount the real keypoint publisher — emits while isSigningActive (continuous mode)
+  // or only while a SPACE-key utterance is recording (manual mode).
+  useSignKeypointPublisher(isSigningActive, cameraTrack, rawKpRef, frameQueueRef, segmentRecordingRef, signLanguageCode);
   const [spotlightIdentity, setSpotlightIdentity] = useState<string | undefined>(() => (
     parseRoomMetadata(room.metadata).spotlight
   ));
@@ -960,12 +961,13 @@ function MeetingRoomInner({
     const payload = JSON.stringify({
       action: next ? "start" : "stop",
       signerIdentity: localParticipant.identity,
+      signLanguageCode: next ? (signLanguageCode || "ArSL") : null,
     });
     void room.localParticipant.publishData(
       new TextEncoder().encode(payload),
       { reliable: true, topic: SIGNING_CTRL_TOPIC },
     );
-  }, [isSigningActive, isCaptionsOpen, localParticipant, room]);
+  }, [isSigningActive, isCaptionsOpen, localParticipant, room, signLanguageCode]);
 
   // Listen for signing-ctrl broadcasts from other participants — auto-open captions.
   useEffect(() => {

@@ -243,6 +243,107 @@ class ConformerTranslator:
             logger.info("ConformerTranslator warmed up")
 
 
+_MOCK_ASL_WORDS = [
+    "hello", "thank you", "please", "yes", "no", "me", "you", "name",
+    "where", "what", "how", "understand", "repeat", "slowly", "fast", "sorry",
+    "again", "stop", "start", "finish", "wait", "come", "go", "here", "there",
+    "today", "tomorrow", "water", "food", "book", "computer", "family",
+]
+
+
+class MockTranslator:
+    """Returns a random Arabic or English gloss; sleeps to simulate GPU inference latency."""
+
+    def __init__(self, delay_seconds: float = 0.3, language: str = "ARSL"):
+        self._delay = delay_seconds
+        self._rng = random.Random()
+        self._lang = language.upper()
+
+    def translate(self, window: np.ndarray, is_segment: bool = False) -> SignResult:
+        T, D = window.shape
+        # Check feature dim based on language
+        expected_dim = 166 if self._lang == "ASL" else FEATURE_DIM
+        assert D == expected_dim, (
+            f"MockTranslator: expected window width {expected_dim} for language {self._lang}, got {D}."
+        )
+
+        logger.info(
+            "mock translate (%s): window=(%d, %d) | simulating %.2fs inference",
+            self._lang, T, D, self._delay,
+        )
+
+        time.sleep(self._delay)   # simulate blocking GPU work
+        word = self._rng.choice(_MOCK_ASL_WORDS if self._lang == "ASL" else _MOCK_WORDS)
+        return SignResult(text=word, is_final=True)
+
+    def warmup(self) -> None:
+        logger.info("mock translator (%s) warmed up (no-op)", self._lang)
+
+
+class SignBartTranslator:
+    """Real WLASL SignBart (sign→gloss) Transformer.
+
+    Loads the SignBart model checkpoint lazily on first translate() or warmup().
+    Runs inference on the 166-float window by reshaping to (T, 83, 2), applying
+    advanced_part_normalize(), and passing to SignBart.
+    """
+
+    def __init__(self, config: Config):
+        self._cfg = config
+        self._lock = threading.Lock()
+        self._model = None
+        self._idx2gloss = None
+
+    def provision(self) -> str:
+        from provision import ensure_local
+        repo = self._cfg.sign_model_repo
+        rev = self._cfg.sign_model_revision
+        folder = self._cfg.sign_model_folder
+        model_path = ensure_local(repo, rev, folder, self._cfg.sign_wlasl_model_file)
+        # Ensure vocab file is also downloaded
+        ensure_local(repo, rev, folder, self._cfg.sign_wlasl_vocab_file)
+        return model_path
+
+    def _ensure_model(self) -> None:
+        if self._model is not None:
+            return
+        from model_loader import load_signbart_model
+        import os
+        model_path = self.provision()
+        vocab_path = os.path.join(os.path.dirname(model_path), self._cfg.sign_wlasl_vocab_file)
+        self._model, self._idx2gloss = load_signbart_model(model_path, vocab_path)
+        if self._model is None:
+            raise RuntimeError("Failed to load WLASL (SignBart) model checkpoint")
+
+    def translate(self, window: np.ndarray, is_segment: bool = False) -> SignResult:
+        from signbart_model import run_signbart_inference
+        from constants import WLASL_N_KEYPOINTS
+        with self._lock:
+            self._ensure_model()
+            T, D = window.shape
+            assert D == 166, f"SignBartTranslator: expected window width 166, got {D}"
+            kp = window.reshape(T, WLASL_N_KEYPOINTS, 2)
+
+            logger.info(
+                "[1/2] WLASL INPUT  → window=(%d, %d) is_segment=%s",
+                T, D, is_segment,
+            )
+
+            gloss = run_signbart_inference(kp, self._model, self._idx2gloss, max_frames=128)
+
+            logger.info("[2/2] WLASL GLOSS  → %r", gloss)
+
+            if not gloss or gloss == "<unk>":
+                return SignResult(text="", is_final=False)
+
+            return SignResult(text=gloss, is_final=True)
+
+    def warmup(self) -> None:
+        with self._lock:
+            self._ensure_model()
+            logger.info("SignBartTranslator warmed up")
+
+
 def build_translator(config: Config) -> Translator:
     if config.sign_backend == "mock":
         return MockTranslator(delay_seconds=config.mock_delay_seconds)
