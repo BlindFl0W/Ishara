@@ -58,11 +58,18 @@ export default function VideoTile({
     .filter(Boolean)
     .join(" ");
 
+  const isLocalCamera = isTrackReference(tileTrackRef)
+    && participant?.isLocal
+    && tileTrackRef.source === Track.Source.Camera;
+
   return (
     <div className={styles["tile-container"]}>
       <div className={shellClassName}>
         {hasVideo ? (
-          <VideoTrack trackRef={tileTrackRef} className={styles["tile-video"]} />
+          <VideoTrack
+            trackRef={tileTrackRef}
+            className={`${styles["tile-video"]} ${isLocalCamera ? styles["mirror"] : ""}`}
+          />
         ) : (
           <div className={styles["tile-bg"]} style={{ background: color.bg }}>
             {avatarUrl ? (

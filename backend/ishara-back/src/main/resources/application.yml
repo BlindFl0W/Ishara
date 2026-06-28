@@ -176,9 +176,10 @@ translation:
   rate-limit:
     capacity: ${TRANSLATION_RATE_CAPACITY:5}               # init requests per window
     refill-period-seconds: ${TRANSLATION_RATE_REFILL_SECONDS:60}
-  # Reclaim storage by deleting the source video once a translation completes (opt-in; off so a
-  # completed translation's video remains available). FAILED rows keep their video for retry.
-  delete-video-after-complete: ${TRANSLATION_DELETE_VIDEO_AFTER_COMPLETE:false}
+  # Reclaim storage by automatically deleting the source video from MinIO for any translation 
+  # that has been in the system past the retention window, regardless of its terminal state.
+  retention:
+    video-retention-days: ${TRANSLATION_VIDEO_RETENTION_DAYS:30}
 
 # Google OAuth (Sign in with Google) + Calendar integration
 google:
@@ -209,7 +210,6 @@ app:
   oauth:
     default-language-code: EN
   verification:
-    code-length: 6
     code-ttl-minutes: 10
     resend-cooldown-seconds: 60
     max-attempts: 5
@@ -224,3 +224,6 @@ app:
   mail:
     from: ${MAIL_FROM:no-reply@ishara.app}
     from-name: ${MAIL_FROM_NAME:Ishara}
+  frontend:
+    # Public base URL of the SPA, used to build links in outgoing emails (e.g. summary ready).
+    base-url: ${APP_FRONTEND_BASE_URL:http://localhost}

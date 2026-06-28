@@ -50,6 +50,7 @@ import type {
   MeetingDetailResponse,
   MeetingParticipantResponse,
   RaisedHand,
+  SummaryLanguage,
 } from "../../types/meeting.types";
 
 type MeetingBootstrapState = "initializing" | "ready" | "error" | "ended";
@@ -514,6 +515,13 @@ function MeetingRoomInner({
   const [hostJoinFirst, setHostJoinFirst] = useState<boolean>(() => (
     parseRoomMetadata(room.metadata).hostJoinFirst ?? false
   ));
+  // Summary capture indicator (room-metadata driven, visible to everyone) + the host's chosen
+  // output language (host-local until enabled).
+  const [summaryActive, setSummaryActive] = useState<boolean>(() => (
+    parseRoomMetadata(room.metadata).summaryActive ?? false
+  ));
+  const [summaryLanguage, setSummaryLanguage] = useState<SummaryLanguage>("AR");
+  const [isSummaryConfirmOpen, setIsSummaryConfirmOpen] = useState(false);
   // accessType is REST/DB-backed (not in LiveKit metadata); seeded from the meeting
   // detail once it loads, see the effect below.
   const [accessType, setAccessType] = useState<MeetingAccessType>("ADMIT_FIRST");
@@ -694,6 +702,7 @@ function MeetingRoomInner({
       setRoomMicEnabled(metadata.micEnabled ?? true);
       setRoomCameraEnabled(metadata.cameraEnabled ?? true);
       setHostJoinFirst(metadata.hostJoinFirst ?? false);
+      setSummaryActive(metadata.summaryActive ?? false);
     };
 
     syncRoomMetadata();
@@ -950,13 +959,17 @@ function MeetingRoomInner({
 
   // ── Sign language toggle ────────────────────────────────────────────────────
   // 1. Flips isSigningActive (which gates useSignKeypointPublisher).
-  // 2. Opens (or closes) the local captions panel.
+  // 2. Opens the local captions panel (and forces camera on, since the AI needs to see the signer).
   // 3. Broadcasts signing-ctrl to all room participants so everyone's panel opens.
   const SIGNING_CTRL_TOPIC = "signing-ctrl";
   const toggleSigning = useCallback(() => {
     const next = !isSigningActive;
     setIsSigningActive(next);
     setIsCaptionsOpen(next || isCaptionsOpen); // open on start, leave on stop
+    if (next && cameraAllowed && !localParticipant.isCameraEnabled) {
+      // Camera is required for sign-language recognition — turn it on automatically.
+      void localParticipant.setCameraEnabled(true);
+    }
     const payload = JSON.stringify({
       action: next ? "start" : "stop",
       signerIdentity: localParticipant.identity,
@@ -965,7 +978,7 @@ function MeetingRoomInner({
       new TextEncoder().encode(payload),
       { reliable: true, topic: SIGNING_CTRL_TOPIC },
     );
-  }, [isSigningActive, isCaptionsOpen, localParticipant, room]);
+  }, [isSigningActive, isCaptionsOpen, cameraAllowed, localParticipant, room]);
 
   // Listen for signing-ctrl broadcasts from other participants — auto-open captions.
   useEffect(() => {
@@ -1090,6 +1103,33 @@ function MeetingRoomInner({
     void updateRoomMetadata(next);
   }, [updateRoomMetadata]);
 
+  const handleSummaryToggle = useCallback(async (enabled: boolean) => {
+    if (enabled) {
+      setIsSummaryConfirmOpen(true);
+    } else {
+      setSummaryActive(false);
+      try {
+        await meetingService.disableSummary(meetingCode);
+      } catch {
+        setSummaryActive(true);
+      }
+    }
+  }, [meetingCode]);
+
+  const handleConfirmSummaryEnable = useCallback(async () => {
+    setIsSummaryConfirmOpen(false);
+    setSummaryActive(true); // optimistic
+    try {
+      await meetingService.enableSummary(meetingCode, summaryLanguage);
+    } catch {
+      setSummaryActive(false);
+    }
+  }, [meetingCode, summaryLanguage]);
+
+  const handleSummaryLanguageChange = useCallback((lang: SummaryLanguage) => {
+    setSummaryLanguage(lang);
+  }, []);
+
   // Access policy lives in the DB (not LiveKit metadata): hit the dedicated endpoint.
   // Switching to OPEN auto-admits everyone waiting server-side, so refresh the list.
   const handleAccessTypeChange = useCallback(async (next: MeetingAccessType) => {
@@ -1169,6 +1209,7 @@ function MeetingRoomInner({
         onAdmitParticipant={admitWaitingParticipant}
         onResolveAll={resolveAllWaitingParticipants}
         raisedHands={raisedHands}
+        summaryActive={summaryActive}
       />
 
       <div className={styles["main-content"]}>
@@ -1220,8 +1261,12 @@ function MeetingRoomInner({
             chatEnabled={chatEnabled}
             hostJoinFirst={hostJoinFirst}
             accessType={accessType}
+            summaryEnabled={summaryActive}
+            summaryLanguage={summaryLanguage}
             onUpdate={handleHostControlsUpdate}
             onAccessTypeChange={handleAccessTypeChange}
+            onSummaryToggle={handleSummaryToggle}
+            onSummaryLanguageChange={handleSummaryLanguageChange}
           />
         )}
       </div>
@@ -1298,6 +1343,33 @@ function MeetingRoomInner({
         onSpokenLanguageChange={setDraftSpokenLanguageCode}
         onRememberChoiceChange={setRememberLanguageChoice}
       />
+
+      {isSummaryConfirmOpen && (
+        <div className={styles["settings-backdrop"]}>
+          <div className={styles["settings-modal"]}>
+            <div className={styles["settings-modal-header"]}>
+              <h2>Enable AI Summary?</h2>
+            </div>
+            <p style={{ color: "var(--g-200)", fontSize: "14px", lineHeight: "1.5", margin: 0 }}>
+              Captions and chat from all participants will be captured and summarized after the meeting ends. Everyone will see a capture indicator, and attendees will be emailed when the summary is ready.
+            </p>
+            <div className={styles["settings-actions"]}>
+              <button
+                className={`${styles["settings-button"]} ${styles.secondary}`}
+                onClick={() => setIsSummaryConfirmOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className={`${styles["settings-button"]} ${styles.primary}`}
+                onClick={handleConfirmSummaryEnable}
+              >
+                Enable
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

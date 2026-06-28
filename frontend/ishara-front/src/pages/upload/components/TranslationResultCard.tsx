@@ -11,32 +11,45 @@ export function TranslationResultCard({ result }: TranslationResultCardProps) {
 
   return (
     <div className={styles['result-card']}>
-      <div className={styles['result-header']}>
-        <h3 className={styles['result-title']}>Translation Result</h3>
-        <div className={styles['result-actions']}>
-          <TranslationActions text={result.translatedText ?? ''} languageCode={result.targetLanguageCode} />
+      {/* Translation Result Card */}
+      <div className={styles['inner-card']}>
+        <div className={styles['result-header']}>
+          <h3 className={styles['result-title']}>
+            Translation Result <span className={styles['lang-badge']}>{result.targetLanguageName || 'Target'}</span>
+          </h3>
+          <div className={styles['result-actions']}>
+            <TranslationActions text={result.translatedText ?? ''} languageCode={result.targetLanguageCode} />
+          </div>
         </div>
+        <p className={styles['result-text']}>{result.translatedText}</p>
       </div>
 
-      <p className={styles['result-text']}>{result.translatedText}</p>
-
+      {/* Original Text Card */}
       {result.sourceText && result.sourceText !== result.translatedText && (
-        <div className={styles['source-text-block']}>
+        <div className={styles['inner-card']}>
           <div className={styles['result-header']}>
-            <h4 className={styles['source-text-title']}>Original (Arabic)</h4>
+            <h3 className={styles['result-title']}>
+              Original <span className={styles['lang-badge']}>{result.sourceLanguageName || 'Source'}</span>
+            </h3>
             <div className={styles['result-actions']}>
               <TranslationActions text={result.sourceText} languageCode={result.sourceLanguageCode ?? 'ar'} />
             </div>
           </div>
-          <p className={styles['source-text']}>{result.sourceText}</p>
+          <p className={styles['result-text']}>{result.sourceText}</p>
         </div>
       )}
 
+      {/* Glosses Card */}
       {result.glosses && result.glosses.length > 0 && (
-        <div className={styles.glosses}>
-          {result.glosses.map((gloss, i) => (
-            <span key={i} className={styles['gloss-chip']}>{gloss}</span>
-          ))}
+        <div className={styles['inner-card']}>
+          <div className={styles['result-header']}>
+            <h3 className={styles['result-title']}>Extracted Glosses</h3>
+          </div>
+          <div className={styles.glosses}>
+            {result.glosses.map((gloss, i) => (
+              <span key={i} className={styles['gloss-chip']}>{gloss}</span>
+            ))}
+          </div>
         </div>
       )}
 

@@ -19,6 +19,7 @@ import com.ss.isharaback.repository.MeetingParticipantRepository;
 import com.ss.isharaback.repository.MeetingRepository;
 import com.ss.isharaback.service.GoogleCalendarService;
 import com.ss.isharaback.service.LiveKitService;
+import com.ss.isharaback.service.summary.SummaryDispatchService;
 import com.ss.isharaback.service.email.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,6 +49,7 @@ public class MeetingLifecycleService {
     private final MeetingAccess access;
     private final MeetingEventPublisher eventPublisher;
     private final ParticipantTokenFactory tokenFactory;
+    private final SummaryDispatchService summaryDispatchService;
     private final GoogleCalendarService googleCalendarService;
     private final EmailService emailService;
 
@@ -289,6 +291,9 @@ public class MeetingLifecycleService {
 
         closeActiveParticipants(meeting);
 
+        // If summarization was enabled, assemble the transcript and enqueue the job (after commit).
+        summaryDispatchService.onMeetingEnded(meeting);
+
         // Own the LiveKit teardown here (mirrors cancelMeeting) so the controller can't
         // forget and both teardown paths behave identically. Guarded so a LiveKit hiccup
         // can't roll back the DB end. endRoom triggers room_finished →
@@ -323,6 +328,9 @@ public class MeetingLifecycleService {
         meetingRepository.save(meeting);
 
         closeActiveParticipants(meeting);
+
+        // If summarization was enabled, assemble the transcript and enqueue the job (after commit).
+        summaryDispatchService.onMeetingEnded(meeting);
 
         log.info("Meeting {} ended via webhook", meetingCode);
     }

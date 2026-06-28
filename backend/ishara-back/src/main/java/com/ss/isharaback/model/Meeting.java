@@ -3,6 +3,7 @@ package com.ss.isharaback.model;
 import com.ss.isharaback.model.enums.MeetingAccessType;
 import com.ss.isharaback.model.enums.MeetingStatus;
 import com.ss.isharaback.model.enums.MeetingType;
+import com.ss.isharaback.model.enums.SummaryLanguage;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -96,6 +97,20 @@ public class Meeting {
     @Column(name = "access_type", length = 20)
     @Builder.Default
     private MeetingAccessType accessType = MeetingAccessType.ADMIT_FIRST;
+
+    /**
+     * Whether the host enabled AI summarization for this meeting. While true, the caption demand
+     * gate keeps transcription running for the whole meeting (independent of live-caption viewers)
+     * so a full transcript is captured; on meeting end this drives the summarization job.
+     */
+    @Column(name = "summary_enabled", nullable = false)
+    @Builder.Default
+    private boolean summaryEnabled = false;
+
+    /** Target language the host chose for the summary (null until summary is enabled). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "summary_language", length = 10)
+    private SummaryLanguage summaryLanguage;
 
     // Relationships - all lazy loaded for performance
     @OneToMany(mappedBy = "meeting", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)

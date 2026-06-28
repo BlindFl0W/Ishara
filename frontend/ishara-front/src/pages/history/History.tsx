@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { translationService } from "../../services/translation.service";
 import type { TranslationResponse, TranslationStatus, HistoryParams, PageResponse } from "../../types/translation.types";
 import { useTranslationLive } from "../../contexts/TranslationLiveContext";
-import { TranslationActions } from "../../components/TranslationActions";
+import { TranslationResultCard } from "../upload/components/TranslationResultCard";
 import styles from "./History.module.css";
 import { useNavigate } from "react-router-dom";
 
@@ -242,90 +242,66 @@ export default function History() {
                   </div>
 
                   {/* Expanded content */}
-                  {isExpanded && (
-                    <div className={styles['card-body']}>
-                      <hr className={styles.divider} />
+                  <div className={`${styles['card-expand-wrapper']} ${isExpanded ? styles['card-expand-wrapper--open'] : ''}`}>
+                    <div className={styles['card-expand-inner']}>
+                      <div className={styles['card-body']}>
+                        <hr className={styles.divider} />
 
-                      {t.status === 'COMPLETED' && (
-                        <>
-                          <div className={styles['body-header']}>
-                            <TranslationActions text={t.translatedText ?? ''} languageCode={t.targetLanguageCode} />
-                          </div>
-                          <p className={styles['result-text']}>{t.translatedText}</p>
-                          {t.sourceText && t.sourceText !== t.translatedText && (
-                            <div className={styles['source-text-block']}>
-                              <div className={styles['body-header']}>
-                                <h4 className={styles['source-text-title']}>Original (Arabic)</h4>
-                                <TranslationActions text={t.sourceText} languageCode={t.sourceLanguageCode ?? 'ar'} />
-                              </div>
-                              <p className={styles['source-text']}>{t.sourceText}</p>
-                            </div>
-                          )}
-                          {t.glosses && t.glosses.length > 0 && (
-                            <div className={styles.glosses}>
-                              {t.glosses.map((g, i) => (
-                                <span key={i} className={styles['gloss-chip']}>{g}</span>
-                              ))}
-                            </div>
-                          )}
-                          {t.processingTimeMs != null && (
-                            <p className={styles['processing-time']}>
-                              ⏱ Processed in {(t.processingTimeMs / 1000).toFixed(1)}s
+                        {t.status === 'COMPLETED' && (
+                          <TranslationResultCard result={t} />
+                        )}
+
+                        {t.status === 'FAILED' && (
+                          <>
+                            <p className={styles['error-text']}>
+                              {t.errorMessage ?? "Translation failed."}
                             </p>
-                          )}
-                        </>
-                      )}
+                            <button
+                              className={styles['retry-btn']}
+                              onClick={() => handleRetry(t.translationId)}
+                              disabled={isRetrying}
+                            >
+                              {isRetrying ? (
+                                <>
+                                  <div className={styles['btn-spinner']} />
+                                  Retrying...
+                                </>
+                              ) : (
+                                <>
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <polyline points="23 4 23 10 17 10"></polyline>
+                                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                                  </svg>
+                                  Retry Translation
+                                </>
+                              )}
+                            </button>
+                          </>
+                        )}
 
-                      {t.status === 'FAILED' && (
-                        <>
-                          <p className={styles['error-text']}>
-                            {t.errorMessage ?? "Translation failed."}
-                          </p>
+                        {t.status === 'PROCESSING' && (
+                          <div className={styles['processing-row']}>
+                            <div className={styles['btn-spinner']} />
+                            <p className={styles['meta-text']}>Still processing...</p>
+                          </div>
+                        )}
+
+                        {/* Delete button */}
+                        <div className={styles['card-actions']}>
                           <button
-                            className={styles['retry-btn']}
-                            onClick={() => handleRetry(t.translationId)}
-                            disabled={isRetrying}
+                            className={styles['delete-btn']}
+                            onClick={() => setDeleteConfirmId(t.translationId)}
                           >
-                            {isRetrying ? (
-                              <>
-                                <div className={styles['btn-spinner']} />
-                                Retrying...
-                              </>
-                            ) : (
-                              <>
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                  <polyline points="23 4 23 10 17 10"></polyline>
-                                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-                                </svg>
-                                Retry Translation
-                              </>
-                            )}
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="3 6 5 6 21 6"></polyline>
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                            Delete
                           </button>
-                        </>
-                      )}
-
-                      {t.status === 'PROCESSING' && (
-                        <div className={styles['processing-row']}>
-                          <div className={styles['btn-spinner']} />
-                          <p className={styles['meta-text']}>Still processing...</p>
                         </div>
-                      )}
-
-                      {/* Delete button */}
-                      <div className={styles['card-actions']}>
-                        <button
-                          className={styles['delete-btn']}
-                          onClick={() => setDeleteConfirmId(t.translationId)}
-                        >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="3 6 5 6 21 6"></polyline>
-                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                          </svg>
-                          Delete
-                        </button>
                       </div>
                     </div>
-                  )}
+                  </div>
                 </article>
               );
             })}

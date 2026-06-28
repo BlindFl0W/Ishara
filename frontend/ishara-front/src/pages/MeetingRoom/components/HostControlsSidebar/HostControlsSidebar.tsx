@@ -1,7 +1,7 @@
 import styles from "./HostControlsSidebar.module.css";
 import { Close_ICON } from "../MeetingIcons";
 import type { RoomMetadata } from "../../../../utils/livekitMetadata";
-import type { MeetingAccessType } from "../../../../types/meeting.types";
+import type { MeetingAccessType, SummaryLanguage } from "../../../../types/meeting.types";
 
 interface HostControlsSidebarProps {
   isOpen: boolean;
@@ -13,8 +13,12 @@ interface HostControlsSidebarProps {
   chatEnabled: boolean;
   hostJoinFirst: boolean;
   accessType: MeetingAccessType;
+  summaryEnabled: boolean;
+  summaryLanguage: SummaryLanguage;
   onUpdate: (next: Partial<RoomMetadata>) => void;
   onAccessTypeChange: (next: MeetingAccessType) => void;
+  onSummaryToggle: (enabled: boolean) => void;
+  onSummaryLanguageChange: (next: SummaryLanguage) => void;
 }
 
 interface ToggleRowProps {
@@ -53,8 +57,12 @@ export default function HostControlsSidebar({
   chatEnabled,
   hostJoinFirst,
   accessType,
+  summaryEnabled,
+  summaryLanguage,
   onUpdate,
   onAccessTypeChange,
+  onSummaryToggle,
+  onSummaryLanguageChange,
 }: HostControlsSidebarProps) {
   return (
     <aside className={`${styles.sidebar} ${isOpen ? styles.open : ""}`}>
@@ -97,6 +105,44 @@ export default function HostControlsSidebar({
             checked={chatEnabled}
             onChange={(value) => onUpdate({ chatEnabled: value })}
           />
+        </section>
+
+        <section className={styles.section}>
+          <div className={styles["section-title"]}>AI Summary</div>
+          <ToggleRow
+            label="Generate AI summary"
+            description="Captures captions & chat of all participants to summarize after the meeting ends."
+            checked={summaryEnabled}
+            onChange={onSummaryToggle}
+          />
+
+          <div className={styles["radio-group"]}>
+            <span className={styles["radio-group-label"]}>Summary language</span>
+            <label className={styles["radio-row"]}>
+              <input
+                type="radio"
+                name="summaryLanguage"
+                checked={summaryLanguage === "AR"}
+                disabled={summaryEnabled}
+                onChange={() => onSummaryLanguageChange("AR")}
+              />
+              <span className={styles["radio-text"]}>
+                <span className={styles["radio-label"]}>Arabic</span>
+              </span>
+            </label>
+            <label className={styles["radio-row"]}>
+              <input
+                type="radio"
+                name="summaryLanguage"
+                checked={summaryLanguage === "EN"}
+                disabled={summaryEnabled}
+                onChange={() => onSummaryLanguageChange("EN")}
+              />
+              <span className={styles["radio-text"]}>
+                <span className={styles["radio-label"]}>English</span>
+              </span>
+            </label>
+          </div>
         </section>
 
         <section className={styles.section}>

@@ -49,4 +49,7 @@ public interface VideoTranslationRepository extends JpaRepository<VideoTranslati
     @Query("select coalesce(sum(t.sizeBytes), 0) from VideoTranslation t "
             + "where t.uploader.id = :userId and t.createdAt > :since")
     long sumSizeBytesByUploaderSince(@Param("userId") Long userId, @Param("since") OffsetDateTime since);
+
+    /** Find translations whose video hasn't been deleted and were created before the cutoff. */
+    List<VideoTranslation> findByVideoDeletedFalseAndCreatedAtBefore(OffsetDateTime cutoff);
 }

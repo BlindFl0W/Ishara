@@ -14,6 +14,8 @@ interface MeetingTopBarProps {
   onAdmitParticipant: (userId: number, admit: boolean) => Promise<void>;
   onResolveAll: (admit: boolean) => Promise<void>;
   raisedHands: RaisedHand[];
+  /** True while the host has summarization enabled — shows a capture indicator to everyone. */
+  summaryActive?: boolean;
 }
 
 export default function MeetingTopBar({
@@ -27,6 +29,7 @@ export default function MeetingTopBar({
   onAdmitParticipant,
   onResolveAll,
   raisedHands,
+  summaryActive,
 }: MeetingTopBarProps) {
   const [copied, setCopied] = useState(false);
   const [pendingId, setPendingId] = useState<number | null>(null);
@@ -101,6 +104,36 @@ export default function MeetingTopBar({
       </div>
 
       <div className={styles["top-bar-right"]}>
+        {summaryActive && (
+          <div
+            role="status"
+            aria-label="This meeting is being captured for an AI summary"
+            title="Captions & chat are being captured for an AI summary"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "4px 10px",
+              borderRadius: "999px",
+              background: "rgba(239, 68, 68, 0.12)",
+              color: "#ef4444",
+              fontSize: "13px",
+              fontWeight: 600,
+              whiteSpace: "nowrap",
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: "8px",
+                height: "8px",
+                borderRadius: "50%",
+                background: "#ef4444",
+              }}
+            />
+            Capturing for summary
+          </div>
+        )}
         {raisedHands.length > 0 && (
           <div className={styles["hand-badge-wrapper"]}>
             <div

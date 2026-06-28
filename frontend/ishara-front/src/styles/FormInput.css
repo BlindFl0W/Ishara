@@ -144,13 +144,17 @@
 }
 
 .searchable-dropdown li:hover {
-  background-color: var(--bg-hover);
+  background-color: var(--g-800-hover);
 }
 
 .searchable-dropdown li.selected {
   background-color: var(--color-primary-100);
   color: var(--color-primary-700);
   font-weight: 500;
+}
+
+.searchable-dropdown li.selected:hover {
+  background-color: var(--color-primary-200);
 }
 
 .searchable-dropdown li.no-options {

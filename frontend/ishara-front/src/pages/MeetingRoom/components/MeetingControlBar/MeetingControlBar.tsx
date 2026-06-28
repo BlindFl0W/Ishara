@@ -101,7 +101,7 @@ export default function MeetingControlBar({
   isHost,
   isSigningActive = false,
   isSigningReady = true,
-  onToggleSigning = () => {},
+  onToggleSigning = () => { },
   moreOptionsWrapperRef,
   moreOptionsButtonRef,
   moreMenuRef,
@@ -244,9 +244,6 @@ export default function MeetingControlBar({
         </button>
 
         <div className={styles["separator"]} />
-
-        {/* MORE OPTIONS MENU */}
-        {/* ... existing code ... */}
 
         {/* MORE OPTIONS MENU */}
         <div
@@ -400,7 +397,6 @@ export default function MeetingControlBar({
             <DeviceSelectMenu
               kind="audiooutput"
               triggerClassName={styles["menu-item"]}
-              triggerTooltip="Speaker"
               triggerIcon={
                 <>
                   <i className="fa-solid fa-volume-high"></i>
