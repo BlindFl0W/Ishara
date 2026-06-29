@@ -105,9 +105,11 @@ services:
       - /etc/letsencrypt:/etc/letsencrypt:ro
     restart: unless-stopped
     ports:
-      - "7880:7880" # HTTP + WebSocket API
-      - "7881:7881" # RTC (WebRTC)
-      - "7882:7882/udp" # UDP WebRTC media
+      # Signaling is reached by the browser via Nginx (/rtc, /twirp) over the
+      # internal docker network, so it does not need a public host port.
+      - "127.0.0.1:7880:7880" # HTTP + WebSocket API (signaling)
+      - "7881:7881" # RTC (WebRTC) — must be publicly reachable for media
+      - "7882:7882/udp" # UDP WebRTC media — must be publicly reachable
     depends_on:
       redis:
         condition: service_healthy
@@ -134,7 +136,6 @@ services:
       LIVEKIT_EXTERNAL_URL: ${LIVEKIT_EXTERNAL_URL:-}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
-      LIVEKIT_CLIENT_URL: ${LIVEKIT_CLIENT_URL:-wss://ishara-app.duckdns.org:7880}
       WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
