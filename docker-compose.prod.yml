@@ -1,0 +1,15 @@
+services:
+  livekit:
+    command: --config /etc/livekit.prod.yaml --node-ip ${LIVEKIT_NODE_IP:-46.101.166.239}
+    volumes:
+      - ./livekit.prod.yaml:/etc/livekit.prod.yaml:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+
+  frontend:
+    build:
+      args:
+        NGINX_CONF: nginx.prod.conf
+    ports:
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro

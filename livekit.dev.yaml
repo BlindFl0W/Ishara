@@ -1,0 +1,29 @@
+# LiveKit Server configuration — development.
+
+port: 7880
+bind_addresses:
+  - "0.0.0.0"
+
+rtc:
+  tcp_port: 7881
+  port_range_start: 7882
+  port_range_end: 7882
+  use_external_ip: false
+
+turn:
+  enabled: false
+  domain: localhost
+
+keys:
+  22875ecddeb9438dd8a91a503069d25a: rSplpzGl3jv5iM/87DLTvz7jF3mFEO89XlHs4L3z2Dk=
+
+redis:
+  address: redis:6379
+
+webhook:
+  urls:
+    - "http://backend:8080/api/livekit/webhook"
+  api_key: 22875ecddeb9438dd8a91a503069d25a
+
+logging:
+  level: warn

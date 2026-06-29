@@ -108,7 +108,9 @@ export function useLiveCaptions(
             speakerIdentity: msg.speakerIdentity,
             // The [ArSL] tag distinguishes sign output from speech in the same panel.
             speakerName: `${baseName} [${tag}]`,
-            spokenLanguageCode: null,   // sign output has no spoken language
+            // Pass the tag (e.g. "ArSL") as the language code so Arabic sign language
+            // (which starts with "AR") gets RTL alignment in the CaptionsPanel.
+            spokenLanguageCode: tag,
           });
           return Array.from(byId.values()).slice(-MAX_SEGMENTS);
         });

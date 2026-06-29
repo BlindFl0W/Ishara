@@ -160,6 +160,9 @@ activemq-data/
 
 # Environments
 .env
+# Per-environment files hold live secrets — never commit. Template is .env.example.
+env.dev
+env.prod
 .envrc
 .venv
 env/

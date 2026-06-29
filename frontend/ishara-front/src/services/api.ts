@@ -172,8 +172,6 @@ class ApiClient {
     return response.data;
   }
 
-
-
   // Direct access to axios instance for special cases
   getClient(): AxiosInstance {
     return this.client;
