@@ -6,10 +6,15 @@ bind_addresses:
 
 rtc:
   tcp_port: 7881
-  port_range_start: 7882
-  port_range_end: 7882
-  use_external_ip: true
-  skip_external_ip_validation: true
+  # Single UDP media port (matches the one published port, 7882:7882/udp). Do NOT use a
+  # zero-width port_range_start == port_range_end here: LiveKit computes a random port via
+  # rand.Intn(end - start), and Intn(0) panics and crash-loops the server.
+  udp_port: 7882
+  # The droplet has a static public IP, supplied via `--node-ip` in
+  # docker-compose.prod.yml. use_external_ip MUST stay false: when true, LiveKit
+  # ignores --node-ip and forces STUN-based discovery (livekit issue #4049), whose
+  # resolver panics here (rand.Intn on an empty STUN list) and crash-loops the server.
+  use_external_ip: false
 
 turn:
   enabled: true
