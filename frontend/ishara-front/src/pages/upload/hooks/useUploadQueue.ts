@@ -4,6 +4,7 @@ import { useTranslation } from '../../../contexts/TranslationContext';
 import { useTranslationLive } from '../../../contexts/TranslationLiveContext';
 import { useTranslationReconcile } from '../../../hooks/useTranslationReconcile';
 import { resolveVideoContentType } from '../uploadFormats';
+import { getVideoDuration } from '../../../utils/videoUtils';
 import { IN_PROGRESS_STATUSES } from '../../../types/translation.types';
 import type { TranslationResponse, TranslationStatus, UploadEntry } from '../../../types/translation.types';
 
@@ -146,9 +147,33 @@ export function useUploadQueue() {
   }, [statusById, reconciledById, setEntries]);
 
   // ── Public handlers ──────────────────────────────────────────────────────
-  const addFiles = useCallback((files: File[]) => {
+  const addFiles = useCallback(async (files: File[], onError?: (msg: string) => void) => {
     if (files.length === 0) return;
-    setEntries(prev => [...prev, ...files.map(makeEntry)]);
+    
+    let rejectedCount = 0;
+    const validEntries: UploadEntry[] = [];
+    
+    for (const file of files) {
+      try {
+        const duration = await getVideoDuration(file);
+        if (duration > 360) {
+          rejectedCount++;
+          continue;
+        }
+      } catch (err) {
+        console.warn('Could not validate video duration:', err);
+        // If we can't parse it locally, let it proceed to the backend
+      }
+      validEntries.push(makeEntry(file));
+    }
+    
+    if (rejectedCount > 0 && onError) {
+      onError(`${rejectedCount} file${rejectedCount > 1 ? 's' : ''} skipped — exceeds 6-minute duration limit.`);
+    }
+    
+    if (validEntries.length > 0) {
+      setEntries(prev => [...prev, ...validEntries]);
+    }
   }, [setEntries]);
 
   /** Release every `ready` entry into the scheduler with the chosen batch languages. */
@@ -177,6 +202,13 @@ export function useUploadQueue() {
   const retry = useCallback(async (localId: string) => {
     const entry = entriesRef.current.find(e => e.localId === localId);
     if (!entry) return;
+    
+    // Do not retry if the file was rejected for being too long
+    const currentError = entry.error || entry.localStatus?.errorMessage;
+    if (currentError && currentError.includes('too long')) {
+      return;
+    }
+
     if (entry.translationId != null) {
       // Worker failure on an existing row — re-enqueue without re-uploading.
       try {

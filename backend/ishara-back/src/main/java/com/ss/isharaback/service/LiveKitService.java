@@ -130,12 +130,18 @@ public class LiveKitService {
 
     // ── Room Lifecycle ────────────────────────────────────────────────────────
 
+    @Value("${livekit.external-url:}")
+    private String livekitExternalUrl;
+
     /**
      * Returns the LiveKit WebSocket URL for the frontend to connect to.
-     * In Docker, the backend resolves "<a href="http://livekit:7880">...</a>" but browsers
+     * In Docker, the backend resolves "http://livekit:7880" but browsers
      * connect directly. In production, override via env vars.
      */
     public String getClientUrl() {
+        if (livekitExternalUrl != null && !livekitExternalUrl.isEmpty()) {
+            return livekitExternalUrl;
+        }
         return livekitHost.replace("http://livekit:", "ws://localhost:");
     }
 
@@ -253,6 +259,29 @@ public class LiveKitService {
             log.info("LiveKit: captionsActive={} for room '{}'", active, roomName);
         } catch (Exception e) {
             log.warn("Failed to set captionsActive={} for room '{}': {}", active, roomName, e.getMessage());
+        }
+    }
+
+    /**
+     * Flip the room-level {@code summaryActive} flag that every client reads to show the
+     * "capturing for summary" indicator. Read-merge-write so it preserves host-owned metadata,
+     * mirroring {@link #setRoomCaptionsActive}. Best-effort: a no-op if the room is gone.
+     *
+     * @param roomName the LiveKit room name (= meeting code)
+     * @param active   true while summarization is enabled, false to clear the flag
+     */
+    public void setRoomSummaryActive(String roomName, boolean active) {
+        try {
+            Map<String, Object> metadata = readRoomMetadata(roomName);
+            if (active) {
+                metadata.put("summaryActive", true);
+            } else {
+                metadata.remove("summaryActive");
+            }
+            roomServiceClient.updateRoomMetadata(roomName, objectMapper.writeValueAsString(metadata)).execute();
+            log.info("LiveKit: summaryActive={} for room '{}'", active, roomName);
+        } catch (Exception e) {
+            log.warn("Failed to set summaryActive={} for room '{}': {}", active, roomName, e.getMessage());
         }
     }
 

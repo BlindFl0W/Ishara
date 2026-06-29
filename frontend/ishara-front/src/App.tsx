@@ -21,6 +21,7 @@ const LanguageSettings = lazy(() => import('./pages/settings/LanguageSettings.ts
 const AccountSettings = lazy(() => import('./pages/settings/AccountSettings.tsx'));
 const Profile = lazy(() => import('./pages/profile/Profile.tsx'));
 const History = lazy(() => import('./pages/history/History.tsx'));
+const MeetingSummary = lazy(() => import('./pages/meeting-summary/MeetingSummary.tsx'));
 
 // Loading component
 const LoadingFallback = () => (
@@ -44,6 +45,14 @@ function App() {
           <Route path="/join/:code" element={<JoinMeeting />} />
           <Route path="/meeting/:code" element={<MeetingRoom />} />
         </Route>
+        <Route
+          path="/meetings/:code/summary"
+          element={
+            <Suspense fallback={<LoadingFallback />}>
+              <MeetingSummary />
+            </Suspense>
+          }
+        />
         <Route path="/dashboard" element={<Navigate to="/home" replace />} />
 
         <Route path="/home" element={<HomeLayout />}>

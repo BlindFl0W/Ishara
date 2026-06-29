@@ -77,11 +77,30 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
 
+/* Base speaking indicator frame (invisible until speaking) */
+.tile-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--green);
+  pointer-events: none;
+  z-index: 10;
+  opacity: 0;
+  /* fade-out only — frame disappears smoothly when speaking stops */
+  transition: opacity 0.25s ease-in-out;
+}
+
 /* Live camera / screen-share video fills the tile */
 .tile-video {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Mirror the local camera tile (selfie view) */
+.mirror {
+  transform: scaleX(-1) !important;
 }
 
 .screen-share-tile .tile-video {
@@ -205,25 +224,11 @@
   }
 }
 
-/* Active-speaker glow */
-.speaking {
-  animation: speakingPulse 1.4s ease-in-out infinite;
-}
-
-@keyframes speakingPulse {
-
-  0%,
-  100% {
-    box-shadow:
-      inset 0 0 0 2px var(--green),
-      0 0 8px rgba(34, 197, 94, 0.4);
-  }
-
-  50% {
-    box-shadow:
-      inset 0 0 0 2px var(--green),
-      0 0 18px rgba(34, 197, 94, 0.7);
-  }
+/* Active-speaker indicator — frame snaps on instantly, fades off via the base transition */
+.speaking::after {
+  opacity: 1;
+  transition: opacity 0s;
+  /* instant on */
 }
 
 /* ── Sign-segment recording highlight (manual SPACE-key segmentation) ──────────
@@ -285,6 +290,7 @@
 }
 
 @keyframes recBlink {
+
   0%,
   100% {
     opacity: 1;

@@ -78,6 +78,10 @@ public class VideoTranslation extends BaseEntity {
     @Column(name = "stage", length = 32)
     private String stage;
 
+    @Column(name = "video_deleted")
+    @Builder.Default
+    private boolean videoDeleted = false;
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

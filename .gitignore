@@ -7,6 +7,7 @@ GEMINI.md
 CLAUDE.md
 graphify-out
 CLAUDE.md
+handoff.md
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -237,3 +238,5 @@ ai/frames_07_0051_original/
 *.pth
 *~
 
+docs/thesis_latex/figures
+docs/thesis_latex/Logos

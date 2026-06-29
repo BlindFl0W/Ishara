@@ -72,11 +72,11 @@ export default function DeviceSelectMenu({
   const tooltip = triggerTooltip ?? `Change ${fallbackLabel(kind).toLowerCase()}`;
 
   return (
-    <div className={styles.wrapper} ref={wrapperRef}>
+    <div className={!triggerIcon ? styles.caretWrapper : styles.standaloneWrapper} ref={wrapperRef}>
       <button
         type="button"
         className={triggerIcon ? triggerClassName : styles.caret}
-        data-tooltip={tooltip}
+        {...(!triggerIcon && { "data-tooltip": tooltip })}
         aria-label={tooltip}
         aria-expanded={isOpen}
         disabled={disabled || devices.length === 0}

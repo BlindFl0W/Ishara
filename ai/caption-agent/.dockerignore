@@ -5,3 +5,6 @@ tests/
 *.log
 .env
 requirements-dev.txt
+# Model weights are baked at build time (Dockerfile) — exclude from build
+# context so COPY . . doesn't clobber the freshly-downloaded copies.
+assets/

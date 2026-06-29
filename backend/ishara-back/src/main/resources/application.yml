@@ -20,18 +20,18 @@ spring:
 
   sql:
     init:
-      mode: always
+      mode: never
 
   jpa:
-    defer-datasource-initialization: true
+    defer-datasource-initialization: false
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     show-sql: false
     open-in-view: false
     properties:
       hibernate:
         # Format SQL for readability (disable in production)
-        format_sql: true
+        format_sql: false
         use_sql_comments: false
 
         # Performance Optimizations - Batch Processing
@@ -109,18 +109,18 @@ minio:
 logging:
   level:
     root: INFO
-    com.ss: DEBUG
+    com.ss: INFO
     org.hibernate.SQL: WARN
     org.hibernate.type.descriptor.sql.BasicBinder: WARN
     org.springframework.jdbc.core: WARN
     com.zaxxer.hikari: WARN
     # WebSocket / STOMP debugging
-    org.springframework.web.socket: DEBUG
-    org.springframework.messaging.simp: DEBUG
-    org.springframework.web.socket.server.support: DEBUG
+    org.springframework.web.socket: WARN
+    org.springframework.messaging.simp: WARN
+    org.springframework.web.socket.server.support: WARN
     # Security debugging
-    org.springframework.security.web: DEBUG
-    org.springframework.security.web.cors: DEBUG
+    org.springframework.security.web: WARN
+    org.springframework.security.web.cors: WARN
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
     file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
@@ -144,6 +144,7 @@ jwt:
 # LiveKit SFU Configuration
 livekit:
   host: ${LIVEKIT_HOST:http://localhost:7880}
+  external-url: ${LIVEKIT_EXTERNAL_URL:ws://localhost:7880}
   api-key: ${LIVEKIT_API_KEY:devkey}
   api-secret: ${LIVEKIT_API_SECRET:secret}
 
@@ -176,21 +177,29 @@ translation:
   rate-limit:
     capacity: ${TRANSLATION_RATE_CAPACITY:5}               # init requests per window
     refill-period-seconds: ${TRANSLATION_RATE_REFILL_SECONDS:60}
-  # Reclaim storage by deleting the source video once a translation completes (opt-in; off so a
-  # completed translation's video remains available). FAILED rows keep their video for retry.
-  delete-video-after-complete: ${TRANSLATION_DELETE_VIDEO_AFTER_COMPLETE:false}
+  # Reclaim storage by automatically deleting the source video from MinIO for any translation 
+  # that has been in the system past the retention window, regardless of its terminal state.
+  retention:
+    video-retention-days: ${TRANSLATION_VIDEO_RETENTION_DAYS:30}
 
-# Google OAuth (Sign in with Google) — only the client id is needed (ID-token verification)
+# Google OAuth (Sign in with Google) + Calendar integration
 google:
   oauth:
     client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
 # Google Cloud APIs (Translation, TTS)
   cloud:
     api-key: ${GOOGLE_TRANSLATE_API_KEY:}
+# Google Calendar — server-side offline access
+  calendar:
+    scope: ${GOOGLE_CALENDAR_SCOPE:https://www.googleapis.com/auth/calendar.events}
+    redirect-uri: ${GOOGLE_CALENDAR_REDIRECT_URI:postmessage}
+    application-name: ${GOOGLE_CALENDAR_APP_NAME:Ishara}
 
 # Default language assigned to accounts created via Google (must exist in data.sql)
 # CORS: comma-separated allowed origin patterns. "*" for dev; pin to app origins in production.
 app:
+  frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:5173}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:*}
   rate-limit:
@@ -202,7 +211,6 @@ app:
   oauth:
     default-language-code: EN
   verification:
-    code-length: 6
     code-ttl-minutes: 10
     resend-cooldown-seconds: 60
     max-attempts: 5
@@ -217,3 +225,6 @@ app:
   mail:
     from: ${MAIL_FROM:no-reply@ishara.app}
     from-name: ${MAIL_FROM_NAME:Ishara}
+  frontend:
+    # Public base URL of the SPA, used to build links in outgoing emails (e.g. summary ready).
+    base-url: ${APP_FRONTEND_BASE_URL:http://localhost}

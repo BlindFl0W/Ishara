@@ -1,18 +1,30 @@
-.wrapper {
+.caretWrapper {
   position: relative;
   display: flex;
   align-items: stretch;
+  z-index: 1;
+  margin-left: -16px;
+  /* Tuck behind the main button */
+}
+
+.standaloneWrapper {
+  position: relative;
+  width: 100%;
 }
 
 .caret {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
+  width: 36px;
+  /* Total width: 16px hidden + 20px visible */
   padding: 0;
+  padding-left: 12px;
+  /* Shift icon to the right (visible) side */
   border: none;
   cursor: pointer;
-  border-radius: 10px;
+  border-radius: 0 16px 16px 0;
+  /* Only right side is rounded */
   background-color: var(--g-900);
   color: var(--g-100);
   font-size: 11px;

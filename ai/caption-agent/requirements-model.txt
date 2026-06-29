@@ -2,6 +2,6 @@
 # Kept out of requirements.txt so the default mock image stays small and fast to build.
 # Install on top of requirements.txt:  pip install -r requirements-model.txt
 faster-whisper>=1.0.0      # English ASR (base.en, CPU int8)
-nemo_toolkit[asr-only]>=2.0.0  # Egyptian Arabic ASR (EgypTalk-ASR-v2 FastConformer); asr-only skips lightning/transformers/datasets
+nemo_toolkit[asr]>=2.0.0   # Egyptian Arabic ASR (EgypTalk-ASR-v2 FastConformer)
 soundfile>=0.12.1          # temp-WAV writing for the NeMo path
 huggingface_hub>=0.23.0    # pulls the .nemo checkpoint

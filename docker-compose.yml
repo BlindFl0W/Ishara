@@ -5,28 +5,17 @@ services:
     env_file:
       - .env
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
+    restart: unless-stopped
     volumes:
       - postgres-data:/var/lib/postgresql
     networks:
       - backend-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
       interval: 10s
       timeout: 5s
       retries: 5
-
-  # Browser DB GUI for inspecting tables/rows. Open http://localhost:8081 and connect with
-  # System=PostgreSQL, Server=postgres, and the POSTGRES_USER/PASSWORD/DB from .env.
-  adminer:
-    image: adminer:latest
-    container_name: adminer
-    ports:
-      - "8081:8080"
-    depends_on:
-      - postgres
-    networks:
-      - backend-network
 
   minio:
     image: minio/minio
@@ -39,8 +28,9 @@ services:
       MINIO_API_CORS_ALLOW_ORIGIN: ${MINIO_CORS_ALLOW_ORIGIN:-*}
     command: server /data --console-address ":9001"
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    restart: unless-stopped
     volumes:
       - minio-data:/data
     networks:
@@ -72,8 +62,9 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    restart: unless-stopped
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
       - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
@@ -89,7 +80,8 @@ services:
     image: redis:7-alpine
     container_name: redis-livekit
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
+    restart: unless-stopped
     volumes:
       - redis-data:/data
     networks:
@@ -101,15 +93,17 @@ services:
       retries: 5
 
   livekit:
-    image: livekit/livekit-server:latest
+    image: livekit/livekit-server:v1.8.3
     container_name: livekit-server
     # node-ip is the IP LiveKit advertises in ICE candidates. It must be reachable
-    # by BOTH the host browser and the caption-agent container. 127.0.0.1 works for
-    # the browser but is a loopback the containerized agent cannot use, so set
-    # LIVEKIT_NODE_IP to the host LAN IP when running the caption agent.
+    # by BOTH the host browser and the agent containers. 127.0.0.1 works for
+    # the browser but is a loopback the containerized agents cannot use, so set
+    # LIVEKIT_NODE_IP to the host LAN IP when running any agent.
     command: --config /etc/livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
     volumes:
       - ./livekit.yaml:/etc/livekit.yaml:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    restart: unless-stopped
     ports:
       - "7880:7880" # HTTP + WebSocket API
       - "7881:7881" # RTC (WebRTC)
@@ -137,10 +131,15 @@ services:
       SPRING_RABBITMQ_HOST: rabbitmq
       JWT_SECRET: ${JWT_SECRET}
       LIVEKIT_HOST: http://livekit:7880
+      LIVEKIT_EXTERNAL_URL: ${LIVEKIT_EXTERNAL_URL:-}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
+      LIVEKIT_CLIENT_URL: ${LIVEKIT_CLIENT_URL:-wss://ishara-app.duckdns.org:7880}
       WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_TRANSLATE_API_KEY: ${GOOGLE_TRANSLATE_API_KEY}
+      APP_FRONTEND_BASE_URL: ${APP_FRONTEND_BASE_URL:-http://localhost}
       SPRING_DATA_REDIS_HOST: redis
       MAIL_HOST: ${MAIL_HOST}
       MAIL_PORT: ${MAIL_PORT:-587}
@@ -149,7 +148,8 @@ services:
       MAIL_FROM: ${MAIL_FROM:-no-reply@ishara.app}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Ishara}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
@@ -166,87 +166,213 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_BASE_URL: /api
-        VITE_WS_URL: ws://localhost/ws
+        VITE_WS_URL: ${VITE_WS_URL:-ws://localhost/ws}
         GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
         # Segmentation mode — read from root .env; must match the server's SIGN_SEGMENTATION.
-        # Default: manual (SPACE-key segment-then-infer).
         VITE_SIGN_SEGMENTATION: ${VITE_SIGN_SEGMENTATION:-manual}
-        # Mirror the camera before MediaPipe (matches the offline reference demo). Default: true.
+        # Mirror the camera before MediaPipe (matches the offline reference demo).
         VITE_SIGN_MIRROR_INPUT: ${VITE_SIGN_MIRROR_INPUT:-true}
     container_name: ishara-frontend
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    restart: unless-stopped
     depends_on:
       - backend
     networks:
       - backend-network
 
+  # ── Celery video-translation AI worker ────────────────────────────────────
   # Scale horizontally for more throughput: `docker compose up --scale ai-worker=3`.
-  # Each replica is a --pool=solo worker (MediaPipe/PyTorch are not fork-safe) consuming the shared
-  # translation.queue with prefetch=1, so jobs run in parallel across replicas safely. No
-  # container_name here — a fixed name would prevent running more than one replica.
+  # Each replica is a --pool=solo worker (MediaPipe/PyTorch are not fork-safe) consuming
+  # the shared translation.queue with prefetch=1, so jobs run in parallel safely.
+  # No container_name here — a fixed name prevents running more than one replica.
   ai-worker:
     build:
       context: ./ai/production
       dockerfile: Dockerfile
       args:
-        # HF revision whose weights are baked into the image (float: main).
-        HF_REVISION: main
-    container_name: ishara-ai-worker
+        # HF repo and revision whose weights are baked into the image at build time.
+        # Changing HF_REVISION forces a rebuild of the model-download layer.
+        HF_REPO: ${HF_REPO:-A-m-r/GP_Ishara_models}
+        HF_REVISION: ${HF_REVISION:-main}
     env_file:
       - .env
     environment:
-      # Override localhost URLs so the worker talks to sibling containers
+      # Override localhost URLs so the worker talks to sibling containers.
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672//
       SPRING_URL: http://backend:8080
       MINIO_ENDPOINT: minio:9000
       # Model weights are baked into the image at build time (see ai/production/Dockerfile).
+      # ASSETS_DIR must match the path used at build time.
       ASSETS_DIR: /app/assets
+      # HF_TOKEN, GOOGLE_TRANSLATE_API_KEY, TASK_SOFT/HARD_LIMIT, MAX_VIDEO_FRAMES, etc.
+      # are all read from env_file above; no need to repeat them here.
+    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
       minio:
         condition: service_healthy
+      backend:
+        condition: service_started
     networks:
       - backend-network
-  # Caption agent — opt-in via the `captions` profile:
+
+  # ── Caption agent (real-time speech → captions) ───────────────────────────
+  # Opt-in via the `captions` profile:
   #   LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile captions up --build
-  # Joins on backend-network and reaches LiveKit media via the host LAN IP that
-  # LiveKit advertises (see LIVEKIT_NODE_IP on the livekit service).
-  # Defaults to real-model ASR (CAPTION_ASR_BACKEND=model, image built with model deps).
-  # For a fast/no-download dev loop, switch to mock:
-  #   CAPTION_INSTALL_MODELS=false CAPTION_ASR_BACKEND=mock docker compose --profile captions up --build
+  # Joins backend-network and reaches LiveKit's media plane via the host LAN IP
+  # advertised in ICE candidates (see LIVEKIT_NODE_IP on the livekit service).
+  #
+  # Default: real ASR — faster-whisper (EN) + NeMo EgypTalk (EGY), weights baked in.
+  # Fast / no-download dev loop:
+  #   CAPTION_INSTALL_MODELS=false CAPTION_ASR_BACKEND=mock \
+  #   docker compose --profile captions up --build
   caption-agent:
     build:
       context: ./ai/caption-agent
       dockerfile: Dockerfile
       args:
+        # true  = bake Whisper + NeMo weights into the image at build time (default).
+        # false = mock-only image; no torch/NeMo, fast build, no downloads (CI / dev).
         INSTALL_MODELS: ${CAPTION_INSTALL_MODELS:-true}
+        # ASR checkpoint identifiers. Only affect the built image when INSTALL_MODELS=true.
+        # Must match the runtime env vars below so the agent loads what was baked in.
+        NEMO_MODEL_ID: ${NEMO_MODEL_ID:-NAMAA-Space/EgypTalk-ASR-v2}
+        NEMO_MODEL_FILE: ${NEMO_MODEL_FILE:-asr-egyptian-nemo-v2.0.nemo}
+        WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-base.en}
+        HF_REVISION: ${HF_REVISION:-main}
     container_name: caption-agent
+    restart: unless-stopped
     environment:
       LIVEKIT_URL: ws://livekit:7880
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
+      # ASR backend: "model" (Whisper + NeMo EgypTalk) | "mock" (placeholder captions).
       ASR_BACKEND: ${CAPTION_ASR_BACKEND:-model}
-      CAPTION_CHUNK_SECONDS: "2.5"
-      CAPTION_VAD_THRESHOLD: "0.01"
-      # Use the model weights from the mounted host HuggingFace cache and never hit the network
-      # (the in-container download is slow/flaky). Set CAPTION_HF_OFFLINE=0 to allow downloads,
-      # e.g. the first time you pull a model the host cache does not yet have.
+      # Audio chunking + VAD knobs.
+      CAPTION_CHUNK_SECONDS: ${CAPTION_CHUNK_SECONDS:-2.5}
+      CAPTION_VAD_THRESHOLD: ${CAPTION_VAD_THRESHOLD:-0.01}
+      # ── Whisper (EN ASR) knobs — only used when ASR_BACKEND=model ──────────
+      # Must match what was baked into the image (WHISPER_MODEL_SIZE build arg).
+      WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-base.en}
+      # cpu is the default; set to "cuda" only when the host has a CUDA-capable GPU.
+      WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
+      # int8 is fastest on CPU; switch to float16 on GPU.
+      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
+      WHISPER_BEAM_SIZE: ${WHISPER_BEAM_SIZE:-5}
+      # ── NeMo EgypTalk (EGY ASR) knobs — only used when ASR_BACKEND=model ───
+      # Must match the NEMO_MODEL_ID / NEMO_MODEL_FILE build args above.
+      NEMO_MODEL_ID: ${NEMO_MODEL_ID:-NAMAA-Space/EgypTalk-ASR-v2}
+      NEMO_MODEL_FILE: ${NEMO_MODEL_FILE:-asr-egyptian-nemo-v2.0.nemo}
+      # Weights are baked into the image at build time; ASSETS_DIR points at that location.
+      ASSETS_DIR: /app/assets
+      # 1 = offline — never hit the network; use the baked weights and mounted HF cache only.
+      # Set to 0 only on the very first run if the image was built with INSTALL_MODELS=false.
       HF_HUB_OFFLINE: ${CAPTION_HF_OFFLINE:-1}
       # Persistence callback target (service-to-service, guarded by WORKER_SECRET).
       SPRING_URL: http://backend:8080
       WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
     volumes:
       # Reuse the host's HuggingFace cache so weights downloaded once on the host are not
-      # re-downloaded inside the container. The image runs as root, so the in-container cache is
-      # /root/.cache/huggingface. Override the host path with CAPTION_HF_CACHE if needed.
+      # re-downloaded inside the container. The in-container cache is /root/.cache/huggingface.
+      # Override the host path with CAPTION_HF_CACHE if needed.
       - ${CAPTION_HF_CACHE:-${USERPROFILE}/.cache/huggingface}:/root/.cache/huggingface
     depends_on:
       - livekit
+      - backend
     networks:
       - backend-network
     profiles: [ "captions" ]
+
+  # ── Sign agent (real-time sign-language → text) ───────────────────────────
+  # Opt-in via the `signs` profile:
+  #   LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile signs up --build
+  # Combine with the captions profile to run both simultaneously:
+  #   LIVEKIT_NODE_IP=<host LAN IP> docker compose --profile captions --profile signs up --build
+  #
+  # Default: real model — Isharah-1000 Conformer (sign→gloss) + Gloss→Text Transformer,
+  # weights baked into the image at build time.
+  # Fast / no-download dev loop:
+  #   SIGN_INSTALL_MODELS=false SIGN_BACKEND=mock \
+  #   docker compose --profile signs up --build
+  sign-agent:
+    build:
+      context: ./ai/sign-agent
+      dockerfile: Dockerfile
+      args:
+        # true  = bake Conformer + Gloss→Text weights into the image at build time (default).
+        # false = mock-only image; no torch deps, fast build, no downloads (CI / dev).
+        INSTALL_MODELS: ${SIGN_INSTALL_MODELS:-true}
+        # Checkpoint identity. Must match the runtime env vars below.
+        SIGN_MODEL_REPO: ${SIGN_MODEL_REPO:-A-m-r/GP_Ishara_models}
+        HF_REVISION: ${HF_REVISION:-main}
+        SIGN_MODEL_FOLDER: ${SIGN_MODEL_FOLDER:-video_upload}
+        SIGN_MODEL_FILE: ${SIGN_MODEL_FILE:-MODEL_CHECKPOINT.pt}
+        SIGN_GLOSS2TEXT_FILE: ${SIGN_GLOSS2TEXT_FILE:-GLOSS2TEXT_CHECKPOINT.pt}
+    container_name: sign-agent
+    restart: unless-stopped
+    environment:
+      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
+      # Backend: "model" (Isharah-1000 Conformer + Gloss→Text) | "mock" (random ArSL glosses).
+      SIGN_BACKEND: ${SIGN_BACKEND:-model}
+      # ── Checkpoint identity — must match the build args above ───────────────
+      SIGN_MODEL_REPO: ${SIGN_MODEL_REPO:-A-m-r/GP_Ishara_models}
+      HF_REVISION: ${HF_REVISION:-main}
+      SIGN_MODEL_FOLDER: ${SIGN_MODEL_FOLDER:-video_upload}
+      SIGN_MODEL_FILE: ${SIGN_MODEL_FILE:-MODEL_CHECKPOINT.pt}
+      SIGN_GLOSS2TEXT_FILE: ${SIGN_GLOSS2TEXT_FILE:-GLOSS2TEXT_CHECKPOINT.pt}
+      # ── Output gating / quality knobs ───────────────────────────────────────
+      # Drop windows where the CTC blank token ratio exceeds this threshold.
+      SIGN_BLANK_RATIO_MAX: ${SIGN_BLANK_RATIO_MAX:-0.95}
+      # Emit a gloss as final after this many consecutive stable predictions.
+      SIGN_STABILITY_WINDOWS: ${SIGN_STABILITY_WINDOWS:-3}
+      # Full-pipeline logging: run gloss→text on finalized glosses and log the result.
+      SIGN_LOG_GLOSS2TEXT: ${SIGN_LOG_GLOSS2TEXT:-1}
+      # ── Segmentation ────────────────────────────────────────────────────────
+      # Must match VITE_SIGN_SEGMENTATION in the frontend build (both sides must agree).
+      # "manual"     = SPACE-key segment-then-infer (default, lowest latency artefacts).
+      # "continuous" = sliding-window inference (no key press needed).
+      SIGN_SEGMENTATION: ${SIGN_SEGMENTATION:-manual}
+      # Hard cap on one accumulated utterance; frames beyond this are dropped oldest-first.
+      SIGN_MAX_SEGMENT_SECONDS: ${SIGN_MAX_SEGMENT_SECONDS:-20}
+      # ── Persistence callback ─────────────────────────────────────────────────
+      SPRING_URL: http://backend:8080
+      WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
+    depends_on:
+      - livekit
+      - backend
+    networks:
+      - backend-network
+    profiles: [ "signs" ]
+    
+  # Summary agent — opt-in via the `summary` profile:
+  #   docker compose --profile summary up --build
+  # Consumes summary.queue and POSTs results back to the backend. The bundled image runs the
+  # mock backend (no model download); for real summaries set SUMMARY_BACKEND=model and provide
+  # the summarization pipeline (see ai/summary-agent/README.md).
+  summary-agent:
+    build:
+      context: ./ai/summary-agent
+      dockerfile: Dockerfile
+    container_name: summary-agent
+    restart: on-failure
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/%2F
+      SPRING_URL: http://backend:8080
+      WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
+      SUMMARY_BACKEND: ${SUMMARY_BACKEND:-mock}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend-network
+    profiles: [ "summary" ]
 
 volumes:
   postgres-data:

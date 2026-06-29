@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import styles from './NewMeetingDropdown.module.css';
 import { meetingService } from '../../../../services/meeting.service.ts';
+import ScheduleMeetingModal from './ScheduleMeetingModal';
 
 interface NewMeetingDropdownProps {
   onMeetingCreated?: () => void;
@@ -11,6 +12,7 @@ interface NewMeetingDropdownProps {
 export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, triggerButtonClassName }: NewMeetingDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isLaterModalOpen, setIsLaterModalOpen] = useState(false);
+  const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -109,11 +111,14 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
             Start an instant meeting
           </button>
           
-          <button className={styles.dropdownItem} disabled>
+          <button
+            className={styles.dropdownItem}
+            onClick={() => { setIsOpen(false); setIsScheduleOpen(true); }}
+          >
             <div className={styles.iconWrapper}>
               <i className="fa-solid fa-calendar-days" style={{ color: '#a78bfa' }}></i>
             </div>
-            Schedule in Google Calendar
+            Schedule a meeting
           </button>
         </div>
       )}
@@ -186,6 +191,12 @@ export default function NewMeetingDropdown({ onMeetingCreated, onJoinInstant, tr
           </div>
         </div>
       )}
+
+      <ScheduleMeetingModal
+        isOpen={isScheduleOpen}
+        onClose={() => setIsScheduleOpen(false)}
+        onCreated={onMeetingCreated}
+      />
     </div>
   );
 }

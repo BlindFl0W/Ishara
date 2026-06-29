@@ -402,8 +402,8 @@ sequenceDiagram
     W->>API: POST /internal/.../complete (HMAC body + deliveryId)
     API->>API: verify signature + timestamp, dedupe by deliveryId
     API->>DB: COMPLETED / FAILED (+ text, glosses, time)
-    API-->>U: STOMP push (primary; reconcile fetch only as fallback)
-    Note over API,DB: Timeout sweeper fails rows stuck past threshold; DLQ captures poison messages
+    API-->>U: STOMP push (primary — reconcile fetch only as fallback)
+    Note over API,DB: Timeout sweeper force-fails stuck rows. DLQ captures poison messages.
 ```
 
 ### 4.3 The three-step upload handshake

@@ -17,7 +17,12 @@ public class TranslationCallback {
     private String sourceText;
     private List<String> glosses;
     private Long processingTimeMs;
+    private Long extractionTimeMs;
+    private Long recognitionTimeMs;
+    private Long translationTimeMs;
     private String errorMessage;
     /** Stable id for this logical delivery; reused across the worker's HTTP retries for dedupe. */
     private String deliveryId;
+    /** Trace ID for correlating logs across backend and worker. */
+    private String traceId;
 }

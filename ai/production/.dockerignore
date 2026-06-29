@@ -1,6 +1,18 @@
-.venv
-__pycache__
-assets
-*.pt
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+tests/
+.env
 .git
 .gitignore
+*.egg-info/
+dist/
+.pytest_cache/
+*.log
+requirements-dev.txt
+# Model weights are baked at build time (Dockerfile) — exclude from build
+# context so COPY . . doesn't clobber the freshly-downloaded copies.
+assets/
+*.pt

@@ -1,0 +1,525 @@
+\chapter{Video Upload and Translation Pipeline}
+\label{ch:video-upload}
+
+This chapter documents the asynchronous video-translation subsystem of Ishara: the feature a
+user reaches by uploading a sign-language video and receiving back translated text and glosses.
+It covers the design philosophy, the supporting technologies and the concepts behind them, the
+two generations of the architecture, the end-to-end flows, and a side-by-side account of the
+legacy problems and the fixes that replaced them.
+
+The machine-learning internals of the pipeline --- landmark extraction, recognition, and
+gloss-to-text models --- are out of scope here and are documented in
+Chapter~\ref{ch:arabic-sign-language}. This chapter treats the AI worker as a black box that
+consumes a job and reports a result.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Overview of the Video-Upload Feature}
+\label{sec:vu-overview}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+Video upload is one of Ishara's two product surfaces (the other being real-time meeting
+captions). Its promise is simple from the user's side: upload a clip of sign language, get
+back text. Underneath, that single action triggers a chain of work that no user wants to wait
+on synchronously --- a video can be hundreds of megabytes, and inference takes seconds to
+minutes. The defining design constraint of the feature is therefore \textbf{asynchrony}: the
+upload request must return immediately, and the result must arrive later through a separate
+channel.
+
+The feature is built around four responsibilities, deliberately kept in separate places:
+
+\begin{table}[htbp]
+    \centering
+    \caption{The four separated responsibilities of the video-upload feature.}
+    \label{tab:vu-responsibilities}
+    \begin{tabular}{>{\bfseries}p{3cm} p{4cm} p{7cm}}
+        \toprule
+        Responsibility & Owner & Why it is separated \\
+        \midrule
+        Move the bytes & Browser $\leftrightarrow$ MinIO &
+            Large binary transfer must not occupy an API thread \\[4pt]
+        Track the job & Spring API + PostgreSQL &
+            Durable record of what was requested and how it ended \\[4pt]
+        Run inference & Out-of-process AI worker &
+            CPU/GPU-bound work, scaled independently \\[4pt]
+        Deliver the result & WebSocket push + object storage &
+            The user is notified the instant the job finishes \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+A translation moves through an explicit \textbf{status lifecycle} that the whole system agrees
+on:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Translation status lifecycle.}
+    \label{tab:vu-status-lifecycle}
+    \begin{tabular}{>{\ttfamily}p{2.5cm} p{11.5cm}}
+        \toprule
+        \normalfont\textbf{Status} & \textbf{Meaning} \\
+        \midrule
+        PENDING    & Row reserved at upload-init, but the video is not yet in storage \\
+        QUEUED     & Object confirmed present; job handed to the broker \\
+        PROCESSING & Worker has picked the job up and is running \\
+        COMPLETED  & Terminal — translation text and glosses available \\
+        FAILED     & Terminal — error message recorded \\
+        CANCELLED  & User-initiated terminal state; any late worker result is a no-op \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+This chapter is structured as a before/after: §\ref{sec:vu-arch} contrasts a legacy
+architecture with the current one. The legacy version proved the feature end-to-end but routed
+every byte through the API and leaned on polling; the current version takes the API out of the
+data path, makes status delivery push-first, and hardens the pipeline against stuck, duplicated,
+and malicious jobs.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Technologies and Core Concepts}
+\label{sec:vu-technologies}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Object Storage and Presigned URLs (MinIO)}
+\label{subsec:vu-minio}
+
+\textbf{MinIO} is an S3-compatible object store. It holds uploaded videos under per-user keys:
+
+\begin{lstlisting}[language=bash, caption={MinIO object key scheme for uploaded videos.},
+label={lst:vu-minio-key}]
+users/{userId}/videos/{uuid}.{ext}    bucket: ishara-videos
+\end{lstlisting}
+
+The pivotal concept is the \textbf{presigned URL}. Instead of streaming the file through the
+backend, the backend uses its credentials to \textbf{sign} a short-lived, single-purpose URL
+that authorises one specific \texttt{PUT} to one specific object key. The browser uploads
+\textit{directly to MinIO}. The signature (AWS SigV4) encodes the method, key, expiry, and
+content type, so the URL cannot be reused and stops working after a short TTL.
+
+A subtlety: the URL must be signed against the \textbf{hostname the browser will actually reach}
+(\texttt{minio.external-endpoint}), because the SigV4 signature is host-bound, while
+server-side operations use the in-cluster endpoint. The region is pinned explicitly so signing
+is fully local with no network round-trip.
+
+\subsection{Message Queue and Asynchronous Jobs (RabbitMQ)}
+\label{subsec:vu-rabbitmq}
+
+\textbf{RabbitMQ} is a message broker implementing a producer/consumer queue. The backend
+drops a small JSON job message onto a durable queue; the AI worker pulls jobs at its own pace.
+This decouples the two services in three important ways: \textit{temporal decoupling} (the
+producer does not wait for the consumer), \textit{load levelling} (jobs queue rather than
+overwhelming the worker), and \textit{reliability} (a durable queue survives a broker restart;
+manual acknowledgement means a job is only removed once the worker confirms completion).
+
+Two reliability features ride on top:
+
+\begin{itemize}
+    \item \textbf{Dead-letter queue (DLQ):} after exhausting retries a poison message is routed
+          to \texttt{translation.dlq}, where it can be inspected without blocking the main queue.
+    \item \textbf{Publish-after-commit:} the job is published \textit{only after} the database
+          transaction that created the row commits. This guarantees the worker can never receive
+          a job that references a row that does not yet exist.
+\end{itemize}
+
+\subsection{Push-Based Status Delivery (WebSocket / STOMP)}
+\label{subsec:vu-stomp}
+
+The result of a translation arrives asynchronously, so the client needs to be \textit{told}
+rather than \textit{repeatedly ask}. The backend pushes to one specific user:
+
+\begin{lstlisting}[language=Java, caption={STOMP targeted push to the translation status
+queue.}, label={lst:vu-stomp-push}]
+convertAndSendToUser(userEmail, "/queue/translation/status", response);
+\end{lstlisting}
+
+The browser holds a single subscription to \texttt{/user/queue/translation/status} and updates
+the UI the instant a message arrives. This replaces polling --- the legacy approach of issuing a
+\texttt{GET /\{id\}} request every few seconds. A one-shot HTTP fetch survives only as a
+\textbf{fallback}, used once on page load or after a reconnect to reconcile any update missed
+while the socket was down.
+
+\subsection{Signed, Idempotent Webhooks (HMAC)}
+\label{subsec:vu-hmac}
+
+When the worker finishes, it calls an internal webhook
+(\texttt{POST /internal/translations/\{id\}/complete}). Because this endpoint mutates a
+translation's terminal state but the caller is a backend service (not a logged-in user), JWT
+does not apply. Two concepts secure it:
+
+\begin{itemize}
+    \item \textbf{HMAC request signing:} the worker computes \texttt{HMAC-SHA256} over
+          \texttt{\{timestamp\}.\{rawBody\}} using a shared secret and sends it as
+          \texttt{X-Signature} with \texttt{X-Timestamp}. The backend recomputes the same HMAC
+          and compares with a constant-time comparison. A short replay window rejects stale
+          timestamps, so a captured request cannot be replayed.
+    \item \textbf{Idempotency:} networks retry. The backend records the delivery id of the
+          callback that set the terminal status (\texttt{resultDeliveryId}) and treats any
+          duplicate as a no-op. Applying a result is safe to attempt more than once.
+\end{itemize}
+
+\subsection{Abuse Controls --- Quotas and Rate Limiting}
+\label{subsec:vu-quotas}
+
+Because an authenticated user can trigger expensive work, the feature enforces resource quotas
+(per-user max-concurrent jobs, daily job count, and daily uploaded bytes) and a rate limit on
+the upload-init endpoint. These bound the blast radius of a misbehaving or malicious account.
+
+\subsection{Defensive Safety Nets}
+\label{subsec:vu-safety}
+
+Two background mechanisms guarantee the system always reaches a terminal state:
+
+\begin{itemize}
+    \item \textbf{Timeout sweeper:} a scheduled job force-fails any row stuck in a non-terminal
+          state past a configured threshold (default 900 s), with a friendly message. No
+          translation can hang in \texttt{PROCESSING} forever.
+    \item \textbf{Storage-event reconciliation:} MinIO emits an \texttt{ObjectCreated} event
+          (over AMQP) whenever a \texttt{PUT} completes. If a user closes the tab \textit{after}
+          uploading but \textit{before} the ``commit'' call, that event is the backstop that
+          still enqueues the job --- so a successful upload is never silently lost.
+\end{itemize}
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Architecture: Legacy and Current}
+\label{sec:vu-arch}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Legacy Architecture}
+\label{subsec:vu-legacy-arch}
+
+The first implementation worked end-to-end but made two structural choices that became its main
+weaknesses: it routed every byte of the video through Spring, and it relied on client polling
+for status. The video travelled \textbf{browser $\rightarrow$ Spring $\rightarrow$ MinIO}, and
+Spring read it \textbf{twice} --- once to store it, once for Apache Tika magic-byte validation.
+Status was carried by two uncoordinated channels: a 3-second poll on the upload page, and a
+separate STOMP subscription that only rendered a toast. All orchestration lived in one
+$\sim$345-line service class.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/vu_01_legacy_architecture.png}
+    \caption{Legacy video-upload architecture. The video travels through Spring on the way to
+    MinIO and is read twice (store + Tika validation). Status is split across a 3-second poll
+    and a separate, uncoordinated STOMP toast subscription. All orchestration lives in one
+    $\sim$345-line service class.}
+    \label{fig:vu-legacy-arch}
+\end{figure}
+
+\subsection{Current Architecture}
+\label{subsec:vu-current-arch}
+
+The current design takes Spring \textbf{out of the data path}, makes status delivery
+\textbf{WebSocket-first}, and decomposes the monolithic service into focused
+single-responsibility collaborators. The browser uploads \textbf{directly to MinIO} via a
+presigned \texttt{PUT}; Spring only brokers metadata, status, and the job.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/vu_02_current_architecture.png}
+    \caption{Current video-upload architecture. Spring is entirely out of the binary data path.
+    A single \texttt{TranslationLiveContext} STOMP subscription feeds status to the entire
+    frontend. The MinIO \texttt{ObjectCreated} AMQP event backstops abandoned commits.
+    A DLQ and a timeout sweeper guarantee all jobs reach a terminal state.}
+    \label{fig:vu-current-arch}
+\end{figure}
+
+\subsection{Data Model}
+\label{subsec:vu-data-model}
+
+A single \texttt{video\_translations} table is the durable record of every translation.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Key fields of the \texttt{video\_translations} table.}
+    \label{tab:vu-data-model}
+    \begin{tabular}{>{\ttfamily}p{4cm} p{10cm}}
+        \toprule
+        \normalfont\textbf{Field} & \textbf{Purpose} \\
+        \midrule
+        id                & Identity primary key \\
+        uploader (user\_id) & FK $\rightarrow$ users (indexed); every query is scoped to the owner \\
+        videoTitle, videoPath & Title sanitised ($\leq$255 chars); path = MinIO object key \\
+        sizeBytes         & Declared upload size (set at init); drives the daily-byte quota \\
+        translatedText, glosses & Filled on completion (TEXT and JSONB respectively) \\
+        status            & \texttt{PENDING} $\rightarrow$ \texttt{QUEUED} $\rightarrow$
+                            \texttt{PROCESSING} $\rightarrow$ \texttt{COMPLETED} / \texttt{FAILED}
+                            / \texttt{CANCELLED} \\
+        stage             & Live worker stage for the progress stepper (\texttt{EXTRACTING},
+                            \texttt{RECOGNIZING}, \texttt{TRANSLATING}) \\
+        resultDeliveryId  & Delivery id of the callback that set the terminal status ---
+                            deduplicates retried callbacks \\
+        errorMessage, processingTimeMs & Failure detail and timing \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Backend Service Decomposition}
+\label{subsec:vu-services}
+
+The legacy \texttt{VideoTranslationService} mixed upload orchestration, lifecycle transitions,
+queries, quota enforcement, job publishing, sanitisation, and ownership checks in one class ---
+a textbook Single-Responsibility violation. The current design splits these into focused
+services under \texttt{service/translation/}:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Backend service decomposition for the video-upload domain.}
+    \label{tab:vu-services}
+    \begin{tabular}{>{\ttfamily}p{5.5cm} p{8.5cm}}
+        \toprule
+        \normalfont\textbf{Service} & \textbf{Responsibility} \\
+        \midrule
+        TranslationUploadService     & Init, commit, reconcile, enqueue (write path) \\
+        TranslationLifecycleService  & Retry, cancel, delete on existing rows \\
+        TranslationQueryService      & \texttt{getById}, history (\texttt{readOnly = true}) \\
+        TranslationAccessGuard       & Find-or-404 + own-or-403 ownership check \\
+        TranslationQuotaService      & Per-user max-concurrent, daily count, daily bytes \\
+        UploadRateLimiter            & Per-IP rate limit on \texttt{/init} \\
+        VideoUploadValidator         & Extension, MIME type, and size validation \\
+        TranslationJobPublisher      & Build and publish Celery-v1 job envelope (afterCommit) \\
+        TranslationCallbackService   & Apply signed, idempotent worker results \\
+        TranslationNotifier          & STOMP push to \texttt{/user/queue/translation/status} \\
+        TranslationTimeoutSweeper    & Force-fail rows stuck past threshold \\
+        StorageEventListener         & MinIO \texttt{ObjectCreated} reconciliation \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\texttt{MinioStorageService} became a \textbf{pure storage gateway} (presign / stat / delete /
+key); the file-validation policy moved into \texttt{VideoUploadValidator}.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Flows and Sequence Diagrams}
+\label{sec:vu-flows}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Legacy Flow: Multipart Upload and Polling}
+\label{subsec:vu-flow-legacy}
+
+Figure~\ref{fig:vu-seq-legacy} shows the legacy flow. The upload call returns immediately with
+\texttt{PROCESSING}, but the bytes travel through Spring on the way in, and the client learns
+the outcome by asking repeatedly.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/vu_03_seq_legacy_flow.png}
+    \caption{Legacy upload flow. The multipart body passes through Spring before reaching
+    MinIO. Status is discovered by polling \texttt{GET /\{id\}} every three seconds; a separate
+    STOMP toast fires on completion but is not synchronised with the polling loop.}
+    \label{fig:vu-seq-legacy}
+\end{figure}
+
+\subsection{Current Flow: Presigned Upload and Push Status}
+\label{subsec:vu-flow-current}
+
+Figure~\ref{fig:vu-seq-current} shows the current flow. Spring is never on the binary data
+path; the browser streams directly to MinIO with native byte-progress. Status and stage updates
+arrive over the WebSocket as they happen.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/vu_04_seq_current_flow.png}
+    \caption{Current upload flow. The three-step init$\rightarrow$upload$\rightarrow$commit
+    handshake keeps validation, quotas, and enqueueing under the backend's control while the
+    bytes flow around it. The MinIO \texttt{ObjectCreated} event backstops an abandoned commit.
+    Worker stage updates (\texttt{EXTRACTING}, \texttt{RECOGNIZING}, \texttt{TRANSLATING})
+    drive a progress stepper in real time.}
+    \label{fig:vu-seq-current}
+\end{figure}
+
+\subsection{The Three-Step Upload Handshake}
+\label{subsec:vu-handshake}
+
+The current upload is a three-call handshake, not a single multipart POST. This is what lets
+the backend stay out of the data path while still controlling validation, quotas, and the job.
+
+\begin{table}[htbp]
+    \centering
+    \caption{The three steps of the current upload handshake.}
+    \label{tab:vu-handshake}
+    \begin{tabular}{>{\bfseries}p{1.5cm} p{4.5cm} p{8cm}}
+        \toprule
+        Step & Call & What happens \\
+        \midrule
+        1.\ Init &
+            \texttt{POST /api/translations/init} &
+            Validate metadata, enforce quota and rate limit, insert row as \texttt{PENDING},
+            return a presigned \texttt{PUT} URL \\[4pt]
+        2.\ Upload &
+            \texttt{PUT \{uploadUrl\}} (browser $\rightarrow$ MinIO) &
+            Browser streams file directly to storage, reporting native byte-progress. Backend
+            not involved \\[4pt]
+        3.\ Commit &
+            \texttt{POST /api/translations/\{id\}/commit} &
+            Backend stats the object (exists, right size), flips row to \texttt{QUEUED},
+            enqueues job after commit \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+If step 3 never arrives (the user closed the tab after step 2), the MinIO
+\texttt{ObjectCreated} event drives the same reconciliation path, so the job is still enqueued.
+
+\subsection{Result Callback: Signed and Idempotent}
+\label{subsec:vu-callback}
+
+Figure~\ref{fig:vu-seq-callback} shows the worker's result delivery path. The signature scheme
+guards both the terminal \texttt{/complete} call and the best-effort \texttt{/stage} ping; a
+failed or malformed stage update never breaks the job.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/vu_05_seq_callback.png}
+    \caption{Worker result callback. The HMAC-SHA256 signature covers the timestamp and raw
+    body; the backend recomputes and compares in constant time, and checks the timestamp is
+    within the replay window. Duplicate deliveries of the same \texttt{deliveryId} are silent
+    no-ops, making the callback safe to retry without risk of double-application.}
+    \label{fig:vu-seq-callback}
+\end{figure}
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Legacy Drawbacks and the Current Fixes}
+\label{sec:vu-legacy-vs-current}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Problems in the Legacy Design}
+\label{subsec:vu-legacy-problems}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Identified problems in the legacy video-upload design.}
+    \label{tab:vu-legacy-problems}
+    \begin{tabular}{>{\bfseries}p{3cm} p{11cm}}
+        \toprule
+        Area & Problem \\
+        \midrule
+        Performance &
+            Video went browser $\rightarrow$ Spring $\rightarrow$ MinIO, and Spring read it
+            \textbf{twice} (store + Tika validation). A 500 MB upload tied up a request thread
+            and heap for the whole transfer. \\[4pt]
+        Status delivery &
+            Two uncoordinated channels: the upload page polled \texttt{GET /\{id\}} every 3 s
+            while a separate STOMP subscription only rendered a toast. The two channels could
+            disagree, and polling stopped on any network blip. \\[4pt]
+        Reliability &
+            No terminal-state guarantee. A worker crash, exhausted redelivery, or lost callback
+            could strand a row in \texttt{PROCESSING} forever. No DLQ meant poison messages
+            redelivered until manually drained. \\[4pt]
+        Callback safety &
+            The callback used a static \texttt{X-Worker-Secret} compared with \texttt{.equals}
+            (timing-attackable, replayable). The endpoint had no idempotency guard; a retried
+            callback re-applied the result. \\[4pt]
+        Abuse &
+            No upload quotas or rate limits. Any user could upload unlimited large files
+            (storage exhaustion and worker DoS). Worker output was stored verbatim with no
+            length cap. \\[4pt]
+        UX &
+            After the bar hit 100\%, the user saw an indefinite spinner with no stage or
+            progress indicator and no cancel. Failures surfaced raw worker error text. \\[4pt]
+        Maintainability &
+            \texttt{VideoTranslationService} ($\sim$345 lines) mixed upload, lifecycle,
+            queries, quota, publishing, sanitisation, and ownership (SRP violation). \\[4pt]
+        Contract &
+            The cross-language Celery v1 envelope lived implicitly in two places (Java builder
+            and Python signature) with no shared schema or test. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{How the Current Design Fixes Each Problem}
+\label{subsec:vu-current-fixes}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Current-design fixes mapped to the legacy problems.}
+    \label{tab:vu-current-fixes}
+    \begin{tabular}{>{\bfseries}p{3cm} p{11cm}}
+        \toprule
+        Theme & Fix \\
+        \midrule
+        Upload performance &
+            Presigned direct-to-MinIO \texttt{PUT}. Spring is out of the data path. The browser
+            uploads straight to storage with native byte-progress. \\[4pt]
+        No lost uploads &
+            MinIO publishes \texttt{ObjectCreated} to RabbitMQ; \texttt{StorageEventListener}
+            reconciles a \texttt{PUT} whose \texttt{/commit} never arrived. \\[4pt]
+        Status delivery &
+            WebSocket-first. A single \texttt{TranslationLiveContext} subscription feeds
+            \texttt{statusById}. Polling is gone. \texttt{useTranslationReconcile} does
+            \textbf{one} fetch on mount/reconnect as the only fallback. Survives reload and
+            reconnect. \\[4pt]
+        Progress visibility &
+            Live stage stepper. The worker posts \texttt{EXTRACTING $\rightarrow$ RECOGNIZING
+            $\rightarrow$ TRANSLATING}; the frontend renders a stepper instead of an indefinite
+            spinner. \\[4pt]
+        Terminal-state guarantee &
+            DLQ + timeout sweeper. Poison messages dead-letter to \texttt{translation.dlq};
+            \texttt{TranslationTimeoutSweeper} force-fails rows idle past threshold (default
+            900 s). \\[4pt]
+        Callback safety &
+            HMAC-SHA256 over \texttt{\{timestamp\}.\{body\}}, constant-time compare, replay
+            window, and dedupe by \texttt{deliveryId}. \texttt{worker.secret} has no default
+            --- the app fails fast at startup if unset. \\[4pt]
+        Abuse resistance &
+            Per-user max-concurrent (3), daily-count (50), daily-bytes (2 GiB);
+            \texttt{/init} capped at 5 requests per 60 seconds. \\[4pt]
+        UX &
+            Cancel in flight; inline Retry on failure; friendly error messages; result card
+            with Copy, gloss chips, processing time, and TTS Listen. \\[4pt]
+        Maintainability &
+            SOLID decomposition into 12 focused services. \texttt{MinioStorageService} is a
+            pure gateway. Dead legacy multipart path removed. \\[4pt]
+        Contract &
+            \texttt{schemaVersion} explicit on both sides, covered by
+            \texttt{TranslationJobContractTest}. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{The Big Picture of the Change}
+\label{subsec:vu-big-picture}
+
+Figure~\ref{fig:vu-legacy-vs-current} summarises the five structural shifts from the legacy
+design to the current one.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth, keepaspectratio]{figures/vu_06_legacy_vs_current.png}
+    \caption{The five structural shifts from the legacy video-upload architecture to the
+    current one. Each arrow represents a direct replacement: bytes through the API became a
+    presigned direct upload; 3-second polling became a WebSocket push; a static secret became
+    HMAC with idempotency; no safety nets became DLQ plus timeout sweeper; a 345-line god
+    service became a SOLID service split.}
+    \label{fig:vu-legacy-vs-current}
+\end{figure}
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Summary}
+\label{sec:vu-summary}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+Ishara's video-upload feature is an asynchronous, distributed translation pipeline whose
+defining requirement is that an expensive job must return immediately and report its result
+through a separate channel.
+
+\textbf{The API is out of the data path.} A presigned \texttt{PUT} lets the browser upload
+directly to MinIO. Spring only signs a URL, tracks metadata, and brokers the job. A three-step
+init $\rightarrow$ upload $\rightarrow$ commit handshake keeps validation, quotas, and
+enqueueing under the backend's control while the bytes flow around it.
+
+\textbf{Status is pushed, not polled.} A single WebSocket/STOMP subscription delivers status
+and live stage updates the instant they happen; a one-shot HTTP fetch survives only as a
+reconnect fallback. This replaced a brittle pair of uncoordinated channels with one coherent,
+reload-surviving source of truth.
+
+\textbf{The pipeline always reaches a terminal state.} Publish-after-commit enqueueing, a dead-
+letter queue for poison messages, a timeout sweeper for stuck rows, and MinIO event
+reconciliation for abandoned uploads together guarantee that no job hangs in
+\texttt{PROCESSING} forever and no successful upload is silently lost.
+
+\textbf{The trust boundary to the worker is hardened.} The result webhook is HMAC-signed with a
+replay window and constant-time verification, and is idempotent via a recorded delivery id. No
+static secret; quotas and rate limiting bound what any single account can consume.
+
+\textbf{The code is maintainable.} The legacy $\sim$345-line god service is replaced by 12
+focused services, a pure storage gateway, a single text sanitiser, and a versioned,
+test-covered cross-language job contract.

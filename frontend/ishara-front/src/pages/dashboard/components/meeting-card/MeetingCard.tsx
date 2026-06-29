@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import styles from './meeting-card.module.css';
 import type { MeetingResponse } from '../../../../types/meeting.types';
 
@@ -55,6 +56,7 @@ export default function MeetingCard({ meeting, currentUserId, onJoin, onStart, o
   const isLive = meeting.status === 'ACTIVE';
   const isReadyOrScheduled = meeting.status === 'READY' || meeting.status === 'SCHEDULED';
   const isScheduled = meeting.status === 'SCHEDULED';
+  const isEnded = meeting.status === 'ENDED';
 
   const handleStartClick = () => {
     if (isScheduled && displayDate && new Date() < displayDate) {
@@ -160,6 +162,23 @@ export default function MeetingCard({ meeting, currentUserId, onJoin, onStart, o
               <span className={styles['detail-value']}>{meeting.description}</span>
             </div>
           )}
+
+          {/* Google Calendar event link */}
+          {meeting.googleEventLink && (
+            <div className={styles['detail-item']}>
+              <span className={styles['detail-label']}>Google Calendar</span>
+              <a
+                className={styles['detail-value']}
+                href={meeting.googleEventLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--color-primary-400, #818cf8)', textDecoration: 'underline' }}
+              >
+                <i className="fa-brands fa-google" style={{ marginRight: '0.3rem' }} />
+                View event
+              </a>
+            </div>
+          )}
         </div>
 
         {/* Actions */}
@@ -199,6 +218,13 @@ export default function MeetingCard({ meeting, currentUserId, onJoin, onStart, o
                 </button>
               )}
             </>
+          )}
+
+          {isEnded && (
+            <Link className={styles['join-btn']} to={`/meetings/${meeting.meetingCode}/summary`}>
+              <i className="fa-solid fa-file-lines" />
+              View Summary
+            </Link>
           )}
         </div>
 

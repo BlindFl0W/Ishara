@@ -1,5 +1,6 @@
 package com.ss.isharaback.model;
 
+import com.ss.isharaback.model.enums.CaptionSource;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -46,6 +47,11 @@ public class Caption {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "spoken_language", referencedColumnName = "code", nullable = false)
     private Language spokenLanguage;
+
+    /** Whether this row came from speech recognition (ASR) or sign-language recognition (SLR). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source", nullable = false, columnDefinition = "varchar(10) default 'ASR'")
+    private CaptionSource source;
 
     @Column(name = "text", nullable = false, columnDefinition = "text")
     private String text;

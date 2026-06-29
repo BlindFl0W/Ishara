@@ -1,0 +1,393 @@
+\chapter{Authentication}
+\label{ch:authentication}
+
+This chapter documents the authentication subsystem of Ishara: the design philosophy, the
+token model, the architecture of both supported sign-in methods (local email/password and
+Google OAuth), and the end-to-end flows with sequence diagrams.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Overview of the Authentication Approach}
+\label{sec:auth-overview}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+Ishara uses \textbf{stateless, token-based authentication built on JSON Web Tokens (JWT)}. The
+server holds no HTTP session; every protected request is authenticated solely from a signed
+token that the client presents in the \texttt{Authorization} header. This is the natural fit
+for the platform's shape: a single-page React application talking to a REST + WebSocket API,
+plus out-of-band workers (the RabbitMQ translation consumer and the LiveKit caption agent) that
+must authenticate without a browser session.
+
+The system supports \textbf{two sign-in methods that converge on one identity model}:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Sign-in methods and their first-factor verification mechanisms.}
+    \label{tab:auth-signin-methods}
+    \begin{tabular}{>{\bfseries}p{2.5cm} p{4cm} p{7.5cm}}
+        \toprule
+        Method & Credential proven & First-factor verification \\
+        \midrule
+        Local &
+            Email + password &
+            One-time-code (OTP) email verification before first login \\[4pt]
+        Google OAuth &
+            Google ID token &
+            Delegated to Google (\texttt{email\_verified} required) \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Whichever method is used, the backend ultimately issues \textbf{the same pair of
+Ishara-signed tokens} (\texttt{LoginResponse}), so the rest of the API is identical regardless
+of how the user signed in.
+
+Although the tokens are stateless, the design is deliberately \textbf{not ``fire-and-forget.''}
+A small amount of security-critical state lives in \textbf{Redis} to give the system the
+controls that pure stateless JWT normally lacks:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Redis keys used for security-critical session state.}
+    \label{tab:auth-redis-keys}
+    \begin{tabular}{>{\bfseries}p{3.5cm} p{4cm} p{6.5cm}}
+        \toprule
+        Concern & Mechanism & Redis key \\
+        \midrule
+        Logout / revocation       & Per-token denylist by \texttt{jti}      & \texttt{revoked:jti:\{jti\}} \\
+        Password-change invalidation & Reject tokens issued before the change & \texttt{pwdChangedAt:\{email\}} \\
+        Per-account brute-force   & Login lockout                            & \texttt{login:fail:\{email\}}, \texttt{login:lock:\{email\}} \\
+        Per-IP brute-force        & Rate limiting                            & \texttt{rl:\{bucket\}:\{ip\}} \\
+        Email-ownership proof     & Hashed OTP with TTL and attempt cap      & \texttt{otp:\{email\}}, \texttt{otp:cd:\{email\}} \\
+        Password reset            & Hashed OTP with TTL                      & \texttt{pwdreset:\{email\}}, \texttt{pwdreset:cd:\{email\}} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\noindent\textbf{Design principle --- fail open on infrastructure, fail closed on identity.}
+The rate-limiter and lockout checks degrade gracefully if Redis is unreachable (they log and
+allow the request rather than locking everyone out), whereas token authentication itself remains
+strict.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{JSON Web Tokens, Access Tokens, and Refresh Tokens}
+\label{sec:auth-jwt}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{What is a JWT?}
+\label{subsec:auth-jwt-structure}
+
+A \textbf{JSON Web Token} is a compact, URL-safe, digitally signed statement about a subject.
+It has three Base64URL-encoded parts joined by dots --- \texttt{header.payload.signature}:
+
+\begin{lstlisting}[caption={JWT structure: header (algorithm), payload (claims), and
+signature.}, label={lst:auth-jwt-structure}]
+header                       payload                       signature
+eyJhbGciOiJIUzUxMiJ9 . eyJzdWIiOiJ1c2VyQHguY29tIiwianRpIjoiLi4uIn0 . 3Fk2...q8w
+|__ alg = HS512 __|   |___ claims: sub, jti, iat, exp ___|   |_ HMAC-SHA512(header.payload) _|
+\end{lstlisting}
+
+\begin{itemize}
+    \item \textbf{Header} --- the signing algorithm. Ishara uses \textbf{HS512} (HMAC with
+          SHA-512), a symmetric signature: the same secret key both signs and verifies.
+    \item \textbf{Payload (claims)} --- the data embedded in the token.
+    \item \textbf{Signature} --- \texttt{HMAC\_SHA512(base64(header) + "." + base64(payload),
+          secret)}. Because the secret (\texttt{JWT\_SECRET}, a Base64-encoded key validated at
+          startup) never leaves the server, a client cannot forge or tamper with a token.
+\end{itemize}
+
+\begin{table}[htbp]
+    \centering
+    \caption{JWT claims used in every Ishara token.}
+    \label{tab:auth-jwt-claims}
+    \begin{tabular}{>{\ttfamily}p{1.8cm} p{6cm} p{6.2cm}}
+        \toprule
+        \normalfont\textbf{Claim} & \textbf{Meaning} & \textbf{Example} \\
+        \midrule
+        sub  & Subject = the user's email (login identity)           & \texttt{ada@ishara.app} \\
+        jti  & Unique token id (random UUID) --- enables targeted revocation & \texttt{5c2e...a1} \\
+        iat  & Issued-at timestamp --- enables password-change invalidation & \texttt{1718900000} \\
+        exp  & Expiry timestamp                                       & \texttt{1718986400} \\
+        type & Present on refresh tokens only: \texttt{"refresh"}    & \texttt{refresh} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The crucial property: \textbf{a JWT is self-contained and verifiable offline.} The server can
+trust a token by re-computing the signature with its secret --- no database lookup is required
+to know who the caller is. This is what makes stateless authentication possible.
+
+\subsection{Access Tokens vs.\ Refresh Tokens}
+\label{subsec:auth-access-vs-refresh}
+
+Ishara issues \textbf{two} tokens at sign-in, with different lifetimes and jobs:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Comparison of access tokens and refresh tokens.}
+    \label{tab:auth-access-vs-refresh}
+    \begin{tabular}{>{\bfseries}p{3.5cm} p{5cm} p{5.5cm}}
+        \toprule
+        & Access token & Refresh token \\
+        \midrule
+        Purpose       & Authorise each API/WebSocket call           & Obtain a fresh access token \\
+        Lifetime      & 24 hours                                     & 7 days \\
+        Sent on       & Every protected request                      & Only to \texttt{POST /api/auth/refresh} \\
+        Distinguishing claim & ---                                  & \texttt{type = refresh} \\
+        If stolen     & Usable until expiry (short window)           & Can mint access tokens until expiry or revocation \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The split resolves a fundamental tension: a long-lived access token is convenient but dangerous
+(if leaked, it grants access for its whole lifetime); a short-lived one is safe but forces
+frequent logins. The \textbf{refresh token} breaks the deadlock --- the access token is short-
+lived so the blast radius of a leak is bounded, while the refresh token is long-lived but rarely
+transmitted, giving a week-long ``remember me'' experience with the ability to revoke at the
+single choke point.
+
+\textbf{Ishara's refinement.} A pure JWT system cannot revoke a token before it expires.
+Ishara adds a Redis denylist (\texttt{revoked:jti:}) and an issued-before-password-change stamp
+(\texttt{pwdChangedAt:}), both checked on the refresh endpoint \textit{and} on every request by
+the authentication filter. The result is ``stateless by default, revocable when it matters.''
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Authentication Architecture}
+\label{sec:auth-architecture}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Component Overview}
+\label{subsec:auth-components}
+
+Figure~\ref{fig:auth-component-overview} shows the full component graph.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/auth_01_component_overview.png}
+    \caption{Authentication component overview. Every inbound request passes through the
+    Spring Security filter chain (CORS $\rightarrow$ \texttt{RateLimitInterceptor}
+    $\rightarrow$ \texttt{JwtAuthenticationFilter}) before reaching the application layer.
+    The two infrastructure paths (Redis for session state, Google JWKS for OAuth token
+    verification) are separate from the database path.}
+    \label{fig:auth-component-overview}
+\end{figure}
+
+\subsection{Request Authentication: The Stateless Hot Path}
+\label{subsec:auth-request-filter}
+
+Every request to a protected endpoint passes through \texttt{JwtAuthenticationFilter} (a
+\texttt{OncePerRequestFilter} registered before Spring's
+\texttt{UsernamePasswordAuthenticationFilter}). The HTTP handshake for \texttt{/api/auth/**}
+and WebSocket endpoints is \texttt{permitAll}; everything else requires a populated
+\texttt{SecurityContext}. Figure~\ref{fig:auth-request-filter} shows the decision tree.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth, keepaspectratio]{figures/auth_02_request_auth_filter.png}
+    \caption{Request authentication filter decision tree. The two Redis checks
+    (\texttt{revoked:jti} and \texttt{pwdChangedAt}) are what upgrade a plain stateless JWT
+    into a revocable one. They cost one Redis read each and run only when a valid, unexpired
+    token is presented.}
+    \label{fig:auth-request-filter}
+\end{figure}
+
+\subsection{Identity Model}
+\label{subsec:auth-identity-model}
+
+A single \texttt{User} entity backs both sign-in methods:
+
+\begin{itemize}
+    \item \textbf{Local user:} has a BCrypt \texttt{passwordHash} (strength 12);
+          \texttt{emailVerified} starts \texttt{false} and becomes \texttt{true} only after OTP
+          verification. Login is hard-gated on \texttt{emailVerified}.
+    \item \textbf{Google user:} has a \texttt{googleId}, \texttt{passwordHash = null}, and
+          \texttt{emailVerified = true} from the start (Google already proved ownership).
+          Account resolution is: find by \texttt{googleId}, else link to an existing account
+          with the same email, else create a new passwordless account --- so a user who first
+          registered locally and later used ``Sign in with Google'' lands on the \textbf{same}
+          account.
+\end{itemize}
+
+\subsection{Local Authentication Architecture}
+\label{subsec:auth-local-arch}
+
+Local sign-up requires \textbf{proof of email ownership} before the account can be used:
+
+\begin{itemize}
+    \item \textbf{Registration} creates an unverified user and triggers
+          \texttt{EmailVerificationService}, which generates a 6-digit OTP, stores it
+          BCrypt-hashed in Redis (\texttt{otp:\{email\}}, TTL 10 min, attempt counter), arms a
+          60-second resend cooldown, and emails the plain code.
+    \item \textbf{Verification} checks the submitted code against the hash (max 5 attempts),
+          flips \texttt{emailVerified = true}, and \textbf{auto-logs the user in} by issuing
+          the standard token pair.
+    \item \textbf{Login} authenticates the password via \texttt{DaoAuthenticationProvider},
+          enforces the \texttt{emailVerified} gate (403 if not), and applies per-account
+          lockout: 5 failed attempts within a 15-minute window lock the account
+          (\texttt{login:lock:\{email\}}) for 15 minutes; a successful login clears the counter.
+    \item \textbf{Password reset} mirrors verification with its own namespace
+          (\texttt{pwdreset:*}, 15-min OTP) and, on success, stamps
+          \texttt{pwdChangedAt:\{email\}} so every token minted before the reset is rejected.
+\end{itemize}
+
+\subsection{Google OAuth Architecture}
+\label{subsec:auth-google-arch}
+
+Ishara uses the \textbf{Google ID-token (OpenID Connect) model}, not the server-side
+authorization-code exchange. The browser does the interactive part and hands the backend a
+Google-signed ID token:
+
+\begin{enumerate}
+    \item The frontend \texttt{GoogleSignInButton} (\texttt{@react-oauth/google}) runs Google
+          Identity Services, which returns a \textbf{Google ID token} (itself a JWT, signed by
+          Google).
+    \item The frontend POSTs that token to \texttt{POST /api/auth/oauth/google}.
+    \item \texttt{GoogleTokenVerifier} validates it against Google's public keys (JWKS), checks
+          the audience equals our \texttt{GOOGLE\_CLIENT\_ID}, the issuer is Google, and that
+          \texttt{email\_verified} is \texttt{true} --- rejecting otherwise with 401.
+    \item \texttt{UserService.findOrCreateGoogleUser} resolves or creates the local account.
+    \item The backend issues its own Ishara access + refresh tokens, identical to a local login.
+\end{enumerate}
+
+The backend never handles a Google password or OAuth client secret; it only \textit{verifies} a
+token Google already issued. From step 5 onward, a Google session is indistinguishable from a
+local one.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Authentication Flows and Sequence Diagrams}
+\label{sec:auth-flows}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Local Registration and Email Verification}
+\label{subsec:auth-flow-registration}
+
+Figure~\ref{fig:auth-seq-registration} shows the full local registration flow including the OTP
+email-verification step.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/auth_03_seq_local_registration.png}
+    \caption{Local registration and email verification. The backend auto-logs the user in on
+    successful verification, eliminating a redundant second login step. The OTP is stored
+    BCrypt-hashed in Redis with a TTL; the plain code travels only by email.}
+    \label{fig:auth-seq-registration}
+\end{figure}
+
+\subsection{Local Login with Account Lockout}
+\label{subsec:auth-flow-login}
+
+Figure~\ref{fig:auth-seq-login} shows the local login flow. Two independent rate-limiting
+mechanisms apply in series: a per-IP token bucket at the filter level, and a per-account
+attempt counter in Redis that locks the account after 5 failures.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/auth_04_seq_local_login.png}
+    \caption{Local login flow with per-IP rate limiting and per-account lockout. The two
+    mechanisms are independent: a valid but locked account is rejected even if the IP budget
+    is not exhausted. A successful login clears the per-account failure counter.}
+    \label{fig:auth-seq-login}
+\end{figure}
+
+\subsection{Authenticated Request and Transparent Token Refresh}
+\label{subsec:auth-flow-refresh}
+
+The frontend \texttt{apiClient} attaches the access token to every call and, on a 401,
+transparently refreshes \textbf{once} (single-flight: concurrent 401s queue behind one refresh)
+before retrying. Figure~\ref{fig:auth-seq-refresh} shows this flow.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth, keepaspectratio]{figures/auth_05_seq_token_refresh.png}
+    \caption{Authenticated request and transparent token refresh. The \texttt{apiClient} queues
+    concurrent 401 responses behind a single in-flight refresh, so multiple parallel requests
+    with an expired token result in one refresh call, not $N$. A rejected refresh clears
+    tokens and redirects to \texttt{/login}.}
+    \label{fig:auth-seq-refresh}
+\end{figure}
+
+\subsection{Logout and Token Revocation}
+\label{subsec:auth-flow-logout}
+
+Figure~\ref{fig:auth-seq-logout} shows the logout flow. Both the access token and the refresh
+token are denylisted by \texttt{jti} with a TTL equal to their \textit{remaining} lifetime,
+so the keys self-expire exactly when the tokens would have anyway --- the denylist never grows
+unbounded.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth, keepaspectratio]{figures/auth_06_seq_logout.png}
+    \caption{Logout and token revocation. Both tokens are denylisted immediately in Redis.
+    Any in-flight request carrying the old access token is rejected at the filter's
+    \texttt{revoked:jti} check. The denylist entry TTL matches the token's remaining life,
+    so the Redis keyspace never accumulates dead entries.}
+    \label{fig:auth-seq-logout}
+\end{figure}
+
+\subsection{Google OAuth Sign-In}
+\label{subsec:auth-flow-google}
+
+Figure~\ref{fig:auth-seq-google} shows the Google OAuth sign-in flow.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/auth_07_seq_google_oauth.png}
+    \caption{Google OAuth sign-in. The browser obtains a Google-signed ID token through the
+    interactive Google Identity Services consent flow. The backend validates the token's
+    signature, audience, issuer, and \texttt{email\_verified} claim before issuing its own
+    Ishara tokens. From that point forward the session is identical to a local login.}
+    \label{fig:auth-seq-google}
+\end{figure}
+
+\subsection{Password Reset}
+\label{subsec:auth-flow-password-reset}
+
+Figure~\ref{fig:auth-seq-password-reset} shows the password reset flow. On success, the
+\texttt{pwdChangedAt:\{email\}} stamp causes \texttt{JwtAuthenticationFilter} and the refresh
+endpoint to reject \textbf{every} previously issued token (any \texttt{iat} earlier than the
+stamp) --- so a password reset forcibly logs out all existing sessions.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\textwidth, keepaspectratio]{figures/auth_08_seq_password_reset.png}
+    \caption{Password reset flow. The OTP is stored only as a BCrypt hash in Redis with a
+    15-minute TTL and a 5-attempt cap. On success, \texttt{pwdChangedAt} is stamped with the
+    remaining refresh-token lifetime as TTL, invalidating all tokens issued before the reset
+    without requiring an explicit revocation loop.}
+    \label{fig:auth-seq-password-reset}
+\end{figure}
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Summary}
+\label{sec:auth-summary}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+Ishara's authentication is a \textbf{stateless JWT core hardened with a thin layer of
+Redis-backed session control}.
+
+\textbf{Two sign-in methods, one identity.} Local email/password (with OTP email verification)
+and Google OAuth (ID-token verification) both converge on the same \texttt{User} model and emit
+the same Ishara-signed token pair, so the rest of the API is authentication-method agnostic.
+
+\textbf{Two tokens, complementary roles.} A short-lived \textbf{access token} (24 h) authorises
+every call with nothing more than an offline HS512 signature check, while a long-lived but
+rarely transmitted \textbf{refresh token} (7 d) gives a smooth ``stay logged in'' experience
+and serves as the single choke point for revocation checks.
+
+\textbf{Stateless performance, stateful safety.} The \texttt{jti} and \texttt{iat} claims,
+combined with the \texttt{revoked:jti:} denylist and the \texttt{pwdChangedAt:} stamp, restore
+the two things pure stateless JWT lacks: \textbf{immediate logout/revocation} and
+\textbf{invalidate-everything-on-password-change}, checked both on the refresh endpoint and on
+every protected request.
+
+\textbf{Defense in depth around credentials.} BCrypt(12) password hashing, per-account login
+lockout, per-IP rate limiting, OTP codes stored only as salted hashes with TTLs and attempt
+caps, and delegated email-ownership proof for Google accounts.
+
+\textbf{Graceful degradation.} Identity verification stays strict, but the auxiliary Redis
+controls (rate limit, lockout) fail open so an infrastructure hiccup cannot lock out the entire
+user base.
+
+The net result is an architecture that is \textbf{cheap on the common path} (most requests need
+only a signature verification), \textbf{safe on the dangerous paths} (revocation and
+password-change invalidation are real, not best-effort), and \textbf{uniform} across very
+different sign-in methods.

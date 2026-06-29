@@ -116,6 +116,19 @@
             <version>2.8.0</version>
         </dependency>
 
+        <!-- Google Calendar API v3 -->
+        <dependency>
+            <groupId>com.google.apis</groupId>
+            <artifactId>google-api-services-calendar</artifactId>
+            <version>v3-rev20240906-2.0.0</version>
+        </dependency>
+        <!-- Build authorized credentials from a stored refresh token -->
+        <dependency>
+            <groupId>com.google.auth</groupId>
+            <artifactId>google-auth-library-oauth2-http</artifactId>
+            <version>1.30.0</version>
+        </dependency>
+
         <!-- JWT -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

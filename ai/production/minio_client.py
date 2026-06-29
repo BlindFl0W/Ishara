@@ -63,3 +63,27 @@ def download_video(object_key: str) -> str:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
         raise
+
+def get_presigned_url(object_key: str, expires_delta_seconds: int = 3600) -> str:
+    """
+    Generate a presigned GET URL for a MinIO object.
+    
+    Parameters
+    ----------
+    object_key : str
+        The MinIO object key.
+    expires_delta_seconds : int
+        How long the URL is valid in seconds.
+        
+    Returns
+    -------
+    str
+        The presigned HTTP URL.
+    """
+    from datetime import timedelta
+    logger.info(f"Generating presigned GET URL for {object_key}")
+    return _client.presigned_get_object(
+        MINIO_BUCKET, 
+        object_key, 
+        expires=timedelta(seconds=expires_delta_seconds)
+    )
