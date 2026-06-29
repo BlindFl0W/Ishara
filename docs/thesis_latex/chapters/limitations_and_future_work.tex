@@ -1,0 +1,330 @@
+\chapter{Limitations and Future Work}
+\label{ch:limitations-future-work}
+
+No engineering project of this scope is delivered without compromise. Ishara was built
+under the dual constraints of an academic timeline and modest, mostly CPU-bound hardware,
+and several decisions throughout the system reflect a deliberate trade of breadth for a
+working, end-to-end product. This chapter is divided into two parts. The first records the
+\textbf{limitations and engineering challenges} encountered during development --- both the
+boundaries of what the current system can do and the obstacles that shaped how it was built.
+The second proposes a structured programme of \textbf{future work}, organised from
+operational hardening (logging, monitoring, observability) through user-facing capability
+(in-meeting text-to-speech) to the deeper research directions of latency reduction and model
+enhancement.
+
+The intent of this chapter is not to diminish what was achieved, but to draw an honest
+boundary around it. Every limitation listed below is accompanied by the design reasoning that
+led to it, so that the items in the future-work programme read as the natural next increments
+of a system that was architected to be extended rather than rewritten.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Limitations and Challenges Encountered}
+\label{sec:lim-limitations}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+The limitations fall into six themes: the artificial-intelligence pipeline, real-time
+latency, infrastructure and deployment, data and schema management, operational
+observability, and automated testing. Table~\ref{tab:lim-summary} summarises each theme
+before the subsections examine them in turn.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Summary of the principal limitations and challenges in the current system.}
+    \label{tab:lim-summary}
+    \begin{tabular}{>{\bfseries}p{3.4cm} p{10.6cm}}
+        \toprule
+        Theme & Limitation \\
+        \midrule
+        AI pipeline &
+            The asynchronous video-translation service is a placeholder; trained models are
+            CPU-bound, with constrained vocabulary and accuracy ceilings. \\[4pt]
+        Real-time latency &
+            Speech and sign captions are batched at a $\sim$2--3 second cadence rather than
+            streamed word-by-word, producing a perceptible lag. \\[4pt]
+        Infrastructure &
+            Self-hosted LiveKit ICE candidate advertisement, the deliberate disabling of
+            HTTP/2, and secrets committed to source control. \\[4pt]
+        Data management &
+            Schema is evolved by Hibernate \texttt{ddl-auto: update} with no versioned
+            migration history. \\[4pt]
+        Observability &
+            The platform emits only application logs; there are no metrics, traces,
+            dashboards, or alerting. \\[4pt]
+        Testing &
+            Coverage is limited to a backend context-load smoke test; the frontend has no
+            automated test runner configured. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{The Artificial-Intelligence Pipeline}
+\label{subsec:lim-ai}
+
+The most significant limitation is that the \textbf{asynchronous video-translation pipeline
+is not yet wired to a trained model}. The end-to-end path is complete and production-grade ---
+multipart upload to object storage, a database row transitioned to \texttt{PROCESSING}, a
+RabbitMQ job, a worker callback that writes the result and flips the row to
+\texttt{COMPLETED}, and a polling frontend --- but the \texttt{AIService} at the centre of
+that path returns hard-coded text after an artificial delay. This was a conscious sequencing
+decision: building and proving the surrounding distributed pipeline first means the trained
+model can be dropped in behind a stable interface without disturbing any other component. The
+consequence, however, is that the uploaded-video feature does not yet produce a genuine
+translation.
+
+The real-time models that \emph{are} integrated carry their own ceilings. The sign-language
+recogniser and the Egyptian speech model run on CPU to keep the deployment hardware-agnostic,
+which bounds both throughput and the model capacity that can be afforded within an acceptable
+latency budget. The sign vocabulary is limited to the gloss set present in the training
+corpus, and recognition accuracy degrades for signers whose style, framing, or signing speed
+diverges from the training distribution. These are the expected limits of a first-generation,
+resource-constrained model rather than defects in the pipeline that serves it.
+
+\subsection{Real-Time Latency}
+\label{subsec:lim-latency}
+
+Both live-caption modalities are \textbf{utterance-batched rather than streamed}. The caption
+agent buffers roughly two to three seconds of audio, detects an utterance boundary with energy
+Voice Activity Detection, and only then transcribes; the sign pipeline emits a translation
+once a gesture segment is closed. This batching is what makes CPU inference viable and keeps
+the transcripts clean, but it means a viewer reads a turn a few seconds after it was spoken or
+signed, rather than watching words appear incrementally as they would with a streaming decoder.
+For conversational turn-taking this lag is noticeable, and reducing it is the single most
+impactful latency improvement available (see Section~\ref{subsec:fw-latency}).
+
+A related challenge surfaced during the sign pipeline's development. The original
+\textbf{continuous segmentation} mode fed the model a fixed-rate sliding window padded with
+the last known frame, but MediaPipe's in-browser inference rate varies between roughly five
+and ten frames per second under load. The batch interval drained the frame queue faster than
+new frames arrived, so batches became mostly padding --- a distribution the Conformer model,
+trained on complete non-padded sequences, had never seen, and accuracy suffered accordingly.
+The resolution was to replace continuous segmentation with explicit manual (SPACE-key)
+utterance boundaries, transmitting only real captured frames. This recovered accuracy but
+shifted a small burden onto the signer, who must now mark the start and end of each gesture
+utterance.
+
+\subsection{Infrastructure and Deployment}
+\label{subsec:lim-infra}
+
+Three infrastructure constraints proved instructive during deployment and are documented here
+so that future operators understand they are deliberate, not accidental.
+
+\begin{itemize}
+    \item \textbf{LiveKit ICE candidate advertisement.} The self-hosted SFU advertises ICE
+          candidates at its configured \texttt{--node-ip}. The default loopback address works
+          for a browser on the host machine but is unreachable from a containerised media
+          agent, which cannot connect to a loopback candidate. Running the caption or sign
+          agent therefore requires setting \texttt{LIVEKIT\_NODE\_IP} to the host's LAN
+          address --- a non-obvious step that cost real debugging time and remains a manual
+          configuration burden.
+    \item \textbf{HTTP/2 disabled by design.} The backend runs plain HTTP/1.1 because the
+          WebSocket \texttt{Upgrade} handshake that carries STOMP signalling is incompatible
+          with cleartext HTTP/2. This is correct for the current deployment but means the
+          REST surface forgoes HTTP/2 multiplexing until TLS is terminated end-to-end.
+    \item \textbf{Secrets in source control.} The committed LiveKit configuration contains a
+          live API key and secret, and the development environment files carry working
+          credentials. This was acceptable for a closed academic repository but is a security
+          liability that must be remediated before any public deployment (see
+          Section~\ref{subsec:fw-security}).
+\end{itemize}
+
+A further subtlety was the presigned-URL cache. Object-storage download URLs are cached in
+Redis for fifty minutes and survive a backend restart; this improves performance but means a
+change to the external storage endpoint requires an explicit cache flush, or stale URLs are
+served until the entries expire.
+
+\subsection{Data and Schema Management}
+\label{subsec:lim-data}
+
+The database schema is evolved automatically by Hibernate's \texttt{ddl-auto: update}, with
+reference data seeded from \texttt{data.sql} on startup. This is convenient during rapid
+iteration but provides \textbf{no versioned migration history}: column renames silently create
+new columns rather than transforming existing ones, schema changes are not reviewable as
+discrete artefacts, and there is no safe, repeatable path to roll a production database forward
+or back. Introducing a managed migration tool is a prerequisite for operating the system at
+scale.
+
+\subsection{Operational Observability}
+\label{subsec:lim-observability}
+
+The platform currently emits structured application logs and little else. There are
+\textbf{no metrics, no distributed traces, no dashboards, and no alerting}. When a request is
+slow, a caption fails to appear, or a worker stalls, the only diagnostic instrument is reading
+logs after the fact. For a system composed of a Spring backend, a React client, two Python AI
+workers, an SFU, a message broker, and several stateful infrastructure services, the absence
+of a unified observability layer is the most consequential operational gap, and it heads the
+future-work programme in Section~\ref{subsec:fw-observability}.
+
+\subsection{Automated Testing}
+\label{subsec:lim-testing}
+
+Test coverage is the weakest dimension of the codebase. The backend has effectively a single
+context-load smoke test, and the frontend has no test runner configured at all. The
+architecture is highly testable --- constructor injection throughout the backend, a clean
+service layer, and a service-abstracted frontend --- but the tests that would exercise it have
+not yet been written. This was a casualty of timeline prioritisation in favour of feature
+completeness, and it is addressed in Section~\ref{subsec:fw-testing}.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Recommended Future Work}
+\label{sec:lim-future-work}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+The future-work programme is organised into seven workstreams, ordered roughly from
+operational maturity through user-facing capability to research depth.
+Table~\ref{tab:fw-roadmap} maps each workstream to the limitation it addresses and an
+indicative effort horizon.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Recommended future-work programme mapped to the limitations it resolves.}
+    \label{tab:fw-roadmap}
+    \begin{tabular}{>{\bfseries}p{3.6cm} p{7.4cm} p{2.6cm}}
+        \toprule
+        Workstream & Addresses & Horizon \\
+        \midrule
+        Observability        & The metrics, tracing, and alerting gap                       & Near-term \\[3pt]
+        Real model wiring    & The placeholder asynchronous translation service              & Near-term \\[3pt]
+        Schema migrations    & Unversioned \texttt{ddl-auto} schema evolution                & Near-term \\[3pt]
+        Automated testing    & Minimal backend and absent frontend test coverage             & Near-term \\[3pt]
+        In-meeting TTS       & Speech-output accessibility for caption consumers             & Mid-term \\[3pt]
+        Latency reduction    & The $\sim$2--3 second batched caption cadence                 & Mid-term \\[3pt]
+        Model enhancement    & Vocabulary, accuracy, and language coverage ceilings          & Long-term \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Logging, Monitoring, and Observability}
+\label{subsec:fw-observability}
+
+The foundational workstream is a full observability layer covering all three pillars ---
+metrics, logs, and traces --- across every service in the stack.
+
+\begin{itemize}
+    \item \textbf{Metrics.} Instrument the Spring backend with Micrometer exposing a
+          Prometheus endpoint, and scrape it alongside per-container resource metrics. Track
+          request latency and error rates per endpoint, RabbitMQ queue depth and consumer lag,
+          AI-worker inference time per utterance, LiveKit room and participant counts, and the
+          caption demand-gate state. Visualise these in Grafana dashboards.
+    \item \textbf{Structured, correlated logging.} Emit logs as JSON with a correlation
+          identifier propagated from the inbound request through the RabbitMQ job and the
+          worker callback, so a single translation can be followed across process boundaries.
+          Aggregate into a centralised store (for example, the Loki or ELK stack) for queryable
+          search rather than per-container log files.
+    \item \textbf{Distributed tracing.} Adopt OpenTelemetry to trace a request as it crosses
+          the backend, the broker, and the Python workers. This is the only practical way to
+          attribute end-to-end latency in a pipeline that spans HTTP, asynchronous messaging,
+          and an SFU.
+    \item \textbf{Alerting and health.} Define alert rules (queue backlog, elevated error
+          rate, worker liveness, certificate expiry) routed to an on-call channel, and expose
+          health and readiness probes on every service for orchestrated restarts.
+\end{itemize}
+
+This workstream is sequenced first because every subsequent improvement --- latency tuning,
+model upgrades, scaling --- depends on being able to measure the system before and after the
+change.
+
+\subsection{Wiring the Asynchronous Translation Model}
+\label{subsec:fw-real-model}
+
+The placeholder \texttt{AIService} should be replaced with a real model worker behind the
+existing interface, mirroring the proven pattern already used by the real-time agents: a
+Python worker that consumes the \texttt{translation.requests} queue, runs inference on the
+uploaded video, and POSTs the result to the existing completion callback. Because the
+surrounding pipeline is already complete and battle-tested, this is an integration task rather
+than an architectural one, which is why it sits in the near-term horizon despite its
+user-facing importance.
+
+\subsection{Versioned Schema Migrations}
+\label{subsec:fw-migrations}
+
+Adopt a managed migration tool such as Flyway or Liquibase, switching Hibernate to a
+validate-only mode so the schema is owned by reviewable, versioned migration scripts rather
+than inferred at runtime. This makes every schema change an auditable artefact, supports safe
+forward and rollback paths, and removes the silent column-duplication hazard of the current
+\texttt{ddl-auto: update} approach.
+
+\subsection{Automated Testing and Continuous Integration}
+\label{subsec:fw-testing}
+
+Build out a test pyramid and enforce it in CI. On the backend, add service-layer unit tests
+and slice tests for controllers and repositories, plus integration tests using Testcontainers
+to exercise the real PostgreSQL, RabbitMQ, and MinIO dependencies. On the frontend, introduce
+a runner (Vitest with React Testing Library) for component and hook tests, and add end-to-end
+coverage of the critical meeting and upload flows with Playwright. Gate merges on a CI
+pipeline that runs the full suite, the linter, and a production build.
+
+\subsection{In-Meeting Text-to-Speech}
+\label{subsec:fw-tts}
+
+The system already translates speech and sign into on-screen text; the natural complement is
+to translate text \emph{back into speech} inside the meeting. An in-meeting text-to-speech
+feature would synthesise a spoken voice from a sign-language participant's translated
+captions, so that hearing participants who are not watching the captions panel can simply
+\emph{hear} what a deaf participant has signed. This closes the communication loop in both
+directions and removes the requirement that every hearing participant keep their eyes on the
+caption text.
+
+The delivery path already exists: synthesised audio can be published as an audio track on the
+LiveKit SFU exactly as a human microphone is, requiring no new transport. The principal design
+questions are voice selection and attribution (so a synthesised voice is clearly identified
+with its signer), language and dialect coverage of the synthesiser, and a demand gate
+analogous to the caption gate so that synthesis runs only when at least one participant wants
+to hear it. Text-to-speech has already been enabled for the asynchronous video-upload feature,
+which provides a working synthesiser component to build the in-meeting variant upon.
+
+\subsection{Latency Reduction and Streaming Inference}
+\label{subsec:fw-latency}
+
+Reducing the perceived caption lag is the highest-value real-time improvement. Several
+complementary directions are available:
+
+\begin{itemize}
+    \item \textbf{Streaming ASR.} Replace utterance-batched transcription with a streaming
+          decoder that emits interim hypotheses word-by-word and revises them as more audio
+          arrives, so text appears as a person speaks rather than after they pause. The
+          frontend caption model already supports interim-then-final replacement, so much of
+          the client-side machinery is in place.
+    \item \textbf{GPU acceleration.} Move inference onto a GPU to shrink per-utterance compute
+          time and, in turn, allow a shorter buffering window and larger, more accurate
+          models within the same latency budget.
+    \item \textbf{Tuned voice activity detection.} Refine the VAD thresholds and buffering
+          window to cut utterances earlier without fragmenting them, trading a small accuracy
+          margin for responsiveness where appropriate.
+    \item \textbf{Horizontal worker scaling.} Run multiple agent workers so that concurrent
+          meetings and many simultaneous speakers do not contend for a single inference
+          process, keeping latency stable under load.
+\end{itemize}
+
+\subsection{Model Enhancement}
+\label{subsec:fw-models}
+
+The deepest workstream is improving the models themselves. Priorities include expanding the
+sign-language gloss vocabulary beyond the current training set; improving robustness to
+variation in signer style, framing, lighting, and speed through a broader and more diverse
+training corpus; raising speech-recognition accuracy for the Egyptian Arabic dialect; and
+extending language coverage to additional sign and spoken languages behind the same
+metadata-driven model-routing mechanism the system already uses. Continued data engineering ---
+collection, annotation, and augmentation --- underpins all of these and is the rate-limiting
+input to every accuracy gain.
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\section{Summary}
+\label{sec:lim-summary-section}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+The limitations of Ishara are, almost without exception, the visible edges of deliberate
+scoping decisions: a complete distributed pipeline fronted by a placeholder model, real-time
+captions batched for CPU viability, infrastructure tuned for a closed academic deployment, and
+a feature set prioritised over operational tooling and test coverage. None of these are
+structural flaws; each is a clearly bounded increment away from resolution.
+
+The future-work programme reflects that. It begins with the operational foundation ---
+logging, monitoring, and observability --- without which no further improvement can be measured
+or trusted, then proceeds through the near-term integration tasks of wiring the real
+translation model, adopting versioned migrations, and establishing automated testing. On that
+foundation it builds the user-facing in-meeting text-to-speech capability that completes the
+communication loop, the latency-reduction work that makes the live experience feel immediate,
+and finally the model-enhancement research that raises the accuracy and reach of the AI at the
+system's core. Taken together, these workstreams describe the maturation of a working
+prototype into a production-grade accessibility platform --- the path the architecture was
+designed, from the outset, to support.
