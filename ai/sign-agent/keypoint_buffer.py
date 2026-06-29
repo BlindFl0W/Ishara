@@ -37,11 +37,12 @@ class KeypointBuffer:
         Used only for log messages.
     """
 
-    def __init__(self, config: Config, signer_identity: str = "?"):
+    def __init__(self, config: Config, signer_identity: str = "?", feature_dim: int = FEATURE_DIM):
         self._window_frames: int = config.window_frames
         self._stride_frames: int = config.stride_frames
         self._max_frames: int = config.max_buffer_frames
         self._identity = signer_identity
+        self._feature_dim = feature_dim
 
         # Rolling buffer of individual frames (each a 1-D ndarray of FEATURE_DIM floats).
         self._buf: deque[np.ndarray] = deque()
@@ -68,11 +69,11 @@ class KeypointBuffer:
             return
 
         if frames.ndim == 1:
-            frames = frames[np.newaxis, :]           # (1, 258)
-        if frames.shape[1] != FEATURE_DIM:
+            frames = frames[np.newaxis, :]           # (1, feature_dim)
+        if frames.shape[1] != self._feature_dim:
             logger.warning(
                 "signer %s: unexpected frame width %d (expected %d); dropping batch",
-                self._identity, frames.shape[1], FEATURE_DIM,
+                self._identity, frames.shape[1], self._feature_dim,
             )
             return
 

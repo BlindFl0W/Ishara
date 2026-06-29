@@ -18,6 +18,7 @@ from config import Config
 from constants import (
     BATCH_HEADER_SIZE,
     FEATURE_DIM,
+    WLASL_FEATURE_DIM,
     KEYPOINT_TOPIC,
     MIN_SEGMENT_FRAMES,
     SEGMENT_ACTION_END,
@@ -25,9 +26,10 @@ from constants import (
     SIGN_SEGMENT_TOPIC,
     SIGN_TEXT_TOPIC,
     SIGNER_TAG,
+    WLASL_SIGNER_TAG,
 )
 from keypoint_buffer import KeypointBuffer
-from translator import ConformerTranslator, Translator, build_translator
+from translator import ConformerTranslator, SignBartTranslator, Translator, build_translator
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("sign-agent")
@@ -35,16 +37,32 @@ logger.setLevel(logging.INFO)
 
 CONFIG = Config.from_env()
 
-# Build the translator once per worker process so any model loaded for an earlier
+# Build the translators once per worker process so any model loaded for an earlier
 # meeting stays warm across meetings. Construction is cheap; nothing loads until
 # translate()/warmup() is first called.
-TRANSLATOR: Translator = build_translator(CONFIG)
+TRANSLATORS: dict[str, Translator] = {}
+
+def build_all_translators(config: Config) -> None:
+    global TRANSLATORS
+    if config.sign_backend == "mock":
+        from translator import MockTranslator
+        TRANSLATORS["ARSL"] = MockTranslator(delay_seconds=config.mock_delay_seconds, language="ARSL")
+        TRANSLATORS["ASL"] = MockTranslator(delay_seconds=config.mock_delay_seconds, language="ASL")
+    else:
+        TRANSLATORS["ARSL"] = ConformerTranslator(config)
+        TRANSLATORS["ASL"] = SignBartTranslator(config)
+
+build_all_translators(CONFIG)
 
 
 def _prewarm(_proc) -> None:
-    """Load the model before the first job so the first signer doesn't eat the
+    """Load the models before the first job so the first signer doesn't eat the
     cold start (KD-6). No-op for the mock backend."""
-    TRANSLATOR.warmup()
+    if CONFIG.sign_backend == "mock":
+        for t in TRANSLATORS.values():
+            t.warmup()
+    else:
+        logger.info("Skipping model pre-warming on worker startup to prevent process spawn timeouts on CPU. Models will load lazily.")
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -75,26 +93,50 @@ def _signer_user_id(identity: str) -> int | None:
         return None
 
 
-def _decode_keypoint_batch(data: bytes) -> tuple[int, np.ndarray] | None:
+def _participant_sign_language(room: rtc.Room, identity: str) -> str:
+    """Get the participant's preferred sign language code from their LiveKit metadata."""
+    participant = None
+    if room.local_participant.identity == identity:
+        participant = room.local_participant
+    else:
+        participant = room.remote_participants.get(identity)
+
+    if not participant:
+        return "ARSL"  # default fallback
+
+    try:
+        meta = json.loads(participant.metadata or "{}")
+    except (json.JSONDecodeError, TypeError):
+        meta = {}
+
+    code = meta.get("signLanguageCode")
+    if code:
+        upper = str(code).upper()
+        if upper in ("ASL", "WLASL"):
+            return "ASL"
+    return "ARSL"
+
+
+def _decode_keypoint_batch(data: bytes, feature_dim: int) -> tuple[int, np.ndarray] | None:
     """Parse the binary Float32Array batch from the wire.
 
     Layout (little-endian float32):
-        [0]           = seq         (monotonic batch counter)
-        [1]           = frameCount  N
-        [2 .. 2+N*172) = N × FEATURE_DIM floats, row-major (172 = 86 kp × 2 coords)
+        [0]                 = seq         (monotonic batch counter)
+        [1]                 = frameCount  N
+        [2 .. 2+N*feat_dim) = N × feature_dim floats, row-major
 
-    Returns (seq, frames_array) where frames_array has shape (N, FEATURE_DIM),
+    Returns (seq, frames_array) where frames_array has shape (N, feature_dim),
     or None on any parse error.
     """
     floats_count = len(data) // 4
-    if floats_count < BATCH_HEADER_SIZE + FEATURE_DIM:
-        logger.warning("keypoint batch too short: %d bytes", len(data))
+    if floats_count < BATCH_HEADER_SIZE + feature_dim:
+        logger.warning("keypoint batch too short: %d bytes (expected >= %d)", len(data), (BATCH_HEADER_SIZE + feature_dim) * 4)
         return None
 
     all_floats = np.frombuffer(data, dtype="<f4")   # little-endian float32
     seq = int(all_floats[0])
     n_frames = int(all_floats[1])
-    expected = BATCH_HEADER_SIZE + n_frames * FEATURE_DIM
+    expected = BATCH_HEADER_SIZE + n_frames * feature_dim
     if floats_count < expected:
         logger.warning(
             "keypoint batch truncated: header says %d frames but only %d floats present",
@@ -102,7 +144,7 @@ def _decode_keypoint_batch(data: bytes) -> tuple[int, np.ndarray] | None:
         )
         return None
 
-    frames = all_floats[BATCH_HEADER_SIZE : expected].reshape(n_frames, FEATURE_DIM).copy()
+    frames = all_floats[BATCH_HEADER_SIZE : expected].reshape(n_frames, feature_dim).copy()
     return seq, frames
 
 
@@ -112,12 +154,13 @@ async def _forward_sign_text(
     text: str,
     seq: int,
     is_final: bool,
+    signer_tag: str = SIGNER_TAG,
 ) -> None:
     """Publish one sign-text result to all participants who have captions open.
 
     The payload mirrors the ``CaptionDataMessage`` shape used by the caption agent
     so ``useLiveCaptions`` can merge it into the same panel.  ``signerTag`` tells
-    the frontend to append ``[ArSL]`` to the signer's display name.
+    the frontend to append ``[ArSL]`` or ``[ASL]`` to the signer's display name.
     """
     watchers = _caption_watchers(room)
     if not watchers:
@@ -128,7 +171,7 @@ async def _forward_sign_text(
             "id": uuid.uuid4().hex,
             "text": text,
             "speakerIdentity": signer_identity,
-            "signerTag": SIGNER_TAG,
+            "signerTag": signer_tag,
             "final": is_final,
             "seq": seq,
         }
@@ -141,7 +184,7 @@ async def _forward_sign_text(
         topic=SIGN_TEXT_TOPIC,
     )
     logger.debug(
-        "sign-text '%s' from %s → %d watcher(s)", text, signer_identity, len(watchers)
+        "sign-text '%s' (%s) from %s → %d watcher(s)", text, signer_tag, signer_identity, len(watchers)
     )
 
 
@@ -156,6 +199,7 @@ async def _signer_worker(
     new_batch_event: asyncio.Event,
     stop_event: asyncio.Event,
     manual: bool = False,
+    signer_tag: str = SIGNER_TAG,
 ) -> None:
     """Coroutine that drains one signer's KeypointBuffer and runs inference.
 
@@ -213,7 +257,7 @@ async def _signer_worker(
                 result = await asyncio.to_thread(translator.translate, w, is_seg)
                 if result.text:
                     await _forward_sign_text(
-                        ctx.room, identity, result.text, s, result.is_final
+                        ctx.room, identity, result.text, s, result.is_final, signer_tag
                     )
                     if result.is_final:
                         callback.enqueue(_signer_user_id(identity), result.text)
@@ -242,30 +286,54 @@ async def entrypoint(ctx: JobContext) -> None:
     callback.start()
     ctx.add_shutdown_callback(callback.aclose)
 
-    translator = TRANSLATOR
-
-    # Per-signer state: buffer + asyncio coordination primitives + running task.
+    # Per-signer state: buffer + asyncio coordination primitives + running task + active language + tag.
     signer_buffers: dict[str, KeypointBuffer] = {}
     signer_events: dict[str, asyncio.Event] = {}     # signals new batch to worker
     signer_stops: dict[str, asyncio.Event] = {}      # signals worker to exit
     signer_tasks: dict[str, asyncio.Task] = {}
+    signer_languages: dict[str, str] = {}            # active language code ("ARSL" | "ASL")
+    signer_tags: dict[str, str] = {}                 # active signer tag ("ArSL" | "ASL")
 
     def _get_or_create_signer(identity: str) -> tuple[KeypointBuffer, asyncio.Event]:
+        # Determine the current preferred sign language of the signer from metadata
+        lang = _participant_sign_language(ctx.room, identity)
+
+        # If the signer exists but has a different language, tear it down first!
+        if identity in signer_buffers:
+            existing_lang = signer_languages.get(identity, "ARSL")
+            if existing_lang != lang:
+                logger.info(
+                    "signer %s changed language from %s to %s — recreating worker and buffer",
+                    identity, existing_lang, lang
+                )
+                _teardown_signer(identity)
+
         if identity not in signer_buffers:
-            buf = KeypointBuffer(CONFIG, signer_identity=identity)
+            feature_dim = WLASL_FEATURE_DIM if lang == "ASL" else FEATURE_DIM
+            buf = KeypointBuffer(CONFIG, signer_identity=identity, feature_dim=feature_dim)
             new_batch = asyncio.Event()
             stop = asyncio.Event()
+            
+            # Select the correct translator and tag
+            t_instance = TRANSLATORS.get(lang, TRANSLATORS["ARSL"])
+            tag = WLASL_SIGNER_TAG if lang == "ASL" else SIGNER_TAG
+
             signer_buffers[identity] = buf
             signer_events[identity] = new_batch
             signer_stops[identity] = stop
+            signer_languages[identity] = lang
+            signer_tags[identity] = tag
+
             task = asyncio.create_task(
                 _signer_worker(
-                    ctx, identity, buf, translator, callback, new_batch, stop,
+                    ctx, identity, buf, t_instance, callback, new_batch, stop,
                     manual=CONFIG.sign_segmentation == "manual",
+                    signer_tag=tag,
                 )
             )
             signer_tasks[identity] = task
-            logger.info("sign-agent: started worker for signer %s", identity)
+            logger.info("sign-agent: started worker for signer %s with language %s", identity, lang)
+
         return signer_buffers[identity], signer_events[identity]
 
     def _teardown_signer(identity: str) -> None:
@@ -277,6 +345,8 @@ async def entrypoint(ctx: JobContext) -> None:
             signer_tasks.pop(identity, None)
         signer_buffers.pop(identity, None)
         signer_events.pop(identity, None)
+        signer_languages.pop(identity, None)
+        signer_tags.pop(identity, None)
         logger.info("sign-agent: torn down signer %s", identity)
 
     @ctx.room.on("data_received")
@@ -310,7 +380,11 @@ async def entrypoint(ctx: JobContext) -> None:
             return
 
         identity = participant.identity
-        result = _decode_keypoint_batch(bytes(data.data))
+        # Peek at signer language to decode with the correct feature_dim
+        lang = _participant_sign_language(ctx.room, identity)
+        feature_dim = WLASL_FEATURE_DIM if lang == "ASL" else FEATURE_DIM
+
+        result = _decode_keypoint_batch(bytes(data.data), feature_dim)
         if result is None:
             return
 
@@ -330,10 +404,16 @@ if __name__ == "__main__":
     # Provision model weights at agent startup (download-if-missing), so the slow
     # download happens now — not on the first meeting join. Download only; the
     # actual model load stays in _prewarm (per job subprocess). No-op for mock.
-    if isinstance(TRANSLATOR, ConformerTranslator):
+    if CONFIG.sign_backend == "model":
         logger.info("checking/provisioning sign models at startup…")
-        TRANSLATOR.provision()
-        logger.info("sign models present — ready to start")
+        try:
+            # Conformer Translator (ArSL)
+            TRANSLATORS["ARSL"].provision()
+            # SignBart Translator (ASL)
+            TRANSLATORS["ASL"].provision()
+            logger.info("sign models present — ready to start")
+        except Exception as e:
+            logger.warning("Failed to provision checkpoints at startup: %s", e)
 
     cli.run_app(
         WorkerOptions(
