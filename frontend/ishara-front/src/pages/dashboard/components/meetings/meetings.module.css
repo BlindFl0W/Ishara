@@ -90,9 +90,9 @@
   align-items: center;
   justify-content: center;
   padding: 48px 24px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--border-subtle);
   border-radius: 14px;
-  border: 1px dashed rgba(255, 255, 255, 0.08);
+  border: 1px dashed var(--border-color);
   color: var(--g-600);
   gap: 8px;
   text-align: center;

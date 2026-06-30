@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
+import { Moon, Sun } from "lucide-react";
 import Logo from "../../../components/Logo.tsx";
 import styles from "./Sidebar.module.css";
 import { authService } from "../../../services/auth.service.ts";
+import { useTheme } from "../../../contexts/ThemeContext.tsx";
 
 const Sidebar = () => {
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   const handleLogout = () => {
     authService.logout();
@@ -53,6 +56,20 @@ const Sidebar = () => {
           {icons.settings}
           <span className={styles['nav-text']}>Settings</span>
         </NavLink>
+
+        <button
+          onClick={toggleTheme}
+          className={styles['theme-toggle']}
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          {theme === 'dark'
+            ? <Sun size={24} strokeWidth={1.75} />
+            : <Moon size={24} strokeWidth={1.75} />}
+          <span className={styles['nav-text']}>
+            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          </span>
+        </button>
 
         <button
           onClick={() => setIsLogoutModalOpen(true)}

@@ -7,7 +7,7 @@
 
 .header-title {
   font-size: 24px;
-  color: #fafafa; /* Assuming --text-primary is white/light */
+  color: var(--text-primary);
   font-weight: 600;
   margin-bottom: 20px;
 }
@@ -23,7 +23,7 @@
   display: flex;
   align-items: flex-start;
   padding: 24px 0;
-  border-bottom: 1px solid #2c2c2e; /* --border-color or similar */
+  border-bottom: 1px solid var(--border-color);
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
@@ -39,7 +39,7 @@
 /* Icons & Text */
 .setting-icon {
   margin-right: 24px;
-  color: #d4d8df; /* --text-secondary */
+  color: var(--text-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -55,24 +55,24 @@
 .setting-text h3 {
   font-size: 18px;
   font-weight: 500;
-  color: #fafafa; /* --text-primary */
+  color: var(--text-primary);
   margin: 0;
 }
 
 .setting-text p {
   font-size: 14px;
-  color: #646973; /* --text-muted */
+  color: var(--text-muted);
   line-height: 1.5;
   margin: 0;
 }
 
 /* Hover Effect for Items */
 .setting-item:hover .setting-text h3 {
-  color: #4f46e5; /* --primary */
+  color: var(--color-primary-600);
 }
 
 .setting-item:hover .setting-icon {
-  color: #4f46e5; /* --primary */
+  color: var(--color-primary-600);
 }
 
 /* Responsive adjustment if needed */

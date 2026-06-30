@@ -628,7 +628,7 @@ input:checked+.slider:before {
 
 .modal-cancel:hover {
   background-color: var(--g-700);
-  color: white;
+  color: var(--text-primary);
 }
 
 .modal-delete {
