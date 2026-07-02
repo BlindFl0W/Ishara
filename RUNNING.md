@@ -16,12 +16,12 @@ MinIO `:9001`, RabbitMQ `:15672`, LiveKit `:7880`.
 
 ## Prod
 
-Needs **both** the prod override file and `--env-file env.prod`. The override flips nginx and
+Needs **both** the prod override file and `--env-file .env.prod`. The override flips nginx and
 LiveKit to their prod configs and adds 443/TLS; `--env-file` alone only swaps `${VAR}` values and
 would leave you on the dev nginx/LiveKit:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file env.prod up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 
 ## How env selection works
@@ -30,7 +30,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file env.p
   **entire** stack (backend, frontend, livekit, postgres, ai-worker).
 - The root **`.env`** is the silent default for any command without `--env-file`. Keep it on dev
   values so plain `docker compose ...` stays correct.
-- `--env-file env.prod` replaces `.env` for that command only.
+- `--env-file .env.prod` replaces `.env` for that command only.
 
 ## Switching env on the same machine: flush the presigned-URL cache
 

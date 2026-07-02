@@ -147,7 +147,7 @@ jwt:
   # frontend silently refreshes on 401 (api.ts). NOTE: a live meeting's STOMP session
   # is authenticated only at CONNECT, so it survives expiry — but a WS *reconnect* while
   # idle (no REST call to refresh) needs a fresh token, so don't go below ~30m.
-  expiration: ${JWT_EXPIRATION_MS:3600000}        # 1 hour (was 24h)
+  expiration: ${JWT_EXPIRATION_MS:1800000}        # 30 minutes
   refresh-expiration: ${JWT_REFRESH_EXPIRATION_MS:604800000}  # 7 days
 
 # LiveKit SFU Configuration

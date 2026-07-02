@@ -83,12 +83,17 @@ class ApiClient {
 
           try {
             // Attempt to refresh token
-            const refreshResponse = await axios.post<AuthResponse>(
+            const refreshResponse = await axios.post<ApiResponse<AuthResponse>>(
               `${API_BASE_URL}/auth/refresh`,
               { refreshToken }
             );
 
-            const { accessToken, refreshToken: newRefreshToken } = refreshResponse.data;
+            const { accessToken, refreshToken: newRefreshToken } = refreshResponse.data.data;
+
+            if (!accessToken) {
+              // Malformed refresh response — fail closed rather than storing a bad token.
+              throw new Error('Refresh response missing access token');
+            }
 
             // Update tokens
             localStorage.setItem('accessToken', accessToken);
