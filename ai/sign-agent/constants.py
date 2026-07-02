@@ -85,6 +85,18 @@ MAX_SEGMENT_SECONDS  = 20.0     # hard cap on one accumulated utterance (drop-ol
 # { "id": "<hex>", "text": "<gloss>", "speakerIdentity": "<userId>",
 #   "signerTag": "ArSL",  "final": true, "seq": <int> }
 SIGNER_TAG = "ArSL"         # displayed in the captions panel as "Name [ArSL]"
+WLASL_SIGNER_TAG = "ASL"
+
+# ── WLASL / SignBart Constants ────────────────────────────────────────────────
+WLASL_FEATURE_DIM = 166      # floats per raw frame (83 keypoints × 2)
+WLASL_N_KEYPOINTS = 83       # total landmarks before flatten
+
+# WLASL keypoint layout matching signbart_model.py
+# Layout: [0:8] Pose subset | [8:41] Face subset | [41:62] Left Hand | [62:83] Right Hand
+WLASL_KP_POSE_ROWS = (0, 8)
+WLASL_KP_FACE_ROWS = (8, 41)
+WLASL_KP_LEFT_HAND_ROWS = (41, 62)
+WLASL_KP_RIGHT_HAND_ROWS = (62, 83)
 
 # ── Normalisation value ranges (informational) ────────────────────────────────
 # After body-centric normalisation, coordinates are roughly in [-2, 2].
