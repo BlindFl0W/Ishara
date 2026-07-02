@@ -35,6 +35,8 @@ class Config:
     sign_model_folder: str      # per-feature subfolder inside the repo
     sign_model_file: str        # Conformer (sign→gloss) checkpoint filename
     sign_gloss2text_file: str   # Gloss→Text checkpoint filename
+    sign_wlasl_model_file: str  # WLASL (SignBart) model filename
+    sign_wlasl_vocab_file: str  # WLASL class mapping JSON filename
 
     # ── Output gating / full-pipeline logging (KD-3/KD-4) ──────────────────────
     sign_blank_ratio_max: float     # drop windows whose CTC blank ratio exceeds this
@@ -85,6 +87,8 @@ class Config:
             sign_model_folder=os.getenv("SIGN_MODEL_FOLDER", "video_upload"),
             sign_model_file=os.getenv("SIGN_MODEL_FILE", "MODEL_CHECKPOINT.pt"),
             sign_gloss2text_file=os.getenv("SIGN_GLOSS2TEXT_FILE", "GLOSS2TEXT_CHECKPOINT.pt"),
+            sign_wlasl_model_file=os.getenv("SIGN_WLASL_MODEL_FILE", "SIGNBART_ASL.pth"),
+            sign_wlasl_vocab_file=os.getenv("SIGN_WLASL_VOCAB_FILE", "wlasl_300_vocab.json"),
             sign_blank_ratio_max=float(os.getenv("SIGN_BLANK_RATIO_MAX", "0.99")),
             sign_stability_windows=int(os.getenv("SIGN_STABILITY_WINDOWS", "3")),
             sign_log_gloss2text=os.getenv("SIGN_LOG_GLOSS2TEXT", "1").lower() in ("1", "true", "yes"),

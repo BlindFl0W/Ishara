@@ -304,10 +304,11 @@ export function useMediaPipeHolistic(cameraTrack: LocalVideoTrack | undefined) {
 }
 
 // ── Landmark extraction helpers ──────────────────────────────────────────────
-// Face Mesh indices matching the WLASL subset (33 points)
+// Face Mesh indices matching the WLASL / SignBart subset (33 points).
+// MUST match FACE_INDICES in ai/production/signbart_model.py exactly — model was trained on these.
 const WLASL_FACE_INDICES = [
-  0, 4, 13, 14, 17, 33, 37, 39, 40, 61, 80, 81, 82, 87, 88, 91, 95, 146, 178, 181, 191,
-  263, 267, 269, 270, 291, 310, 311, 312, 317, 318, 321, 324
+  0, 13, 14, 17, 37, 39, 40, 61, 78, 80, 81, 82, 84, 87, 88, 91, 95,
+  146, 178, 181, 185, 191, 267, 269, 270, 291, 308, 310, 311, 312, 314, 317, 318,
 ];
 
 // Face Mesh indices matching the Isharah Lips subset (19 points)
