@@ -82,11 +82,12 @@ export default function MeetingStage({
     return undefined;
   }, [cameraTracks, screenShareTracks, spotlightIdentity]);
 
+  const focusedIsScreenShare = focusedTrack?.source === Track.Source.ScreenShare;
+
   const gridTracks = focusedTrack
-    ? cameraTracks.filter((track) => track.participant.identity !== focusedTrack.participant.identity)
+    ? cameraTracks.filter((track) => focusedIsScreenShare || track.participant.identity !== focusedTrack.participant.identity)
     : cameraTracks;
 
-  const focusedIsScreenShare = focusedTrack?.source === Track.Source.ScreenShare;
 
   // Only the local participant can be buffering a SPACE-key segment; expose that
   // identity (or null) to VideoTile via context for the highlight.

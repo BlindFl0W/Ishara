@@ -3,6 +3,7 @@ import Sidebar from './sidebar/Sidebar.tsx';
 import styles from './Home.module.css';
 import { TranslationLiveProvider, useTranslationLive } from '../../contexts/TranslationLiveContext.tsx';
 import TranslationToast from '../../styles/TranslationToast.tsx';
+import { apiClient } from '../../services/api';
 
 /** Renders the translation toast feed from the live context (must be a child of the provider). */
 function TranslationToastHost() {
@@ -11,7 +12,7 @@ function TranslationToastHost() {
 }
 
 export default function HomeLayout() {
-  const token = localStorage.getItem('accessToken');
+  const token = apiClient.getAccessToken();
 
   return (
     <TranslationLiveProvider token={token}>

@@ -30,6 +30,7 @@ import MeetingSidebar from "./components/MeetingSidebar/MeetingSidebar";
 import MeetingControlBar from "./components/MeetingControlBar/MeetingControlBar";
 import MeetingTopBar from "./components/MeetingTopBar/MeetingTopBar";
 import HostControlsSidebar from "./components/HostControlsSidebar/HostControlsSidebar";
+import { apiClient } from "../../services/api";
 import { authService } from "../../services/auth.service";
 import { meetingService } from "../../services/meeting.service";
 import { stompService } from "../../services/stomp.service";
@@ -180,7 +181,7 @@ function useMeetingBackendState(meetingCode: string) {
             .map((p) => p.user.id),
         );
 
-        const jwtToken = localStorage.getItem("accessToken");
+        const jwtToken = apiClient.getAccessToken();
         if (!jwtToken) return;
 
         stompService.connect(

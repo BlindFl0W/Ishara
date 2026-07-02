@@ -44,8 +44,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String username = jwtTokenProvider.extractUsername(jwt);
                 if (jti != null && Boolean.TRUE.equals(stringRedisTemplate.hasKey("revoked:jti:" + jti))) {
                     log.warn("Attempt to use a revoked JWT");
-                } else if (isIssuedBeforePasswordChange(jwt, username)) {
-                    log.warn("Attempt to use a token issued before a password change for {}", username);
+                } else if (isTokenFamilyRevoked(jwt, username)) {
+                    log.warn("Attempt to use a token from a revoked family for {}", username);
                 } else {
                     UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
@@ -73,17 +73,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Returns true if this token was issued before the user's last password change, in which case
-     * it must be rejected (password reset invalidates all pre-existing sessions). Keyed by username
-     * so it needs no DB lookup; the stamp is written by {@code PasswordResetService}.
+     * Returns true if this token's family has been revoked. This happens in two cases:
+     * 1. The user changed their password (pwdChangedAt).
+     * 2. Refresh token theft was detected (sessionsInvalidBefore).
+     * Both cases invalidate all pre-existing sessions. Keyed by username so it needs no DB lookup.
      */
-    private boolean isIssuedBeforePasswordChange(String jwt, String username) {
-        String pwdChangedAtRaw = stringRedisTemplate.opsForValue().get("pwdChangedAt:" + username);
-        if (pwdChangedAtRaw == null) {
-            return false;
-        }
+    private boolean isTokenFamilyRevoked(String jwt, String username) {
         Date issuedAt = jwtTokenProvider.extractIssuedAt(jwt);
-        return issuedAt != null && issuedAt.getTime() < Long.parseLong(pwdChangedAtRaw);
+        if (issuedAt == null) return false;
+        
+        String pwdChangedAtRaw = stringRedisTemplate.opsForValue().get("pwdChangedAt:" + username);
+        if (pwdChangedAtRaw != null && issuedAt.getTime() < Long.parseLong(pwdChangedAtRaw)) {
+            return true;
+        }
+        
+        String sessionsInvalidBefore = stringRedisTemplate.opsForValue().get("sessionsInvalidBefore:" + username);
+        if (sessionsInvalidBefore != null && issuedAt.getTime() < Long.parseLong(sessionsInvalidBefore)) {
+            return true;
+        }
+        
+        return false;
     }
 
     /**

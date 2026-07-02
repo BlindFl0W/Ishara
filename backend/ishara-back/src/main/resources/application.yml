@@ -211,6 +211,9 @@ app:
   frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:5173}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:*}
+  auth:
+    refresh-cookie:
+      secure: ${AUTH_REFRESH_COOKIE_SECURE:false}
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}
   login-lockout:
