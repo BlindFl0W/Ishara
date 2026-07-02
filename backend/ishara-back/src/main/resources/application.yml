@@ -20,12 +20,17 @@ spring:
 
   sql:
     init:
-      mode: never
+      # Runs schema.sql (idempotent indexes/constraints) + data.sql (reference data:
+      # languages, required for Google-OAuth default language) on every boot.
+      mode: always
 
   jpa:
-    defer-datasource-initialization: false
+    # Must be true so data.sql runs AFTER Hibernate creates the tables.
+    defer-datasource-initialization: true
     hibernate:
-      ddl-auto: validate
+      # This project has no migration tool (no Flyway); Hibernate owns schema
+      # creation. "update" is required — "validate" fails on a fresh database.
+      ddl-auto: update
     show-sql: false
     open-in-view: false
     properties:
@@ -138,8 +143,12 @@ server:
 
 jwt:
   secret: ${JWT_SECRET}
-  expiration: 86400000  # 24 hours
-  refresh-expiration: 604800000  # 7 days
+  # Access-token lifetime. Kept short so a leaked access token expires quickly; the
+  # frontend silently refreshes on 401 (api.ts). NOTE: a live meeting's STOMP session
+  # is authenticated only at CONNECT, so it survives expiry — but a WS *reconnect* while
+  # idle (no REST call to refresh) needs a fresh token, so don't go below ~30m.
+  expiration: ${JWT_EXPIRATION_MS:1800000}        # 30 minutes
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION_MS:604800000}  # 7 days
 
 # LiveKit SFU Configuration
 livekit:
@@ -202,6 +211,9 @@ app:
   frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:5173}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:*}
+  auth:
+    refresh-cookie:
+      secure: ${AUTH_REFRESH_COOKIE_SECURE:false}
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}
   login-lockout:

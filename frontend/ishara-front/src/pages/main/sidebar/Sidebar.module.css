@@ -41,13 +41,19 @@
   color: var(--text-primary);
 }
 
+/* The active tab sits on an indigo background in both themes; keep its
+   label + icon off-white in light mode (text-primary flips to near-black). */
+[data-theme="light"] .nav-item.active {
+  color: #f5f3ef;
+}
+
 .nav-item.active:hover {
   background-color: var(--color-primary-700);
 }
 
-/* Logout Button */
+/* Theme toggle + Logout buttons (grouped at the bottom) */
+.theme-toggle,
 .logout-btn {
-  margin-top: auto;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -66,11 +72,18 @@
   width: calc(100% - 1rem);
 }
 
+/* Push both controls to the bottom of the sidebar. */
+.theme-toggle {
+  margin-top: auto;
+}
+
+.theme-toggle:hover,
 .logout-btn:hover {
   background-color: var(--hover-bg);
   color: var(--text-primary);
 }
 
+.theme-toggle:active,
 .logout-btn:active {
   transform: scale(0.98);
 }
@@ -98,6 +111,7 @@
     display: none;
   }
 
+  .theme-toggle,
   .logout-btn {
     justify-content: flex-end;
   }
@@ -148,6 +162,7 @@
     font-size: 0.625rem;
   }
 
+  .theme-toggle,
   .logout-btn {
     flex-direction: column;
     gap: 0.25rem;
@@ -160,6 +175,7 @@
     margin-top: 0;
   }
 
+  .theme-toggle .nav-text,
   .logout-btn .nav-text {
     display: block;
     font-size: 0.625rem;

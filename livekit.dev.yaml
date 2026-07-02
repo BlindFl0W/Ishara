@@ -1,4 +1,4 @@
-# LiveKit Server configuration — production.
+# LiveKit Server configuration — development.
 
 port: 7880
 bind_addresses:
@@ -8,14 +8,11 @@ rtc:
   tcp_port: 7881
   port_range_start: 7882
   port_range_end: 7882
-  use_external_ip: true
+  use_external_ip: false
 
 turn:
-  enabled: true
-  domain: ishara-app.duckdns.org
-  tls_port: 5349
-  cert_file: /etc/letsencrypt/live/ishara-app.duckdns.org/fullchain.pem
-  key_file: /etc/letsencrypt/live/ishara-app.duckdns.org/privkey.pem
+  enabled: false
+  domain: localhost
 
 keys:
   22875ecddeb9438dd8a91a503069d25a: rSplpzGl3jv5iM/87DLTvz7jF3mFEO89XlHs4L3z2Dk=

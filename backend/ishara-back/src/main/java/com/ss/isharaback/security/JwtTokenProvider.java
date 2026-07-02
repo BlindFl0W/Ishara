@@ -148,6 +148,7 @@ public class JwtTokenProvider {
     private Claims extractAllClaims(String token) {
         return Jwts.parser()
                 .verifyWith(getSigningKey())
+                .clockSkewSeconds(60)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
@@ -175,6 +176,7 @@ public class JwtTokenProvider {
         try {
             Jwts.parser()
                     .verifyWith(getSigningKey())
+                    .clockSkewSeconds(60)
                     .build()
                     .parseSignedClaims(token);
             return true;

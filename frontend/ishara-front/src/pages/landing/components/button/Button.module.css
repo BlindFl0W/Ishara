@@ -20,6 +20,7 @@
 
 :global(.sign-up) {
   background-color: var(--color-primary-600);
+  color: #ffffff;
 }
 
 :global(.sign-up:hover) {

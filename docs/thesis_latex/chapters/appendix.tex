@@ -1,0 +1,253 @@
+% ═══════════════════════════════════════════════════════════════════════════════
+% APPENDICES
+% ═══════════════════════════════════════════════════════════════════════════════
+% From this point the chapter counter switches to letters (A, B, C, ...). The
+% chapter heading is re-styled to read "Appendix A" instead of "Chapter One".
+\appendix
+
+\titleformat{\chapter}[display]
+  {\normalfont\large\centering}
+  {\textit{Appendix \thechapter}}
+  {10pt}
+  {\large\bfseries\scshape}
+\titlespacing*{\chapter}{0pt}{-40pt}{20pt}
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\chapter{REST API Endpoint Reference}
+\label{app:api-reference}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+This appendix consolidates the backend's public REST surface. Every endpoint returns the
+\texttt{ApiResponse<T>} envelope \texttt{\{ success, message, data, timestamp \}} and, unless
+noted otherwise, requires a JWT bearer token in the \texttt{Authorization} header. The
+\texttt{/internal/**} callbacks are not public: they are authenticated by a shared
+\texttt{X-Worker-Secret} header and are invoked only by the AI worker processes.
+
+\section{Authentication --- \texttt{/api/auth}}
+\label{app:api-auth}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Authentication and account-recovery endpoints.}
+    \label{tab:app-api-auth}
+    \begin{tabular}{>{\ttfamily}p{1.5cm} >{\ttfamily}p{4.4cm} p{7.3cm}}
+        \toprule
+        \normalfont\textbf{Verb} & \normalfont\textbf{Path} & \textbf{Purpose} \\
+        \midrule
+        POST & /register             & Create an account; triggers email verification \\
+        POST & /verify-email         & Confirm an account with the emailed code \\
+        POST & /resend-verification  & Re-send the verification code \\
+        POST & /login                & Exchange credentials for an access/refresh token pair \\
+        POST & /forgot-password      & Begin password reset; emails a reset link \\
+        POST & /reset-password       & Complete password reset with the emailed token \\
+        POST & /refresh              & Mint a new access token from a refresh token \\
+        POST & /logout               & Invalidate the current refresh token \\
+        GET  & /me                   & Return the authenticated user's identity \\
+        POST & /oauth/google         & Sign in or register via a Google ID token \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Users and Languages}
+\label{app:api-users}
+
+\begin{table}[htbp]
+    \centering
+    \caption{User-profile (\texttt{/api/users}) and reference-language (\texttt{/api/languages}) endpoints.}
+    \label{tab:app-api-users}
+    \begin{tabular}{>{\ttfamily}p{1.5cm} >{\ttfamily}p{4.4cm} p{7.3cm}}
+        \toprule
+        \normalfont\textbf{Verb} & \normalfont\textbf{Path} & \textbf{Purpose} \\
+        \midrule
+        GET   & /api/users/me/profile   & Full profile of the authenticated user \\
+        PUT   & /api/users/me           & Update profile fields \\
+        POST  & /api/users/me/avatar    & Upload an avatar image (multipart) \\
+        PUT   & /api/users/me/languages & Set preferred sign, caption, and spoken languages \\
+        PATCH & /api/users/me/password  & Change the account password \\
+        \midrule
+        GET   & /api/languages/sign        & List supported sign languages \\
+        GET   & /api/languages/caption     & List supported caption languages \\
+        GET   & /api/languages/translation & List supported translation target languages \\
+        GET   & /api/languages/\{code\}    & Look up a single language by code \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Meetings --- \texttt{/api/meetings}}
+\label{app:api-meetings}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Meeting lifecycle, admission, and moderation endpoints.}
+    \label{tab:app-api-meetings}
+    \begin{tabular}{>{\ttfamily}p{1.5cm} >{\ttfamily}p{6.3cm} p{5.4cm}}
+        \toprule
+        \normalfont\textbf{Verb} & \normalfont\textbf{Path} & \textbf{Purpose} \\
+        \midrule
+        POST   & /instant  & Create and start a meeting immediately \\
+        POST   & /later    & Create a meeting to start later \\
+        POST   & /scheduled & Create a meeting with a planned start time \\
+        POST   & /\{code\}/start  & Start a \texttt{READY} meeting \\
+        POST   & /\{code\}/end    & End an active meeting \\
+        POST   & /\{code\}/cancel & Cancel a not-yet-started meeting \\
+        GET    & /\{code\}             & Meeting detail \\
+        GET    & /\{code\}/participants & Active participant list \\
+        GET    & /\{code\}/chat        & Chat history \\
+        GET    & /my                   & The caller's meetings \\
+        POST   & /\{code\}/knock       & Request admission (knock handshake) \\
+        DELETE & /\{code\}/knock       & Cancel a pending knock \\
+        POST   & /\{code\}/participants/\{userId\}/resolve-knock & Admit or deny one waiter \\
+        POST   & /\{code\}/participants/resolve-all              & Admit or deny all waiters \\
+        DELETE & /\{code\}/participants/\{userId\}/kick          & Remove a participant \\
+        POST   & /\{code\}/participants/\{userId\}/mute          & Server-mute a participant \\
+        PUT    & /\{code\}/metadata     & Update room-wide settings \\
+        PUT    & /\{code\}/access-type  & Switch between \texttt{ADMIT\_FIRST} and \texttt{OPEN} \\
+        \midrule
+        PUT    & /\{code\}/summary/enable  & Enable meeting summarisation \\
+        PUT    & /\{code\}/summary/disable & Disable meeting summarisation \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Video Translation and Integrations}
+\label{app:api-translation}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Asynchronous video-translation (\texttt{/api/translations}) and integration endpoints.}
+    \label{tab:app-api-translation}
+    \begin{tabular}{>{\ttfamily}p{1.5cm} >{\ttfamily}p{5.6cm} p{6.1cm}}
+        \toprule
+        \normalfont\textbf{Verb} & \normalfont\textbf{Path} & \textbf{Purpose} \\
+        \midrule
+        POST   & /api/translations/init        & Begin an upload; reserve a row and presigned URL \\
+        POST   & /api/translations/\{id\}/commit & Finalise the upload and enqueue the job \\
+        GET    & /api/translations/\{id\}      & Poll job status and result \\
+        GET    & /api/translations/history     & The caller's translation history \\
+        POST   & /api/translations/\{id\}/retry  & Re-queue a failed job \\
+        POST   & /api/translations/\{id\}/cancel & Cancel a pending job \\
+        DELETE & /api/translations/\{id\}      & Delete a translation and its stored video \\
+        POST   & /api/translations/tts         & Synthesise speech from translated text \\
+        \midrule
+        GET    & /api/integrations/google-calendar/status  & Google Calendar connection status \\
+        POST   & /api/integrations/google-calendar/connect & Link a Google Calendar account \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Webhooks and Internal Worker Callbacks}
+\label{app:api-internal}
+
+The endpoints in Table~\ref{tab:app-api-internal} are not part of the user-facing API. The
+LiveKit webhook is authenticated by a signed payload; the \texttt{/internal/**} callbacks are
+authenticated by the \texttt{X-Worker-Secret} header and are called only by the AI worker
+processes to report results back to the backend.
+
+\begin{table}[htbp]
+    \centering
+    \caption{LiveKit webhook and secret-authenticated worker callbacks.}
+    \label{tab:app-api-internal}
+    \begin{tabular}{>{\ttfamily}p{1.5cm} >{\ttfamily}p{6.6cm} p{5.1cm}}
+        \toprule
+        \normalfont\textbf{Verb} & \normalfont\textbf{Path} & \textbf{Caller} \\
+        \midrule
+        POST & /api/livekit/webhook                       & LiveKit SFU (signed) \\
+        POST & /internal/meetings/\{code\}/captions       & Caption agent \\
+        POST & /internal/meetings/\{code\}/sign-translations & Sign agent \\
+        POST & /internal/meetings/\{code\}/summary        & Summary agent \\
+        POST & /internal/translations/\{id\}/complete     & Video-translation worker \\
+        POST & /internal/translations/\{id\}/stage        & Video-translation worker (progress) \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\chapter{Environment and Configuration Reference}
+\label{app:env-reference}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+The full stack is configured through environment variables consumed by Docker Compose from a
+git-ignored \texttt{.env} file (documented by \texttt{.env.example}). Table~\ref{tab:app-env}
+groups the variables by subsystem. Three rules govern safe operation: secrets must be replaced
+with strong random values in production (the backend refuses to start if \texttt{WORKER\_SECRET}
+is blank or left as \texttt{change\_me}); \texttt{APP\_CORS\_ALLOWED\_ORIGINS} and the MinIO
+CORS origin must be pinned to the exact app origin and never left as \texttt{*}; and
+\texttt{LIVEKIT\_NODE\_IP} must be an address reachable by both the browser and the agent
+containers.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Environment variables grouped by subsystem.}
+    \label{tab:app-env}
+    \begin{tabular}{>{\ttfamily}p{5.2cm} p{8.8cm}}
+        \toprule
+        \normalfont\textbf{Variable} & \textbf{Meaning} \\
+        \midrule
+        \multicolumn{2}{l}{\textit{PostgreSQL}} \\
+        POSTGRES\_DB / \_USER / \_PASSWORD & Database name and credentials \\[3pt]
+        \multicolumn{2}{l}{\textit{Security}} \\
+        JWT\_SECRET   & Signing key for access/refresh tokens \\
+        WORKER\_SECRET & Shared secret guarding \texttt{/internal/**}; must match across all agents \\[3pt]
+        \multicolumn{2}{l}{\textit{Object storage (MinIO)}} \\
+        MINIO\_ACCESS\_KEY / \_SECRET\_KEY & MinIO credentials \\
+        MINIO\_EXTERNAL\_ENDPOINT  & Browser-reachable origin used to sign presigned URLs \\
+        MINIO\_CORS\_ALLOW\_ORIGIN & Origin allowed for direct browser uploads \\[3pt]
+        \multicolumn{2}{l}{\textit{Messaging}} \\
+        RABBITMQ\_USER / \_PASS & RabbitMQ broker credentials \\[3pt]
+        \multicolumn{2}{l}{\textit{Google services}} \\
+        GOOGLE\_CLIENT\_ID / \_SECRET & OAuth web client for Sign in with Google \\
+        GOOGLE\_TRANSLATE\_API\_KEY   & Cloud Translation key used by the AI worker \\[3pt]
+        \multicolumn{2}{l}{\textit{Application URLs and CORS}} \\
+        APP\_FRONTEND\_BASE\_URL     & Public SPA base URL used in outbound email links \\
+        APP\_CORS\_ALLOWED\_ORIGINS  & Comma-separated allowed CORS / WebSocket origins \\[3pt]
+        \multicolumn{2}{l}{\textit{Email (SMTP)}} \\
+        MAIL\_HOST / \_PORT / \_USERNAME / \_PASSWORD & Transactional email provider settings \\
+        MAIL\_FROM / \_FROM\_NAME     & Sender identity for outgoing email \\
+        CLEARBOUNCE\_API\_KEY        & Optional email-validation key (blank = fail-open) \\[3pt]
+        \multicolumn{2}{l}{\textit{LiveKit SFU}} \\
+        LIVEKIT\_NODE\_IP            & IP advertised in WebRTC ICE candidates \\
+        LIVEKIT\_API\_KEY / \_SECRET & SFU credentials (must also appear in \texttt{livekit.yaml}) \\
+        LIVEKIT\_EXTERNAL\_URL       & WebSocket URL the browser uses to reach LiveKit \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% ═══════════════════════════════════════════════════════════════════════════════
+\chapter{Docker Compose Service Topology}
+\label{app:compose-topology}
+% ═══════════════════════════════════════════════════════════════════════════════
+
+The entire platform runs as a single Docker Compose stack on one private network
+(\texttt{backend-network}) with four named volumes for stateful data. The public entry point is
+the frontend Nginx container, which serves the React single-page application and reverse-proxies
+the API, WebSocket, and LiveKit traffic. Table~\ref{tab:app-compose} lists every service and its
+role; the three AI agents are optional and activated through Compose profiles.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Docker Compose services and their responsibilities.}
+    \label{tab:app-compose}
+    \begin{tabular}{>{\ttfamily}p{2.8cm} p{11.2cm}}
+        \toprule
+        \normalfont\textbf{Service} & \textbf{Responsibility} \\
+        \midrule
+        frontend      & Nginx serving the React SPA; reverse proxy and TLS termination; public entry point \\
+        backend       & Spring Boot REST + STOMP API; token minting; webhook handling \\
+        postgres      & PostgreSQL relational database (volume \texttt{postgres-data}) \\
+        minio         & S3-compatible object storage for uploaded videos and avatars (volume \texttt{minio-data}) \\
+        minio-init    & One-shot job that creates the bucket and applies the CORS policy \\
+        rabbitmq      & Message broker carrying asynchronous video-translation jobs (volume \texttt{rabbitmq-data}) \\
+        redis         & Cache for presigned download URLs and shared real-time state (volume \texttt{redis-data}) \\
+        livekit       & Self-hosted LiveKit SFU routing all meeting audio and video \\
+        ai-worker     & Asynchronous video-translation worker (consumes \texttt{translation.requests}) \\
+        caption-agent & Hidden LiveKit worker performing live speech recognition \\
+        sign-agent    & LiveKit worker performing real-time sign-language translation \\
+        summary-agent & Worker that generates post-meeting summaries \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The stack is brought up with \texttt{docker compose up -d -{}-build}; the media agents are added
+with their Compose profile. Persisting all stateful data in named volumes means
+\texttt{docker compose down} stops the platform without data loss, while
+\texttt{docker compose down -v} performs a full reset by removing the volumes as well.

@@ -1,129 +1,145 @@
-# Handoff — Meeting Summarization
+# Handoff — JWT Auth: fix 30s re-login + token-lifecycle hardening
 
-Branch: `ISH-25-MEETING-SUMMARY`. Status: **feature-complete, builds green, not yet run end-to-end.**
+Branch: `PRODUCTION-READY`. Status: **implemented + reviewed, builds green, NOT yet run end-to-end
+(Docker rebuild + multi-tab test pending).**
 
-## Goal
+## Goal / what prompted it
 
-Let a host generate an AI summary of a meeting:
-- Host toggles **Generate AI summary** (off by default, host-only) **and picks AR or EN**.
-- All participants see a "capturing for summary" indicator (consent signal).
-- After the meeting ends, the captured transcript is summarized by an LLM in the chosen language.
-- Every attendee is emailed a link; they view it on the site and can download a PDF.
+Users had to log in again every ~30 seconds. The access token is short-lived (30s) and was
+*expected* to refresh silently, but instead the session died on every expiry. Two pieces of work:
+first find & fix the real cause, then harden the whole refresh-token lifecycle.
 
-**Decisions that shape everything:** the summarizer is **text-only** — it consumes the persisted
-transcript (speech captions `ASR` + sign captions `SLR` + chat), **not** audio/video. So there is
-**no video recording / LiveKit Egress** (out of scope). The worker has a `SUMMARY_BACKEND=mock|model`
-toggle (mirrors `ASR_BACKEND`); `mock` is the default demo path, `model` runs the real Qwen pipeline.
-PDF is **client-side** (jspdf + html2canvas). See `docs/` plan and the memory note for rationale.
+## Root cause (found via runtime logs, not static reading)
 
-## Architecture / flow
+- Access token expires at 30s → the next `GET /api/auth/me` (fired by `ProtectedRoute`) returned
+  **HTTP 500, not 401**. The frontend interceptor only refreshes on **401**, so `/api/auth/refresh`
+  was **never called** (confirmed: 0 hits in nginx logs) → `getCurrentUser()` threw → logout → `/login`.
+- **Why 500:** `/auth/me` & `/auth/logout` were `permitAll` at the URL level but
+  `@PreAuthorize("isAuthenticated()")` at the method level. On an expired token, method security
+  throws `AuthorizationDeniedException` *after* the security filter chain, so
+  `JwtAuthenticationEntryPoint` (which returns 401) never sees it; it hits the catch-all
+  `@ExceptionHandler(Exception.class)` in `GlobalExceptionHandler` → **500**. (The existing
+  handler catches the app's *own* `AccessDeniedException`, a different class.)
+- **Secondary latent bug:** the frontend refresh read `refreshResponse.data` instead of
+  `.data.data` (every response is wrapped in the `ApiResponse<T>` envelope), so even a triggered
+  refresh would have stored `undefined`.
+- **Decisive evidence:** nginx access log (`/auth/me` 500, zero `/auth/refresh`) + backend log
+  (`AuthorizationDeniedException` → "Unexpected error" → 500). The Docker logs settled it after
+  static reading (and two Explore subagents) pointed only at the 30s value.
+
+## What shipped (design)
+
+The 500 is fixed by making `/auth/me` require auth **at the URL level** (→ 401 via the entry
+point), **not** by touching `GlobalExceptionHandler`. On top of that, a full token-lifecycle
+hardening (user-approved bundle):
+
+- **Refresh token → httpOnly cookie** `refresh_token` (HttpOnly, SameSite=Strict, Path=/api/auth,
+  Max-Age = refresh-exp; `Secure` configurable via `AUTH_REFRESH_COOKIE_SECURE`, default **false**
+  for local HTTP). No longer in the response body (`@JsonInclude(NON_NULL)` omits it) or in JS.
+- **Access token in memory only** (ApiClient field), never `localStorage`. Client uses
+  `withCredentials: true`.
+- **Silent refresh on load** (`bootstrap()` via `AuthProvider`) + **proactive refresh** ~10s before
+  expiry (5s floor).
+- **Refresh-token rotation + reuse/theft detection**, done in a single **atomic Lua `EVAL`**:
+  revoke the old jti and record its `rotatedTo` replacement together; a concurrent refresh (two
+  tabs sharing the cookie) gets the same rotated token within a **60s grace**; a stale replay after
+  grace → theft → revoke the whole family (`sessionsInvalidBefore:{email}`, 7-day TTL).
+- **Auth-layer hardening:** URL-level `.authenticated()` for `/auth/me`; `/auth/logout` no longer
+  requires a valid access token (reads the refresh cookie, revokes, clears it); JWT
+  `clockSkewSeconds(60)`; interceptor sets `_retry` on queued retries; family-revocation check
+  generalized in `JwtAuthenticationFilter` (`pwdChangedAt` + `sessionsInvalidBefore`).
+- **Redirect decoupling (the review's critical fix):** `refreshAccessToken()` no longer hard-
+  redirects. On failure it `clearSession()`s and fires an `onAuthFailure` callback → `AuthProvider`
+  sets `status='unauthenticated'` → `ProtectedRoute` redirects via router `<Navigate>` (public
+  pages render; no `/login` reload loop). A hard `window.location` redirect lives only in the
+  explicit `authService.logout()`.
+
+## Flow
 
 ```
-Host enables (HostControlsSidebar, picks AR/EN) → confirm dialog → indicator for everyone
-   backend: CaptionDemandService.holdForSummary (pins room captionsActive → ASR runs + persists,
-            WITHOUT touching per-participant captionsOpen, so captions are NOT broadcast to non-watchers)
-          + LiveKitService.setRoomSummaryActive (room flag → "Capturing for summary" badge)
-Meeting ENDED (host end OR room_finished webhook) → SummaryDispatchService.onMeetingEnded:
-   assemble segments from captions(ASR+SLR ordered by spokenAt) + chat → create Summary(QUEUED)
-   → publish SummaryMessage to summary.queue (after-commit)
-ai/summary-agent consumes → summarize (mock | model=Qwen, per-segment language conversion)
-   → POST /internal/meetings/{code}/summary  (X-Worker-Secret)
-backend SummaryCallbackService → Summary(COMPLETED|FAILED) → email every attendee
-Frontend: dashboard "View Summary" (ended meetings) → /meetings/{code}/summary
-   → useSummaryPolling → render (RTL for Arabic) → Download PDF
+login / google / verify → backend sets refresh_token cookie, returns access token in body
+                         → ApiClient.setSession (memory + proactive timer)
+app load    → AuthProvider.bootstrap → POST /auth/refresh (cookie) → memory token | unauthenticated
+on 401/timer → POST /auth/refresh (cookie) → rotate (atomic Lua) → new access + rotated cookie
+logout       → POST /auth/logout (cookie) → revoke + clear cookie → clearSession + redirect
 ```
-
-Capture vs. broadcast is decoupled **by design**: room `captionsActive` makes the agent *run* ASR;
-per-participant `captionsOpen` controls who *receives* captions. Summary only holds the former.
 
 ## Current state of the code
 
-All three layers build clean:
-- Backend `./mvnw -DskipTests compile` → **OK**
-- `ai/summary-agent` `python -m py_compile` → **OK**
-- Frontend `npm run build` (tsc -b + vite) → **OK** (jspdf/html2canvas code-split into lazy chunks)
-- `graphify update .` ran clean (4130 nodes / 7019 edges)
-
-**Schema:** Hibernate `ddl-auto: update` adds the new columns/tables. New: `captions.source`
-(default `'ASR'`), `summaries.status` + `summaries.language` + `summaries.error_message`,
-`meetings.summary_enabled` + `meetings.summary_language`. A fresh DB (`docker compose down -v`) is the
-clean path if a `summary.queue` arg mismatch (PRECONDITION_FAILED) ever appears.
+Builds clean; **not run end-to-end** (needs the Docker stack):
+- Backend `./mvnw -DskipTests compile` → **BUILD SUCCESS** (Java 21 text-block Lua script + `RedisScript.of`).
+- Frontend `npm run build` → **OK**. `npm run lint` shows only **pre-existing** errors
+  (Profile `any`, AccountSettings unused `e`, ScheduleMeetingModal `watch`, the pre-existing `_p0`
+  param) — none in the auth code.
+- **Schema:** no DB changes — revocation/rotation/family state is Redis-only
+  (`revoked:jti:*`, `rotatedTo:*`, `sessionsInvalidBefore:*`, existing `pwdChangedAt:*`).
 
 ### Files created
-- Backend
-  - `model/enums/CaptionSource.java`, `model/enums/SummaryStatus.java`, `model/enums/SummaryLanguage.java`
-  - `dto/caption/SignTranslationCallbackRequest.java`
-  - `dto/summary/SummaryEnableRequest.java`, `SummaryCallbackRequest.java`, `SummaryMessage.java`, `SummarySegment.java`
-  - `mapper/SummaryMapper.java`
-  - `service/summary/{SummaryService,SummaryDispatchService,SummaryProducer,SummaryCallbackService}.java`
-  - `controller/SummaryController.java`, `controller/SummaryCallbackController.java`
-- Worker: `ai/summary-agent/{settings,callback,summarizer,agent}.py`, `requirements.txt`,
-  `requirements-model.txt`, `Dockerfile`, `README.md`
-- Frontend
-  - `hooks/useSummaryPolling.ts`
-  - `pages/meeting-summary/MeetingSummary.tsx` + `.module.css`
+- Frontend: `contexts/AuthProvider.tsx` — `AuthProvider` + `useAuth`; runs `bootstrap()`, registers
+  `onAuthFailure`, exposes `status: loading|authenticated|unauthenticated` + `user`.
 
 ### Files modified
-- Backend: `model/Caption.java` (+source), `model/Summary.java` (+status/language/errorMessage),
-  `model/Meeting.java` (+summaryEnabled/summaryLanguage), `dto/summary/SummaryResponse.java`,
-  `service/meeting/CaptionService.java` (recordSignTranslations + source=ASR),
-  `service/meeting/CaptionDemandService.java` (summary hold), `service/LiveKitService.java`
-  (setRoomSummaryActive), `service/meeting/MeetingLifecycleService.java` (hook end paths),
-  `service/email/EmailService.java` (sendSummaryReady),
-  `controller/CaptionCallbackController.java` (+ /sign-translations),
-  `config/RabbitMQConfig.java` (summary topology),
-  `repository/{CaptionRepository,SummaryRepository,MeetingParticipantRepository}.java`,
-  `resources/application.yml` (`app.frontend.base-url`)
-- Frontend: `types/meeting.types.ts`, `utils/livekitMetadata.ts`, `services/meeting.service.ts`,
-  `App.tsx`, `pages/dashboard/components/meeting-card/MeetingCard.tsx`,
-  `pages/MeetingRoom/MeetingRoom.tsx`,
-  `pages/MeetingRoom/components/HostControlsSidebar/HostControlsSidebar.tsx`,
-  `pages/MeetingRoom/components/MeetingTopBar/MeetingTopBar.tsx`,
-  `package.json` (+ jspdf, html2canvas)
-- Infra/docs: `docker-compose.yml` (`summary-agent`, `summary` profile), `.env.example`
+- Backend
+  - `config/SecurityConfig.java` — `.requestMatchers(GET, "/api/auth/me").authenticated()` (URL-level 401)
+  - `controller/AuthController.java` — `buildRefreshCookie(...)`; set cookie on login/verify/google,
+    read cookie on refresh (`@CookieValue`), clear cookie on logout; `@PreAuthorize` removed from logout
+  - `service/AuthService.java` — `refreshToken(String)`; rotation + **atomic Lua** reuse detection
+    (`ROTATE_REFRESH_TOKEN_SCRIPT`, `REFRESH_ROTATION_GRACE_SECONDS`); family-revocation stamp
+  - `security/JwtAuthenticationFilter.java` — `isTokenFamilyRevoked` (pwdChangedAt + sessionsInvalidBefore)
+  - `security/JwtTokenProvider.java` — `clockSkewSeconds(60)` on both parsers
+  - `dto/auth/LoginResponse.java` — `@JsonInclude(NON_NULL)` (drop the nulled refreshToken from JSON)
+  - `resources/application.yml` — `app.auth.refresh-cookie.secure`
+  - **deleted** `dto/auth/RefreshTokenRequest.java` (refresh is cookie-based now)
+- `.env.example` — `AUTH_REFRESH_COOKIE_SECURE=false`
+- Frontend
+  - `services/api.ts` — in-memory access token, `withCredentials`, single-flight `refreshAccessToken`
+    (IIFE, no async Promise-executor), proactive timer, `bootstrap()`, `onAuthFailure`; removed all
+    localStorage token use + the dead `failedQueue`/`processQueue` + the dead `logout()`
+  - `services/auth.service.ts` — `setSession`/`clearSession`, no localStorage
+  - `contexts/AppProvider.tsx` — wraps `AuthProvider`
+  - `components/ProtectedRoute.tsx` — consumes `useAuth().status` (no per-mount `/auth/me` call)
+  - `pages/{JoinMeeting,MeetingRoom,main/HomeLayout}` — read token via `apiClient.getAccessToken()`
+  - `types/auth.types.ts` — `refreshToken?` optional
+- **Incidental / unrelated:** `test/.../EmailVerificationServiceTest.java` — formatting only
+  (removed a `@SuppressWarnings`, reflowed a lambda); not part of this work.
 
-### Files likely to still need touching (active edit surface)
-- `model/Summary.java` + `mapper/SummaryMapper.java` — `summaryFilePath` was **removed** here
-  (unused; PDF is client-side). **Dead leftover:** `dto/summary/SummaryResponse.java` and the frontend
-  `SummaryResponse` type still declare `summaryFilePath` (now always null). Remove for cleanliness.
+## Review outcome (2 rounds) — all findings fixed
 
-## What was tried that failed / caveats
+- **C1 (critical):** bootstrap/proactive refresh force-redirected to `/login` on *any* failure →
+  logged-out visitors bounced off public pages + `/login` reload loop. Fixed via the redirect
+  decoupling above.
+- **M1:** rotation was a non-atomic check-then-set → could double-rotate or misread a concurrent
+  refresh as theft. Fixed with the atomic Lua `EVAL`.
+- **M2/M3:** removed dead `failedQueue`/`processQueue`; de-async'd the Promise executor.
+- **L1** (sessionsInvalidBefore TTL 7d), **L4** (one cookie builder), **L5/L7** (lint + 5s timer
+  floor), **R2** (removed dead `apiClient.logout()`), cosmetics (AuthController whitespace + EOF newline).
 
-- **No build or integration failures** occurred — every backend compile, the Python compile, and the
-  frontend build passed once written. The list below is minor self-corrections + genuine unknowns.
-- **Plan was rejected twice** before approval: first revision added the language matrix + decoupling;
-  the second clarified ASR/SLR terms. Not a code issue — captured here so the reasoning is traceable.
-- **Edit-before-Read tooling slip:** first edit to `LiveKitService.java` was rejected because the file
-  hadn't been Read in-session; fixed by reading then editing.
-- **Top-bar indicator animation:** initially used an inline `animation: summaryPulse` referencing a
-  keyframe that doesn't exist (inline styles can't define keyframes, and CSS-module keyframes get
-  renamed). Removed it — the indicator is a static red dot. A pulse would need a global `@keyframes`.
-- **NOT verified at runtime:** the backend context-load test was **not** run (needs a live
-  DB/Rabbit/Redis), and the full docker E2E has **not** been executed. So: bean wiring is reasoned
-  (no circular deps) but unproven; the real `model` backend path (Qwen import via `sys.path` into
-  `ai/models/summarization of content/`, ~1.2 GB download) is **untested**.
-- **Known rough edge:** "View Summary" shows on *all* ended meetings; ones that never enabled summary
-  land on a friendly "Summary unavailable" state (404) rather than hiding the button — chosen to avoid
-  an extra `hasSummary` query.
-- **Sign capture dependency:** sign captions only persist when the signer is actually signing (the
-  client sends keypoints). Step 0 added the missing backend handler; client keypoint-send logic was
-  left untouched.
+## Caveats / not done
 
-## Next step I would take
+- **NOT verified at runtime.** Compile-only. Needs a Docker rebuild + browser test (below).
+- The atomic Lua rotation uses two keys (`revoked:jti:*`, `rotatedTo:*`) — fine on the single Redis
+  instance; **if you ever move to Redis Cluster** they need a shared hash tag to avoid CROSSSLOT.
+- Access-token lifetime is intentionally **30s** for testing; raise `JWT_EXPIRATION_MS` for prod and
+  fix the misleading `# 1 hour` comment at `application.yml:150`.
+- `GlobalExceptionHandler` still maps any *other* stray `AuthorizationDeniedException` to 500 (not
+  hit in the auth flow now that `/auth/me` is URL-authenticated) — optional future hardening.
+- Deliberately **not** selected: rate-limit on `/auth/refresh`; multi-tab refresh coordination via
+  BroadcastChannel.
 
-1. **Run the E2E** to convert "reasoned" into "verified":
+## Next step
+
+1. **Run the E2E** (rebuild required — Docker serves baked images, source edits don't apply until rebuilt):
    ```bash
-   docker compose down -v
-   docker compose --profile summary up -d --build   # SUMMARY_BACKEND defaults to mock
+   docker compose up -d --build backend frontend   # AUTH_REFRESH_COOKIE_SECURE=false for local HTTP
    ```
-   Host a meeting → Host Controls → enable summary (pick EN) → confirm. Check a **second**
-   participant who didn't open captions sees the badge but **no captions**. Chat, let captions run,
-   end the meeting. Verify in Adminer (`:8081`): `captions.source` has both `ASR` and `SLR` rows;
-   `summaries` row goes `QUEUED → COMPLETED`. Verify the attendee email (Mailtrap) and that
-   `/meetings/{code}/summary` renders + **Download PDF** works.
-2. If green, smoke-test `SUMMARY_BACKEND=model` on the host (not Docker) per
-   `ai/summary-agent/README.md`.
-3. Small cleanups: remove the dead `summaryFilePath` from `SummaryResponse` (DTO + FE type).
-4. Optional (asked of the user, pending): live in-app toast on completion (mirror translation
-   notification); tighten "View Summary" to only show when a summary exists.
-5. Commit — **user-driven** (do not commit unprompted).
+   Hard-refresh (Ctrl+F5), then verify:
+   - Logged-out: `/`, `/login`, `/register` render — **no** redirect / reload loop.
+   - Login (Google + email) → response `Set-Cookie: refresh_token=…; HttpOnly`; DevTools → Application
+     shows **no** tokens in localStorage.
+   - Sit ~20s → one **proactive** `POST /auth/refresh` 200 (`Token refreshed`); reload → one bootstrap
+     refresh, still logged in.
+   - **Two tabs reload simultaneously, repeatedly** → no spurious logout (validates atomic rotation).
+   - Logout → cookie cleared (Max-Age=0), redirect to `/login`.
+   - **Theft check:** capture a refresh cookie, let it rotate past the 60s grace, replay via curl →
+     401 + all sessions for that user invalidated.
+2. Commit — **user-driven** (do not commit unprompted).

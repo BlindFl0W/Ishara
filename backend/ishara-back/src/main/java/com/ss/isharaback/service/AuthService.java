@@ -26,10 +26,12 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -62,6 +64,30 @@ public class AuthService {
 
     @Value("${app.login-lockout.lockout-seconds:900}")
     private int lockoutSeconds;
+
+    /**
+     * Grace window (seconds) during which a just-rotated refresh token's replacement is still
+     * returned to a concurrent refresh (e.g. two tabs sharing the cookie) instead of being treated
+     * as reuse/theft. Must outlive the round-trip of a legitimate concurrent request.
+     */
+    private static final long REFRESH_ROTATION_GRACE_SECONDS = 60;
+
+    /**
+     * Atomically rotates a refresh token, closing the check-then-set race. If the presented jti is
+     * already revoked, returns its recorded replacement (nil once the grace window lapses → theft).
+     * Otherwise revokes the jti and records the new token as its replacement — all in one atomic
+     * EVAL. KEYS: [revoked:jti, rotatedTo:jti]; ARGV: [newToken, revokedTtlMs, graceTtlSec].
+     */
+    private static final RedisScript<String> ROTATE_REFRESH_TOKEN_SCRIPT = RedisScript.of(
+            """
+            if redis.call('EXISTS', KEYS[1]) == 1 then
+                return redis.call('GET', KEYS[2])
+            else
+                redis.call('SET', KEYS[1], '1', 'PX', ARGV[2])
+                redis.call('SET', KEYS[2], ARGV[1], 'EX', ARGV[3])
+                return ARGV[1]
+            end
+            """, String.class);
 
     /**
      * Authenticate user and generate JWT tokens
@@ -269,10 +295,8 @@ public class AuthService {
     /**
      * Refresh access token using refresh token
      */
-    public LoginResponse refreshToken(RefreshTokenRequest request) {
+    public LoginResponse refreshToken(String refreshToken) {
         log.info("Token refresh attempt");
-
-        String refreshToken = request.getRefreshToken();
 
         // Validate refresh token structure and expiration
         if (!jwtTokenProvider.validateToken(refreshToken)) {
@@ -280,24 +304,56 @@ public class AuthService {
             throw new UnauthorizedException("Invalid or expired refresh token");
         }
 
-        // Extract jti and check if revoked
-        String jti = jwtTokenProvider.extractJti(refreshToken);
-        if (jti != null && Boolean.TRUE.equals(stringRedisTemplate.hasKey("revoked:jti:" + jti))) {
-            log.error("Attempt to use a revoked refresh token");
-            throw new UnauthorizedException("Invalid or expired refresh token");
-        }
-
-        // Extract email from refresh token (stored as name in JWT)
         String email = jwtTokenProvider.extractUsername(refreshToken);
-
-        // Reject refresh tokens issued before the user's last password change
-        String pwdChangedAtRaw = stringRedisTemplate.opsForValue().get("pwdChangedAt:" + email);
-        if (pwdChangedAtRaw != null) {
-            Date issuedAt = jwtTokenProvider.extractIssuedAt(refreshToken);
-            if (issuedAt != null && issuedAt.getTime() < Long.parseLong(pwdChangedAtRaw)) {
+        String jti = jwtTokenProvider.extractJti(refreshToken);
+        
+        // Family revocation check (password change or theft detection)
+        Date issuedAt = jwtTokenProvider.extractIssuedAt(refreshToken);
+        if (issuedAt != null) {
+            String pwdChangedAtRaw = stringRedisTemplate.opsForValue().get("pwdChangedAt:" + email);
+            if (pwdChangedAtRaw != null && issuedAt.getTime() < Long.parseLong(pwdChangedAtRaw)) {
                 log.error("Attempt to refresh with a token issued before a password change");
                 throw new UnauthorizedException("Invalid or expired refresh token");
             }
+            String sessionsInvalidBefore = stringRedisTemplate.opsForValue().get("sessionsInvalidBefore:" + email);
+            if (sessionsInvalidBefore != null && issuedAt.getTime() < Long.parseLong(sessionsInvalidBefore)) {
+                log.error("Attempt to refresh with a token from a revoked family");
+                throw new UnauthorizedException("Invalid or expired refresh token");
+            }
+        }
+
+        // Reuse detection and rotation, performed atomically (single EVAL) so two concurrent
+        // refreshes cannot both rotate and a legitimate concurrent request is not misread as theft.
+        String newRefreshTokenToReturn;
+        if (jti != null) {
+            Date expiration = jwtTokenProvider.extractExpiration(refreshToken);
+            long remainingTime = expiration != null ? expiration.getTime() - System.currentTimeMillis() : 0;
+            if (remainingTime <= 0) {
+                throw new UnauthorizedException("Invalid or expired refresh token");
+            }
+
+            String candidateToken = jwtTokenProvider.generateRefreshToken(email);
+            String rotationResult = stringRedisTemplate.execute(
+                    ROTATE_REFRESH_TOKEN_SCRIPT,
+                    List.of("revoked:jti:" + jti, "rotatedTo:" + jti),
+                    candidateToken,
+                    String.valueOf(remainingTime),
+                    String.valueOf(REFRESH_ROTATION_GRACE_SECONDS));
+
+            if (rotationResult == null) {
+                // jti already revoked and its replacement's grace window has lapsed → reuse/theft.
+                log.warn("Refresh token theft detected for jti: {}. Revoking family for {}", jti, email);
+                stringRedisTemplate.opsForValue().set("sessionsInvalidBefore:" + email,
+                        String.valueOf(System.currentTimeMillis()), 7, TimeUnit.DAYS);
+                throw new UnauthorizedException("Refresh token reused unexpectedly. Please log in again.");
+            }
+            if (!rotationResult.equals(candidateToken)) {
+                log.info("Concurrent refresh detected for {}, returning already rotated token", email);
+            }
+            newRefreshTokenToReturn = rotationResult;
+        } else {
+            // Fallback if jti is missing (should not happen for valid tokens)
+            newRefreshTokenToReturn = jwtTokenProvider.generateRefreshToken(email);
         }
 
         // Load user details from database
@@ -321,7 +377,7 @@ public class AuthService {
 
         return LoginResponse.builder()
                 .accessToken(newAccessToken)
-                .refreshToken(refreshToken) // Keep the same refresh token
+                .refreshToken(newRefreshTokenToReturn)
                 .tokenType("Bearer")
                 .expiresIn(jwtExpiration / 1000)
                 .user(userResponse)

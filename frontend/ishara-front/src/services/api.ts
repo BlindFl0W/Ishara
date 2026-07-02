@@ -6,15 +6,16 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 class ApiClient {
   private readonly client: AxiosInstance;
+  private accessToken: string | null = null;
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private isRefreshing = false;
-  private failedQueue: Array<{
-    resolve: (value?: unknown) => void;
-    reject: (reason?: unknown) => void;
-  }> = [];
+  private refreshPromise: Promise<string> | null = null;
+  private onAuthFailureCallback: (() => void) | null = null;
 
   constructor() {
     this.client = axios.create({
       baseURL: API_BASE_URL,
+      withCredentials: true,
       headers: {
         'Content-Type': 'application/json',
       },
@@ -23,7 +24,7 @@ class ApiClient {
     // Request interceptor to add auth token
     this.client.interceptors.request.use(
       (config) => {
-        const token = localStorage.getItem('accessToken');
+        const token = this.getAccessToken();
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
@@ -45,9 +46,9 @@ class ApiClient {
 
         if (error.response?.status === 401) {
 
-          // If this is the refresh endpoint failing, logout immediately
+          // If this is the refresh endpoint failing, notify auth failure
           if (originalRequest?.url?.includes('/auth/refresh')) {
-            this.logout();
+            this.onAuthFailureCallback?.();
             return Promise.reject(error);
           }
 
@@ -57,14 +58,13 @@ class ApiClient {
           }
 
           // If already refreshing, queue this request
-          if (this.isRefreshing) {
-            return new Promise((resolve, reject) => {
-              this.failedQueue.push({ resolve, reject });
-            })
+          if (this.isRefreshing && this.refreshPromise) {
+            return this.refreshPromise
               .then((token) => {
                 if (originalRequest.headers) {
                   originalRequest.headers.Authorization = `Bearer ${token}`;
                 }
+                originalRequest._retry = true; // Mark as retry
                 return this.client(originalRequest);
               })
               .catch((err) => {
@@ -73,44 +73,15 @@ class ApiClient {
           }
 
           originalRequest._retry = true;
-          this.isRefreshing = true;
-
-          const refreshToken = localStorage.getItem('refreshToken');
-          if (!refreshToken) {
-            this.logout();
-            return Promise.reject(error);
-          }
 
           try {
-            // Attempt to refresh token
-            const refreshResponse = await axios.post<AuthResponse>(
-              `${API_BASE_URL}/auth/refresh`,
-              { refreshToken }
-            );
-
-            const { accessToken, refreshToken: newRefreshToken } = refreshResponse.data;
-
-            // Update tokens
-            localStorage.setItem('accessToken', accessToken);
-            if (newRefreshToken) {
-              localStorage.setItem('refreshToken', newRefreshToken);
-            }
-
-            // Process queued requests
-            this.processQueue(null, accessToken);
-
-            // Retry original request with new token
+            const token = await this.refreshAccessToken();
             if (originalRequest.headers) {
-              originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+              originalRequest.headers.Authorization = `Bearer ${token}`;
             }
             return this.client(originalRequest);
           } catch (refreshError) {
-            // Refresh failed, process queue with error and logout
-            this.processQueue(refreshError as AxiosError, null);
-            this.logout();
             return Promise.reject(refreshError);
-          } finally {
-            this.isRefreshing = false;
           }
         }
 
@@ -120,22 +91,80 @@ class ApiClient {
     );
   }
 
-  private processQueue(error: AxiosError | null, token: string | null = null) {
-    this.failedQueue.forEach((prom) => {
-      if (error) {
-        prom.reject(error);
-      } else {
-        prom.resolve(token);
-      }
-    });
-
-    this.failedQueue = [];
+  public getAccessToken(): string | null {
+    return this.accessToken;
   }
 
-  private logout() {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    window.location.href = '/login';
+  public onAuthFailure(callback: () => void) {
+    this.onAuthFailureCallback = callback;
+  }
+
+  public setSession(accessToken: string, expiresIn: number) {
+    this.accessToken = accessToken;
+    
+    // Clear any existing timer
+    if (this.refreshTimer) {
+      clearTimeout(this.refreshTimer);
+    }
+    
+    // Proactive refresh shortly before expiry (10 seconds before, min 5 seconds)
+    const refreshDelayMs = Math.max(5000, (expiresIn * 1000) - 10000);
+    this.refreshTimer = setTimeout(() => {
+      this.refreshAccessToken().catch(() => {
+        // Silent failure in background, subsequent API calls will hit 401 and try again or logout
+      });
+    }, refreshDelayMs);
+  }
+
+  public clearSession() {
+    this.accessToken = null;
+    if (this.refreshTimer) {
+      clearTimeout(this.refreshTimer);
+      this.refreshTimer = null;
+    }
+  }
+
+  public async refreshAccessToken(): Promise<string> {
+    if (this.isRefreshing && this.refreshPromise) {
+      return this.refreshPromise;
+    }
+
+    this.isRefreshing = true;
+    this.refreshPromise = (async () => {
+      try {
+        const refreshResponse = await axios.post<ApiResponse<AuthResponse>>(
+          `${API_BASE_URL}/auth/refresh`,
+          {},
+          { withCredentials: true }
+        );
+
+        const { accessToken, expiresIn } = refreshResponse.data.data;
+        if (!accessToken) {
+          throw new Error('Refresh response missing access token');
+        }
+
+        this.setSession(accessToken, expiresIn);
+        return accessToken;
+      } catch (error) {
+        this.clearSession();
+        this.onAuthFailureCallback?.();
+        throw error;
+      } finally {
+        this.isRefreshing = false;
+        this.refreshPromise = null;
+      }
+    })();
+
+    return this.refreshPromise;
+  }
+
+  public async bootstrap(): Promise<boolean> {
+    try {
+      await this.refreshAccessToken();
+      return true;
+    } catch {
+      return false; // Silently fail on bootstrap, means unauthenticated
+    }
   }
 
   async get<T>(url: string): Promise<ApiResponse<T>> {
@@ -171,8 +200,6 @@ class ApiClient {
     });
     return response.data;
   }
-
-
 
   // Direct access to axios instance for special cases
   getClient(): AxiosInstance {

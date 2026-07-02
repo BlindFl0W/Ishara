@@ -2,10 +2,12 @@ services:
   postgres:
     image: postgres:18-alpine
     container_name: postgres-db
-    env_file:
-      - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5433:5432"
     restart: unless-stopped
     volumes:
       - postgres-data:/var/lib/postgresql
@@ -93,21 +95,22 @@ services:
       retries: 5
 
   livekit:
-    image: livekit/livekit-server:v1.8.3
+    image: livekit/livekit-server:latest
     container_name: livekit-server
     # node-ip is the IP LiveKit advertises in ICE candidates. It must be reachable
     # by BOTH the host browser and the agent containers. 127.0.0.1 works for
     # the browser but is a loopback the containerized agents cannot use, so set
     # LIVEKIT_NODE_IP to the host LAN IP when running any agent.
-    command: --config /etc/livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
+    command: --config /etc/livekit.dev.yaml --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
     volumes:
-      - ./livekit.yaml:/etc/livekit.yaml:ro
-      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - ./livekit.dev.yaml:/etc/livekit.dev.yaml:ro
     restart: unless-stopped
     ports:
-      - "7880:7880" # HTTP + WebSocket API
-      - "7881:7881" # RTC (WebRTC)
-      - "7882:7882/udp" # UDP WebRTC media
+      # Signaling is reached by the browser via Nginx (/rtc, /twirp) over the
+      # internal docker network, so it does not need a public host port.
+      - "127.0.0.1:7880:7880" # HTTP + WebSocket API (signaling)
+      - "7881:7881" # RTC (WebRTC) — must be publicly reachable for media
+      - "7882:7882/udp" # UDP WebRTC media — must be publicly reachable
     depends_on:
       redis:
         condition: service_healthy
@@ -129,12 +132,13 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
       SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASS}
       JWT_SECRET: ${JWT_SECRET}
       LIVEKIT_HOST: http://livekit:7880
       LIVEKIT_EXTERNAL_URL: ${LIVEKIT_EXTERNAL_URL:-}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
-      LIVEKIT_CLIENT_URL: ${LIVEKIT_CLIENT_URL:-wss://ishara-app.duckdns.org:7880}
       WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
@@ -172,12 +176,10 @@ services:
         VITE_SIGN_SEGMENTATION: ${VITE_SIGN_SEGMENTATION:-manual}
         # Mirror the camera before MediaPipe (matches the offline reference demo).
         VITE_SIGN_MIRROR_INPUT: ${VITE_SIGN_MIRROR_INPUT:-true}
+        NGINX_CONF: nginx.dev.conf
     container_name: ishara-frontend
     ports:
       - "80:80"
-      - "443:443"
-    volumes:
-      - /etc/letsencrypt:/etc/letsencrypt:ro
     restart: unless-stopped
     depends_on:
       - backend
@@ -198,18 +200,32 @@ services:
         # Changing HF_REVISION forces a rebuild of the model-download layer.
         HF_REPO: ${HF_REPO:-A-m-r/GP_Ishara_models}
         HF_REVISION: ${HF_REVISION:-main}
-    env_file:
-      - .env
     environment:
-      # Override localhost URLs so the worker talks to sibling containers.
+      # Every value is interpolated from the selected env file, so
+      # `docker compose --env-file env.<dev|prod> up` fully controls this service.
+      # Sibling-container URLs override the localhost defaults baked into config.py.
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672//
       SPRING_URL: http://backend:8080
       MINIO_ENDPOINT: minio:9000
       # Model weights are baked into the image at build time (see ai/production/Dockerfile).
       # ASSETS_DIR must match the path used at build time.
       ASSETS_DIR: /app/assets
-      # HF_TOKEN, GOOGLE_TRANSLATE_API_KEY, TASK_SOFT/HARD_LIMIT, MAX_VIDEO_FRAMES, etc.
-      # are all read from env_file above; no need to repeat them here.
+      # Service-to-service auth (must match the backend's WORKER_SECRET) + external APIs.
+      WORKER_SECRET: ${WORKER_SECRET:-dev-worker-secret}
+      GOOGLE_TRANSLATE_API_KEY: ${GOOGLE_TRANSLATE_API_KEY}
+      # MinIO credentials/bucket (config.py reads these).
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET: ${MINIO_BUCKET:-ishara-videos}
+      MINIO_SECURE: ${MINIO_SECURE:-false}
+      # Celery task limits + per-video frame cap.
+      TASK_SOFT_LIMIT: ${TASK_SOFT_LIMIT:-300}
+      TASK_HARD_LIMIT: ${TASK_HARD_LIMIT:-360}
+      MAX_VIDEO_FRAMES: ${MAX_VIDEO_FRAMES:-3600}
+      # HuggingFace: weights baked at build; HF_HUB_OFFLINE is read implicitly by huggingface_hub.
+      HF_REPO: ${HF_REPO:-A-m-r/GP_Ishara_models}
+      HF_REVISION: ${HF_REVISION:-main}
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
     restart: unless-stopped
     depends_on:
       rabbitmq:
@@ -350,7 +366,7 @@ services:
     networks:
       - backend-network
     profiles: [ "signs" ]
-    
+
   # Summary agent — opt-in via the `summary` profile:
   #   docker compose --profile summary up --build
   # Consumes summary.queue and POSTs results back to the backend. The bundled image runs the

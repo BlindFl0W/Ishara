@@ -35,7 +35,7 @@
   align-items: center;
   justify-content: center;
   transition: all 0.2s ease;
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: var(--border-subtle);
   cursor: pointer;
 }
 
@@ -82,7 +82,7 @@
 
 .dropzone.has-file:hover {
   border-color: var(--border-muted);
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: var(--border-subtle);
   cursor: default;
 }
 
@@ -123,7 +123,7 @@
 }
 
 .btn--ghost:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--hover-bg);
   color: var(--text-primary);
 }
 
@@ -153,8 +153,8 @@
 }
 
 .btn--remove:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: white;
+  background: var(--hover-bg);
+  color: var(--text-primary);
 }
 
 .form-grid {
@@ -344,7 +344,7 @@
 }
 
 .inner-card {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--border-subtle);
   border: 1px solid var(--border-muted);
   border-radius: var(--radius-sm);
   padding: 16px;
@@ -614,7 +614,7 @@
 
 .queue-card:hover {
   border-color: var(--border-muted);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--border-subtle);
 }
 
 .queue-card--focused {

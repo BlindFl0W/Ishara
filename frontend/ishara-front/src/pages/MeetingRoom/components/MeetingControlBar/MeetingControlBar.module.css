@@ -57,6 +57,7 @@
 
 .btn-icon.disabled {
   background-color: var(--red);
+  color: #fff;
 }
 
 .btn-icon.disabled:hover {
@@ -69,6 +70,7 @@
 
 .btn-icon.clicked {
   background-color: var(--color-primary-600);
+  color: #fff;
 }
 
 .btn-icon.clicked:hover {
@@ -130,7 +132,7 @@
 
   background: transparent;
   border: none;
-  color: inherit;
+  color: var(--g-100);
 }
 
 .menu-item svg {
@@ -180,13 +182,14 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 16px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--border-subtle);
   border-radius: 8px;
   margin: 4px 8px 8px 8px;
 }
 
 .btn-icon.btn-end {
   background-color: var(--red);
+  color: #fff;
   width: 60px;
 }
 
@@ -356,7 +359,7 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   padding: 8px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--border-subtle);
   border-radius: 8px;
   margin: 4px 8px;
 }

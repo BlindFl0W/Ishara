@@ -9,8 +9,7 @@ export const authService = {
 
   verifyEmail: async (data: VerifyEmailRequest): Promise<AuthResponse> => {
     const response = await apiClient.post<AuthResponse>('/auth/verify-email', data);
-    localStorage.setItem('accessToken', response.data.accessToken);
-    localStorage.setItem('refreshToken', response.data.refreshToken);
+    apiClient.setSession(response.data.accessToken, response.data.expiresIn);
     return response.data;
   },
 
@@ -30,34 +29,23 @@ export const authService = {
 
   login: async (data: LoginRequest): Promise<AuthResponse> => {
     const response = await apiClient.post<AuthResponse>('/auth/login', data);
-
-    // Store tokens
-    localStorage.setItem('accessToken', response.data.accessToken);
-    localStorage.setItem('refreshToken', response.data.refreshToken);
-
+    apiClient.setSession(response.data.accessToken, response.data.expiresIn);
     return response.data;
   },
 
   loginWithGoogle: async (idToken: string): Promise<AuthResponse> => {
     const response = await apiClient.post<AuthResponse>('/auth/oauth/google', { idToken });
-    localStorage.setItem('accessToken', response.data.accessToken);
-    localStorage.setItem('refreshToken', response.data.refreshToken);
+    apiClient.setSession(response.data.accessToken, response.data.expiresIn);
     return response.data;
   },
 
   logout: async () => {
-    const refreshToken = localStorage.getItem('refreshToken');
     try {
-      if (refreshToken) {
-        await apiClient.post('/auth/logout', { refreshToken });
-      } else {
-        await apiClient.post('/auth/logout');
-      }
+      await apiClient.post('/auth/logout');
     } catch (error) {
       console.error('Logout API call failed', error);
     } finally {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
+      apiClient.clearSession();
       window.location.href = '/login';
     }
   },
@@ -68,6 +56,6 @@ export const authService = {
   },
 
   isAuthenticated: (): boolean => {
-    return !!localStorage.getItem('accessToken');
+    return !!apiClient.getAccessToken();
   },
 };

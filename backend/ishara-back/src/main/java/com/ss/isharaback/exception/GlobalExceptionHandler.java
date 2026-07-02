@@ -11,6 +11,11 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -27,8 +32,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(
             MethodArgumentNotValidException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Validation error: {}", ex.getMessage());
 
         List<ErrorResponse.ValidationError> validationErrors = ex.getBindingResult()
@@ -59,8 +63,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleResourceNotFoundException(
             ResourceNotFoundException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Resource not found: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -80,8 +83,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateResourceException(
             DuplicateResourceException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Duplicate resource: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -98,11 +100,10 @@ public class GlobalExceptionHandler {
     /**
      * Handle invalid credentials
      */
-    @ExceptionHandler({InvalidCredentialsException.class, BadCredentialsException.class})
+    @ExceptionHandler({ InvalidCredentialsException.class, BadCredentialsException.class })
     public ResponseEntity<ErrorResponse> handleInvalidCredentialsException(
             Exception ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Invalid credentials: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -122,8 +123,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(com.ss.isharaback.exception.AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(
             com.ss.isharaback.exception.AccessDeniedException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Access denied: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -143,8 +143,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(EmailNotVerifiedException.class)
     public ResponseEntity<ErrorResponse> handleEmailNotVerifiedException(
             EmailNotVerifiedException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Email not verified: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -159,13 +158,13 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Handle rate-limited actions (e.g. verification-code resend cooldown) → 429 + Retry-After
+     * Handle rate-limited actions (e.g. verification-code resend cooldown) → 429 +
+     * Retry-After
      */
     @ExceptionHandler(TooManyRequestsException.class)
     public ResponseEntity<ErrorResponse> handleTooManyRequestsException(
             TooManyRequestsException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.warn("Too many requests: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -188,8 +187,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UnauthorizedException.class)
     public ResponseEntity<ErrorResponse> handleUnauthorizedException(
             UnauthorizedException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Unauthorized access: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -209,8 +207,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidFileException.class)
     public ResponseEntity<ErrorResponse> handleInvalidFileException(
             InvalidFileException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Invalid file upload: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -230,8 +227,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(QuotaExceededException.class)
     public ResponseEntity<ErrorResponse> handleQuotaExceededException(
             QuotaExceededException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.warn("Quota exceeded: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -251,8 +247,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgumentException(
             IllegalArgumentException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Invalid request: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -272,8 +267,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UsernameNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleUsernameNotFoundException(
             UsernameNotFoundException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("User not found: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -290,8 +284,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequestException(
             BadRequestException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Bad request: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -308,8 +301,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ErrorResponse> handleIllegalStateException(
             IllegalStateException ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Illegal state: {}", ex.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
@@ -323,14 +315,45 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
     }
 
+    @ExceptionHandler(AccessDeniedException.class) // Spring Security's (covers AuthorizationDeniedException)
+    public ResponseEntity<ErrorResponse> handleSpringAccessDenied(
+            AccessDeniedException ex, HttpServletRequest request) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean unauthenticated = auth == null
+                || auth instanceof AnonymousAuthenticationToken
+                || !auth.isAuthenticated();
+        HttpStatus status = unauthenticated ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN;
+        log.warn("Authorization denied ({}): {}", status.value(), ex.getMessage());
+        ErrorResponse body = ErrorResponse.builder()
+                .timestamp(OffsetDateTime.now())
+                .status(status.value())
+                .error(status.getReasonPhrase())
+                .message(unauthenticated ? "Authentication required" : "Access denied")
+                .path(request.getRequestURI())
+                .build();
+        return ResponseEntity.status(status).body(body);
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthenticationException(
+            AuthenticationException ex, HttpServletRequest request) {
+        ErrorResponse body = ErrorResponse.builder()
+                .timestamp(OffsetDateTime.now())
+                .status(HttpStatus.UNAUTHORIZED.value())
+                .error("Unauthorized")
+                .message("Authentication required")
+                .path(request.getRequestURI())
+                .build();
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+    }
+
     /**
      * Handle all other exceptions
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGlobalException(
             Exception ex,
-            HttpServletRequest request
-    ) {
+            HttpServletRequest request) {
         log.error("Unexpected error: ", ex);
 
         ErrorResponse errorResponse = ErrorResponse.builder()

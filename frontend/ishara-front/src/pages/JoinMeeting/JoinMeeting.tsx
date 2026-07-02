@@ -7,6 +7,7 @@ import JoinSettings from "./components/JoinSettings/JoinSettings";
 import type { JoinStatus, LanguageEditorState } from "./components/JoinSettings/JoinSettings";
 import JoinStatusScreen from "./components/JoinStatusScreen/JoinStatusScreen";
 import styles from "./JoinMeeting.module.css";
+import { apiClient } from "../../services/api";
 import { authService } from "../../services/auth.service";
 import { userService } from "../../services/user.service";
 import { useLanguages } from "../../contexts/LanguageContext";
@@ -160,7 +161,7 @@ export default function JoinMeeting() {
   // Subscribe to the waiting-room events. `forHost` (i.e. WAITING_FOR_HOST) additionally
   // listens on the meeting topic for MEETING_STARTED so the user re-knocks with no polling.
   const connectWaitingRoomSocket = useCallback((forHost: boolean) => {
-    const jwtToken = localStorage.getItem("accessToken");
+    const jwtToken = apiClient.getAccessToken();
     if (!jwtToken) return;
 
     stompService.connect(

@@ -68,7 +68,6 @@ public class EmailVerificationServiceTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     public void testSendCodeFor_Success() {
         when(redisTemplate.getExpire(anyString(), eq(TimeUnit.SECONDS))).thenReturn(-2L);
         when(redisTemplate.opsForHash()).thenReturn(hashOperations);
@@ -162,9 +161,8 @@ public class EmailVerificationServiceTest {
         doThrow(new org.springframework.mail.MailSendException("SMTP error"))
                 .when(emailService).sendVerificationCode(eq("test@example.com"), anyString());
 
-        BadRequestException exception = assertThrows(BadRequestException.class, () ->
-                emailVerificationService.sendCodeFor(testUser)
-        );
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> emailVerificationService.sendCodeFor(testUser));
         assertEquals("Couldn't send verification email, please try again", exception.getMessage());
 
         verify(redisTemplate).delete("otp:test@example.com");

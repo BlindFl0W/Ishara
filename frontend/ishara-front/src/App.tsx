@@ -19,6 +19,7 @@ const Upload = lazy(() => import('./pages/upload/Upload.tsx'));
 const Settings = lazy(() => import('./pages/settings/Settings.tsx'));
 const LanguageSettings = lazy(() => import('./pages/settings/LanguageSettings.tsx'));
 const AccountSettings = lazy(() => import('./pages/settings/AccountSettings.tsx'));
+const Appearance = lazy(() => import('./pages/settings/Appearance.tsx'));
 const Profile = lazy(() => import('./pages/profile/Profile.tsx'));
 const History = lazy(() => import('./pages/history/History.tsx'));
 const MeetingSummary = lazy(() => import('./pages/meeting-summary/MeetingSummary.tsx'));
@@ -115,6 +116,15 @@ function App() {
             element={
               <Suspense fallback={<LoadingFallback />}>
                 <AccountSettings />
+              </Suspense>
+            }
+          />
+
+          <Route
+            path="settings/appearance"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <Appearance />
               </Suspense>
             }
           />

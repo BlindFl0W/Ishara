@@ -1,7 +1,7 @@
 .join-options-card {
-  background: rgba(39, 40, 43, 0.7);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--glass-border);
   border-radius: 24px;
   padding: 40px;
   display: flex;
@@ -20,11 +20,11 @@
 
 .input-wrapper input {
   width: 100%;
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
   padding: 14px;
   border-radius: 12px;
-  color: white;
+  color: var(--text-primary);
   font-size: 16px;
   outline: none;
 }
@@ -47,12 +47,12 @@
   flex: 1;
   background: transparent;
   border: none;
-  color: white;
+  color: var(--text-primary);
   font-size: 14px;
   cursor: pointer;
 }
 .device-row select option {
-  background: #222;
+  background: var(--bg-card);
 }
 
 .btn--full {
@@ -86,7 +86,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--border-color);
   padding-top: 20px;
 }
 .language-settings-title {
@@ -107,11 +107,11 @@
 }
 .language-field select {
   width: 100%;
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
   padding: 12px 14px;
   border-radius: 12px;
-  color: white;
+  color: var(--text-primary);
   font-size: 14px;
   outline: none;
   cursor: pointer;
@@ -124,7 +124,7 @@
   cursor: not-allowed;
 }
 .language-field select option {
-  background: #222;
+  background: var(--bg-card);
 }
 .remember-row {
   display: flex;
@@ -140,7 +140,7 @@
 
 .join-status {
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-color);
   padding: 12px 14px;
   color: var(--text-muted);
   font-size: 14px;

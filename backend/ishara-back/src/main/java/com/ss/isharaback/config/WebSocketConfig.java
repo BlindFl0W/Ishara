@@ -1,6 +1,10 @@
 package com.ss.isharaback.config;
 
 import lombok.RequiredArgsConstructor;
+
+import java.util.Arrays;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
@@ -11,12 +15,13 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 /**
  * Configures the STOMP over WebSocket message broker.
  *
- * <p>Topic layout:
+ * <p>
+ * Topic layout:
  * <ul>
- *   <li>{@code /topic/meeting/{code}/events} — broadcast events to all in a meeting</li>
- *   <li>{@code /topic/meeting/{code}/chat}   — broadcast chat messages</li>
- *   <li>{@code /user/queue/meeting/signal}   — private WebRTC signaling to one peer</li>
- *   <li>{@code /user/queue/errors}           — per-user error messages</li>
+ * <li>{@code /topic/meeting/{code}/events} — broadcast events to all in a
+ * meeting</li>
+ * <li>{@code /topic/meeting/{code}/chat} — broadcast chat messages</li>
+ * <li>{@code /user/queue/errors} — per-user error messages</li>
  * </ul>
  */
 @Configuration
@@ -25,6 +30,19 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final WebSocketAuthInterceptor webSocketAuthInterceptor;
+
+    /**
+     * Allowed origin patterns for the STOMP handshake. Comma-separated; mirrors
+     * {@code app.cors.allowed-origins}. Defaults to "*" for dev; pin to the app
+     * origin(s) in production.
+     */
+    @Value("${app.cors.allowed-origins:*}")
+    private String allowedOrigins;
+
+    private String[] allowedOriginPatterns() {
+        return Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim).filter(s -> !s.isEmpty()).toArray(String[]::new);
+    }
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
@@ -40,18 +58,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        // Raw WebSocket endpoint — for native WebSocket clients (Postman, mobile, browser WebSocket API)
+        String[] origins = allowedOriginPatterns();
+
+        // Raw WebSocket endpoint — for native WebSocket clients (Postman, mobile,
+        // browser WebSocket API)
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns("*");
-
-        // SockJS fallback endpoint — for older browsers or when WebSocket is blocked
-        registry.addEndpoint("/ws-sockjs")
-                .setAllowedOriginPatterns("*")
-                .withSockJS();
-
-        // Raw WebSocket endpoint for modern clients (@stomp/stompjs)
-        registry.addEndpoint("/ws-raw")
-                .setAllowedOriginPatterns("*");
+                .setAllowedOriginPatterns(origins);
     }
 
     @Override

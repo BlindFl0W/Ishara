@@ -1,0 +1,38 @@
+# LiveKit Server configuration — production.
+
+port: 7880
+bind_addresses:
+  - "0.0.0.0"
+
+rtc:
+  tcp_port: 7881
+  # Single UDP media port (matches the one published port, 7882:7882/udp). Do NOT use a
+  # zero-width port_range_start == port_range_end here: LiveKit computes a random port via
+  # rand.Intn(end - start), and Intn(0) panics and crash-loops the server.
+  udp_port: 7882
+  # The droplet has a static public IP, supplied via `--node-ip` in
+  # docker-compose.prod.yml. use_external_ip MUST stay false: when true, LiveKit
+  # ignores --node-ip and forces STUN-based discovery (livekit issue #4049), whose
+  # resolver panics here (rand.Intn on an empty STUN list) and crash-loops the server.
+  use_external_ip: false
+
+turn:
+  enabled: true
+  domain: ishara-app.duckdns.org
+  tls_port: 5349
+  cert_file: /etc/letsencrypt/live/ishara-app.duckdns.org/fullchain.pem
+  key_file: /etc/letsencrypt/live/ishara-app.duckdns.org/privkey.pem
+
+keys:
+  22875ecddeb9438dd8a91a503069d25a: rSplpzGl3jv5iM/87DLTvz7jF3mFEO89XlHs4L3z2Dk=
+
+redis:
+  address: redis:6379
+
+webhook:
+  urls:
+    - "http://backend:8080/api/livekit/webhook"
+  api_key: 22875ecddeb9438dd8a91a503069d25a
+
+logging:
+  level: warn
